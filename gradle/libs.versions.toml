@@ -2,6 +2,8 @@
 kotlin = "2.4.21"
 agp = "9.5.1"
 composeMultiplatform = "1.12.2"
+# Material3 自 CMP 1.9 起独立发版，与 composeMultiplatform 版本号解耦
+composeMaterial3 = "1.9.0"
 androidx-activityCompose = "1.13.0"
 kotlinx-coroutines = "1.11.0"
 android-compileSdk = "37"
@@ -9,6 +11,12 @@ android-minSdk = "26"
 android-targetSdk = "37"
 
 [libraries]
+# Compose Multiplatform 运行时（CMP 1.12 起 compose.runtime 等访问器已废弃，直接写坐标）
+compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "composeMultiplatform" }
+compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "composeMultiplatform" }
+compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "composeMultiplatform" }
+compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "composeMultiplatform" }
+compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "composeMaterial3" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activityCompose" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
 kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "kotlinx-coroutines" }

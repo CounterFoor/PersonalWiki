@@ -99,5 +99,5 @@ Gradle 发行版走 `mirrors.cloud.tencent.com`（本机访问 `services.gradle.
 > 注意：`org.jetbrains.compose.material:material-icons-extended` 在 Compose Multiplatform 1.12.2 无对应发布（404），
 > 因此界面刻意不使用扩展图标库，统一用文字按钮与 `+` 号 FAB。
 
-> 有待清理：`composeApp/build.gradle.kts` 里的 `compose.runtime` / `compose.material3` 等依赖访问器在 CMP 1.12 标记为
-> deprecated（建议直接写 Maven 坐标），当前仍可正常工作。
+> Compose 依赖直接写在 `gradle/libs.versions.toml` 里（CMP 1.12 起 `compose.runtime` 等 DSL 访问器已废弃）；
+> 其中 Material3 自 CMP 1.9 起独立发版，故 `composeMaterial3 = "1.9.0"` 与 `composeMultiplatform = "1.12.2"` 分开维护。
