@@ -14,6 +14,18 @@ local.properties
 # Kotlin/Native
 .kotlin/
 
+# HarmonyOS / DevEco
+harmonyApp/oh_modules/
+harmonyApp/.hvigor/
+harmonyApp/local.properties
+harmonyApp/build/
+harmonyApp/entry/build/
+harmonyApp/.idea/
+harmonyApp/entry/libs/
+harmonyApp/entry/src/main/cpp/include/*/libkn_api.h
+hvigorw
+hvigorw.bat
+
 # Xcode
 xcuserdata/
 *.xcworkspace/xcuserdata/

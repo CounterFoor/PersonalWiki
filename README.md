@@ -13,8 +13,10 @@
 | compileSdk / targetSdk / minSdk | 37 / 37 / 26 | Android 8.0+ |
 | AndroidX Activity Compose | 1.13.0 | Android 宿主 |
 | JDK | 21 | Kotlin/JVM 与 AGP 9 要求 |
+| 鸿蒙 fork（Kotlin / CMP） | 2.2.21-1.3.0 / 1.9.2-1.3.0 | CPF-KMP-CMP 社区适配，独立构建，见下 |
 
-目标平台：Android（`com.android.kotlin.multiplatform.library` 提供 AAR）、`iosArm64` / `iosSimulatorArm64`（静态 framework `ComposeApp`）、`jvm("desktop")`。
+目标平台：Android（`com.android.kotlin.multiplatform.library` 提供 AAR）、`iosArm64` / `iosSimulatorArm64`（静态 framework `ComposeApp`）、`jvm("desktop")`，
+以及 HarmonyOS 的 `ohosArm64` / `ohosX64`（由 `harmony/` 独立构建产出 `libkn.so`）。
 
 > CMP 1.12.x 已不再发布 `iosX64`（Intel 模拟器）产物，因此只保留真机与 Apple Silicon 模拟器两个 iOS 目标。
 
@@ -49,6 +51,10 @@ PersonalWiki/
 │   ├── build.gradle.kts            # applicationId com.personalwiki，依赖 :composeApp
 │   └── src/main/AndroidManifest.xml# launcher Activity 指向共享模块里的 com.personalwiki.MainActivity
 ├── iosApp/                         # Xcode 壳工程（SwiftUI + ComposeView）
+├── harmony/                        # 鸿蒙独立 Gradle 构建（fork 版本，产出 libkn.so）
+│   ├── settings.gradle.kts         # 仓库指向 CPF fork 的 maven-public
+│   └── shared/build.gradle.kts     # srcDir 指向 ../composeApp/src/commonMain/kotlin
+├── harmonyApp/                     # DevEco Studio 工程（ArkTS 页面 + NAPI 桥 + CMake）
 ├── gradle/libs.versions.toml       # 版本目录
 └── gradlew(.bat)                   # Gradle Wrapper 9.6.1
 ```
@@ -113,12 +119,75 @@ adb shell getprop sys.boot_completed   :: 返回 1 表示已就绪
 
 已验证：APK 安装后 `com.personalwiki/.MainActivity` 正常拉起，列表 / 新建 / 保存 / 设置 Tab 全流程无崩溃。
 
+## HarmonyOS（鸿蒙）
+
+鸿蒙的 Compose 支持来自 **CPF-KMP-CMP** 社区 SIG 的 fork，它固定在上游 **Kotlin 2.2.21 + CMP 1.9.2**，
+与本工程主线的 Kotlin 2.4.21 + CMP 1.12.2 无法共存于同一个 Gradle 构建（一个构建只能有一个 Kotlin 插件版本），
+因此拆成两套构建、共享同一份 `commonMain` 源码：
+
+```
+composeApp/src/commonMain/kotlin  ──┬─→ 主构建（Android / iOS / Desktop）
+                                    └─→ harmony/shared（ohosArm64 / ohosX64）→ libkn.so → harmonyApp（.hap）
+```
+
+- `harmony/`：独立 Gradle 构建，仓库为 `https://maven.eazytec-cloud.com/nexus/repository/maven-public/`（fork 聚合仓），
+  Gradle 8.14.7（腾讯镜像）。详见 [harmony/README.md](harmony/README.md)。
+- `harmonyApp/`：DevEco Studio 工程，`EntryAbility` + `pages/Index.ets` 通过 NAPI（`libentry.so`）创建
+  `ArkUIViewController` 并用 `Compose({ controller })` 承载共享 UI；CMake 链接 `libkn.so` 与 `@cpf-kmp-cmp/compose` 的 `skikobridge`。
+- 平台实现：`harmony/shared/src/ohosMain/.../Platform.ohos.kt`（`platformName = "HarmonyOS"`）。
+
+**已验证**
+
+```bat
+cd harmony
+gradlew.bat :shared:compileKotlinOhosArm64            :: BUILD SUCCESSFUL（4m 8s）
+gradlew.bat :shared:linkDebugSharedOhosArm64          :: BUILD SUCCESSFUL（1m 17s）
+gradlew.bat :shared:publishDebugBinariesToHarmonyApp  :: BUILD SUCCESSFUL（2m 14s）
+```
+
+- `commonMain` 的全部界面与业务代码在 CMP 1.9.2 fork 下源码级兼容（`ui-backhandler` 在 fork 里同样有 1.9.2-1.3.0 版本）。
+- fork 的 `kotlin-native-prebuilt` 自带 OHOS 工具链，**无需另装 NDK** 即可链接出 `libkn.so`
+  （arm64 67 MB / x86_64 64 MB，ELF），`libkn_api.h` 里已导出 `MainArkUIViewController` 与 `androidx_compose_ui_arkui_init`。
+- 产物已投放：`harmonyApp/entry/libs/{arm64-v8a,x86_64}/libkn.so`、`harmonyApp/entry/src/main/cpp/include/*/libkn_api.h`。
+
+**剩余一步：hvigor 打包 + 签名（需人工装 DevEco Studio）**
+
+`assembleHap`、签名与装机都依赖 **DevEco Studio 6.0.0+**（内含 HarmonyOS SDK API 17+）。
+实测该安装包**无法免登录获取**：下载中心 302 跳华为账号登录，CDN 直链必须带 `HW-CC-Sign` 签名参数（裸链/改签均 403），
+winget 里的 `Huawei.DevEco` 仍是 3.1.0.501（不满足 6.x），HarmonyOS SDK 又与 IDE 绑定、无独立下载
+（公开的 `repo.huaweicloud.com/harmonyos/os/...` 是 OpenHarmony SDK，不是 HarmonyOS SDK）。
+
+所以需要你手动做一次：
+
+1. 登录 https://developer.huawei.com/consumer/cn/download/ ，下载 **DevEco Studio 6.x（Windows）**；
+2. 安装并首次启动，在 SDK Manager 里装 **HarmonyOS SDK API 17+**；
+3. 用 DevEco 打开 `harmonyApp/` 目录，在 **File → Project Structure → Signing Configs** 里同时勾选
+   *Support HarmonyOS* 与 *Automatically generate signature*（需登录华为账号），生成 `.p12/.cer/.p7b` 写入 `harmonyApp/build-profile.json5`。
+
+装好后端到端流程：
+
+```bat
+:: 1) 主仓库侧：链接并投放原生库与头文件到 harmonyApp
+cd harmony
+gradlew.bat :shared:publishDebugBinariesToHarmonyApp
+
+:: 2) DevEco Studio 内：打开 harmonyApp → Run 'entry'
+::    命令行等价于（hvigor 由 DevEco 自带）：
+::    harmonyApp\hvigorw.bat --mode module -p module=entry@default assembleHap
+```
+
+> 说明：本项目未在 `harmonyApp` 内保留签名文件；`build-profile.json5` 的 `signingConfigs` 由 DevEco 自动生成，属本机私有配置。
+> 渲染后端默认 `fusion-renderer`（对接鸿蒙 Render Service），可在 `harmony/gradle.properties` 用 `rendererBackend=skia` 切回 Skia 自渲染。
+
 ## 当前实现状态
 
 - ✅ 应用框架：`AppContainer` 依赖装配、`Screen`/`Navigator` 手写导航（含返回栈与系统返回键）、底部两个 Tab（笔记 / 设置）
 - ✅ 笔记列表、搜索过滤、新建 / 编辑 / 删除、相对时间显示
 - ✅ 设置页：主题三选（跟随系统 / 浅色 / 深色，实时生效）、存储说明、关于（运行平台取自 `expect val platformName`）
 - ✅ Android（API 36 模拟器）与 Desktop（Windows 窗口）实机启动验证；`desktopTest` 9 个用例绿
+- ✅ 鸿蒙脚手架：`harmony/` 独立构建（共享 `commonMain`）+ `harmonyApp/` DevEco 工程；
+  `compileKotlinOhosArm64` / `linkDebugSharedOhosArm64` / `publishDebugBinariesToHarmonyApp` 全部通过
+- ⏳ 鸿蒙打包 / 签名 / 装机：需要 DevEco Studio 6.x + HarmonyOS SDK（安装包需华为账号登录下载，见上）
 - ⏳ 数据层为内存实现 `InMemoryNoteRepository`（预置 3 条示例），**重启即丢失**
 - ⏳ 持久化计划：SQLDelight（Android/iOS/Desktop 共用 schema）
 - ⏳ 后续：全文搜索、标签体系、Markdown 渲染、云同步

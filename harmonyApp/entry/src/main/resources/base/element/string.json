@@ -1,0 +1,20 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "PersonalWiki entry module"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "PersonalWiki main ability"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "PersonalWiki"
+    },
+    {
+      "name": "vibrate_permission_reason",
+      "value": "用于触控反馈功能"
+    }
+  ]
+}
