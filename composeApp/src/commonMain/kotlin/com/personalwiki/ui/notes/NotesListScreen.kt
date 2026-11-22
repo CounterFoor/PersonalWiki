@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -36,21 +35,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.personalwiki.domain.Note
 import com.personalwiki.domain.NoteRepository
+import com.personalwiki.navigation.Screen
 import com.personalwiki.platform.nowMillis
-import com.personalwiki.platform.platformName
+import com.personalwiki.ui.components.AppBottomBar
 import com.personalwiki.util.relativeTimeLabel
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NotesScreen(repository: NoteRepository) {
+fun NotesListScreen(
+    repository: NoteRepository,
+    onCreateNote: () -> Unit,
+    onOpenNote: (String) -> Unit,
+    onSelectTab: (Screen) -> Unit
+) {
     val notes by repository.observeNotes().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
-
     var query by rememberSaveable { mutableStateOf("") }
-    var showEditor by remember { mutableStateOf(false) }
-    var editingNote by remember { mutableStateOf<Note?>(null) }
-    var showAbout by remember { mutableStateOf(false) }
 
     val visibleNotes = remember(notes, query) {
         if (query.isBlank()) {
@@ -67,20 +68,11 @@ fun NotesScreen(repository: NoteRepository) {
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("PersonalWiki") },
-                actions = {
-                    TextButton(onClick = { showAbout = true }) { Text("关于") }
-                }
-            )
+            TopAppBar(title = { Text("PersonalWiki") })
         },
+        bottomBar = { AppBottomBar(selected = Screen.Notes, onSelect = onSelectTab) },
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = {
-                    editingNote = null
-                    showEditor = true
-                }
-            ) {
+            FloatingActionButton(onClick = onCreateNote) {
                 Text("+", style = MaterialTheme.typography.headlineSmall)
             }
         }
@@ -116,10 +108,7 @@ fun NotesScreen(repository: NoteRepository) {
                         NoteCard(
                             note = note,
                             now = now,
-                            onEdit = {
-                                editingNote = note
-                                showEditor = true
-                            },
+                            onOpen = { onOpenNote(note.id) },
                             onDelete = { scope.launch { repository.delete(note.id) } }
                         )
                     }
@@ -127,63 +116,19 @@ fun NotesScreen(repository: NoteRepository) {
             }
         }
     }
-
-    if (showEditor) {
-        NoteEditorDialog(
-            initial = editingNote,
-            onDismiss = { showEditor = false },
-            onSave = { title, content ->
-                val existing = editingNote
-                val timestamp = nowMillis()
-                scope.launch {
-                    repository.upsert(
-                        Note(
-                            id = existing?.id ?: "note-$timestamp",
-                            title = title,
-                            content = content,
-                            updatedAt = timestamp,
-                            tags = existing?.tags ?: emptyList()
-                        )
-                    )
-                }
-                showEditor = false
-            }
-        )
-    }
-
-    if (showAbout) {
-        AlertDialog(
-            onDismissRequest = { showAbout = false },
-            title = { Text("关于 PersonalWiki") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("个人知识管理 App 脚手架", style = MaterialTheme.typography.bodyMedium)
-                    Text("运行平台：$platformName", style = MaterialTheme.typography.bodySmall)
-                    Text(
-                        "技术栈：Kotlin Multiplatform + Compose Multiplatform",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Text("版本 0.1.0", style = MaterialTheme.typography.bodySmall)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showAbout = false }) { Text("好的") }
-            }
-        )
-    }
 }
 
 @Composable
 private fun NoteCard(
     note: Note,
     now: Long,
-    onEdit: () -> Unit,
+    onOpen: () -> Unit,
     onDelete: () -> Unit
 ) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onEdit),
+            .clickable(onClick = onOpen),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(
@@ -225,48 +170,4 @@ private fun NoteCard(
             }
         }
     }
-}
-
-@Composable
-private fun NoteEditorDialog(
-    initial: Note?,
-    onDismiss: () -> Unit,
-    onSave: (title: String, content: String) -> Unit
-) {
-    var title by remember { mutableStateOf(initial?.title.orEmpty()) }
-    var content by remember { mutableStateOf(initial?.content.orEmpty()) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "新建笔记" else "编辑笔记") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("标题") },
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = content,
-                    onValueChange = { content = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("内容") },
-                    minLines = 4
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onSave(title.trim(), content.trim()) },
-                enabled = title.isNotBlank()
-            ) {
-                Text("保存")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
-        }
-    )
 }

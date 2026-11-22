@@ -1,22 +1,62 @@
 package com.personalwiki
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import com.personalwiki.data.InMemoryNoteRepository
-import com.personalwiki.domain.NoteRepository
-import com.personalwiki.ui.notes.NotesScreen
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.backhandler.BackHandler
+import com.personalwiki.di.AppContainer
+import com.personalwiki.di.rememberAppContainer
+import com.personalwiki.navigation.Navigator
+import com.personalwiki.navigation.Screen
+import com.personalwiki.settings.ThemeMode
+import com.personalwiki.ui.note.NoteEditorScreen
+import com.personalwiki.ui.notes.NotesListScreen
+import com.personalwiki.ui.settings.SettingsScreen
 import com.personalwiki.ui.theme.PersonalWikiTheme
 
 /**
- * Shared root of the app.
+ * 共享根 Composable：Android 的 MainActivity、iOS 的 MainViewController、
+ * Desktop 的 Window 都只调用这里的 [App]。
  *
- * [repository] is injectable so tests and future DI can supply a
- * persistent implementation instead of the in-memory one.
+ * [container] 可注入，测试里可以换成假仓库。
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun App(repository: NoteRepository? = null) {
-    val noteRepository = repository ?: remember { InMemoryNoteRepository() }
-    PersonalWikiTheme {
-        NotesScreen(noteRepository)
+fun App(container: AppContainer = rememberAppContainer()) {
+    val themeMode by container.settings.themeMode.collectAsState()
+    val darkTheme = when (themeMode) {
+        ThemeMode.System -> isSystemInDarkTheme()
+        ThemeMode.Light -> false
+        ThemeMode.Dark -> true
+    }
+
+    PersonalWikiTheme(darkTheme = darkTheme) {
+        val navigator = remember { Navigator(Screen.Notes) }
+
+        // 系统返回键/手势：非根页面时出栈，根页面交还系统（Android 上是退出 App）
+        BackHandler(enabled = navigator.canGoBack) { navigator.pop() }
+
+        when (val screen = navigator.current) {
+            Screen.Notes -> NotesListScreen(
+                repository = container.noteRepository,
+                onCreateNote = { navigator.push(Screen.NoteEditor(null)) },
+                onOpenNote = { navigator.push(Screen.NoteEditor(it)) },
+                onSelectTab = { navigator.switchTab(it) }
+            )
+
+            Screen.Settings -> SettingsScreen(
+                settings = container.settings,
+                onSelectTab = { navigator.switchTab(it) }
+            )
+
+            is Screen.NoteEditor -> NoteEditorScreen(
+                repository = container.noteRepository,
+                noteId = screen.noteId,
+                onDone = { navigator.pop() }
+            )
+        }
     }
 }

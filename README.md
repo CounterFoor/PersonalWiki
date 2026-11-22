@@ -29,12 +29,18 @@ PersonalWiki/
 ├── composeApp/                     # KMP 共享模块（UI + 业务逻辑），产出 AAR / framework / JVM 库
 │   └── src/
 │       ├── commonMain/kotlin/com/personalwiki/
-│       │   ├── App.kt              # 应用入口 Composable
+│       │   ├── App.kt              # 应用入口：主题 + 导航分发 + 返回键
+│       │   ├── di/                 # AppContainer：仓库 / 设置的装配点
+│       │   ├── navigation/         # Screen 与 Navigator（手写轻量路由）
 │       │   ├── domain/             # Note / NoteRepository 接口
 │       │   ├── data/               # InMemoryNoteRepository（占位实现）
 │       │   ├── platform/           # expect 平台能力（platformName / nowMillis）
+│       │   ├── settings/           # AppSettings（主题模式等偏好）
+│       │   ├── ui/components/      # 共用组件（底部导航栏）
 │       │   ├── ui/theme/           # 主题（明暗两套蓝色系）
-│       │   └── ui/notes/           # 笔记列表 / 搜索 / 编辑对话框
+│       │   ├── ui/notes/           # 笔记列表 / 搜索
+│       │   ├── ui/note/            # 笔记编辑页
+│       │   └── ui/settings/        # 设置页（外观 / 存储 / 关于）
 │       ├── androidMain/            # MainActivity、actual 实现
 │       ├── iosMain/                # MainViewController、actual 实现
 │       ├── desktopMain/            # 桌面窗口入口、actual 实现
@@ -74,6 +80,11 @@ gradlew.bat :composeApp:run
 :: 共享单元测试（JVM 目标，验证 commonTest）
 gradlew.bat :composeApp:desktopTest
 
+:: Android 模拟器（本地 AVD 名 wiki）：启动 → 安装 → 拉起
+%ANDROID_HOME%\emulator\emulator.exe -avd wiki
+%ANDROID_HOME%\platform-tools\adb.exe install -r androidApp\build\outputs\apk\debug\androidApp-debug.apk
+%ANDROID_HOME%\platform-tools\adb.exe shell am start -n com.personalwiki/com.personalwiki.MainActivity
+
 :: 干净重建
 gradlew.bat clean :androidApp:assembleDebug
 ```
@@ -83,13 +94,35 @@ macOS / Linux 上把 `gradlew.bat` 换成 `./gradlew` 即可。
 iOS：在 macOS 上用 Xcode 打开 `iosApp/iosApp.xcodeproj` 直接运行；Xcode 的构建阶段会调用
 `./gradlew :composeApp:embedAndSignAppleFrameworkForXcode` 编译并嵌入 Kotlin framework。
 
+## 本地模拟器（Windows）
+
+本机 Android SDK 里已经装好并注册了：
+
+- **emulator 37.3.10**：`%ANDROID_HOME%\emulator`（走腾讯镜像手动解压，含 `package.xml`）
+- **系统镜像**：`system-images;android-36;default;x86_64`（Android 16 / API 36，AOSP，844 MB）
+- **AVD**：`~/.android/avd/wiki.avd`，profile 为 `pixel_6`（1080x2400、x86_64、2 GB RAM、swiftshader）
+- 加速：`emulator-check accel` → WHPX 可用
+
+无窗口启动（CI / 后台验证）：
+
+```bat
+emulator -avd wiki -no-window -no-audio -no-snapshot -gpu swiftshader_indirect
+adb wait-for-device
+adb shell getprop sys.boot_completed   :: 返回 1 表示已就绪
+```
+
+已验证：APK 安装后 `com.personalwiki/.MainActivity` 正常拉起，列表 / 新建 / 保存 / 设置 Tab 全流程无崩溃。
+
 ## 当前实现状态
 
-- ✅ 笔记列表、搜索过滤、新建/编辑/删除、相对时间显示、关于对话框
-- ✅ 平台差异通过 `expect/actual` 注入（平台名、时间戳）
+- ✅ 应用框架：`AppContainer` 依赖装配、`Screen`/`Navigator` 手写导航（含返回栈与系统返回键）、底部两个 Tab（笔记 / 设置）
+- ✅ 笔记列表、搜索过滤、新建 / 编辑 / 删除、相对时间显示
+- ✅ 设置页：主题三选（跟随系统 / 浅色 / 深色，实时生效）、存储说明、关于（运行平台取自 `expect val platformName`）
+- ✅ Android（API 36 模拟器）与 Desktop（Windows 窗口）实机启动验证；`desktopTest` 9 个用例绿
 - ⏳ 数据层为内存实现 `InMemoryNoteRepository`（预置 3 条示例），**重启即丢失**
 - ⏳ 持久化计划：SQLDelight（Android/iOS/Desktop 共用 schema）
 - ⏳ 后续：全文搜索、标签体系、Markdown 渲染、云同步
+- ⏳ iOS：工程与 framework 配置已就绪，需在 macOS + Xcode 上首次验证
 
 ## 版本与镜像说明
 
