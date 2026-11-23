@@ -1,0 +1,26 @@
+-- 笔记表：三端（Android / iOS / Desktop）共用同一份 schema。
+-- tags 以换行分隔存储（标签本身不含换行），避免额外建关联表。
+CREATE TABLE note (
+    id TEXT NOT NULL PRIMARY KEY,
+    title TEXT NOT NULL,
+    content TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    tags TEXT NOT NULL
+);
+
+CREATE INDEX note_updated_at ON note(updated_at);
+
+selectAll:
+SELECT * FROM note ORDER BY updated_at DESC;
+
+selectById:
+SELECT * FROM note WHERE id = ?;
+
+countAll:
+SELECT COUNT(*) FROM note;
+
+insertOrReplace:
+INSERT OR REPLACE INTO note(id, title, content, updated_at, tags) VALUES (?, ?, ?, ?, ?);
+
+deleteById:
+DELETE FROM note WHERE id = ?;

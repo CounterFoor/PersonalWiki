@@ -43,3 +43,7 @@ Thumbs.db
 harmonyApp/**/oh_modules/
 harmonyApp/**/.cxx/
 harmonyApp/**/build/
+
+# 工具/记忆插件数据与构建日志
+.memsearch/
+*.log
