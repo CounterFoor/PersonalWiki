@@ -150,31 +150,58 @@ gradlew.bat :shared:publishDebugBinariesToHarmonyApp  :: BUILD SUCCESSFUL（2m 1
   （arm64 67 MB / x86_64 64 MB，ELF），`libkn_api.h` 里已导出 `MainArkUIViewController` 与 `androidx_compose_ui_arkui_init`。
 - 产物已投放：`harmonyApp/entry/libs/{arm64-v8a,x86_64}/libkn.so`、`harmonyApp/entry/src/main/cpp/include/*/libkn_api.h`。
 
-**剩余一步：hvigor 打包 + 签名（需人工装 DevEco Studio）**
+**已验证：DevEco Studio 26.0.1.290 上完整打包 + 模拟器运行**
 
-`assembleHap`、签名与装机都依赖 **DevEco Studio 6.0.0+**（内含 HarmonyOS SDK API 17+）。
-实测该安装包**无法免登录获取**：下载中心 302 跳华为账号登录，CDN 直链必须带 `HW-CC-Sign` 签名参数（裸链/改签均 403），
-winget 里的 `Huawei.DevEco` 仍是 3.1.0.501（不满足 6.x），HarmonyOS SDK 又与 IDE 绑定、无独立下载
-（公开的 `repo.huaweicloud.com/harmonyos/os/...` 是 OpenHarmony SDK，不是 HarmonyOS SDK）。
-
-所以需要你手动做一次：
-
-1. 登录 https://developer.huawei.com/consumer/cn/download/ ，下载 **DevEco Studio 6.x（Windows）**；
-2. 安装并首次启动，在 SDK Manager 里装 **HarmonyOS SDK API 17+**；
-3. 用 DevEco 打开 `harmonyApp/` 目录，在 **File → Project Structure → Signing Configs** 里同时勾选
-   *Support HarmonyOS* 与 *Automatically generate signature*（需登录华为账号），生成 `.p12/.cer/.p7b` 写入 `harmonyApp/build-profile.json5`。
-
-装好后端到端流程：
+本机实测环境：DevEco Studio `D:\DevEcoStudio\DevEco Studio`（26.0.1.290），自带 HarmonyOS SDK
+`sdk\default`（`apiVersion 26`、`HarmonyOS 26.0.1`、Beta1），hvigor 6.26.20。
 
 ```bat
-:: 1) 主仓库侧：链接并投放原生库与头文件到 harmonyApp
-cd harmony
-gradlew.bat :shared:publishDebugBinariesToHarmonyApp
+:: 0) 首次：写 harmonyApp\local.properties（本机私有，已 gitignore）
+::    local.deveco.path=D:\DevEcoStudio\DevEco Studio
+::    hwsdk.dir=D:\DevEcoStudio\DevEco Studio\sdk
+::    nodejs.dir=D:\DevEcoStudio\DevEco Studio\tools\node
 
-:: 2) DevEco Studio 内：打开 harmonyApp → Run 'entry'
-::    命令行等价于（hvigor 由 DevEco 自带）：
-::    harmonyApp\hvigorw.bat --mode module -p module=entry@default assembleHap
+:: 1) 拉 ArkTS 侧依赖（@cpf-kmp-cmp/compose:1.9.2-1.3.0）
+cd harmonyApp
+"D:\DevEcoStudio\DevEco Studio\tools\ohpm\bin\ohpm.bat" install --all
+
+:: 2) 打包（必须直接用 DevEco 安装目录里的 hvigorw：all-in-one 模式靠脚本相对路径找内置插件，
+::    拷到工程根会报 node_modules\@ohos\hvigor\bin\hvigor.js ENOENT）
+set JAVA_HOME=C:\Users\MavorsL\.jdks\jdk-21.0.13.1+2
+set DEVECO_SDK_HOME=D:\DevEcoStudio\DevEco Studio\sdk
+set PATH=D:\DevEcoStudio\DevEco Studio\tools\node;%PATH%
+"D:\DevEcoStudio\DevEco Studio\tools\hvigor\bin\hvigorw.bat" assembleHap --mode module -p product=default -p buildMode=debug --no-daemon
+:: BUILD SUCCESSFUL in 19 s 573 ms
 ```
+
+- 产物：`harmonyApp\entry\build\default\outputs\default\entry-default-unsigned.hap`（67 MB，
+  内含 `libs\{arm64-v8a,x86_64}\{libkn,libskikobridge,libentry,libc++_shared}.so`）。
+- 踩坑：`AppScope/app.json5` 的 `bundleName` 至少要三段（正则 `^(段\.){2,}段$`），
+  `com.personalwiki` 会报 `Schema validate failed`，已改成 **`com.personalwiki.app`**。
+- `compatibleSdkVersion` 仍是 `5.0.5(17)`：hvigor 用已装 SDK 26 的 native 头文件构建，HAP 声明 min API 17，
+  可装到 API 24 的模拟器上。
+
+**鸿蒙模拟器：未签名 HAP 也能直接装（已验证）**
+
+```bat
+:: 一次性：下载系统镜像（2.17 GB，无需登录）+ 建实例 + 启动
+"D:\DevEcoStudio\DevEco Studio\tools\emulator\Emulator.exe" -license accept
+"D:\DevEcoStudio\DevEco Studio\tools\emulator\Emulator.exe" -install -deviceType phone -osVersion "HarmonyOS 6.1.1(24)"
+"D:\DevEcoStudio\DevEco Studio\tools\emulator\Emulator.exe" -create wiki -deviceType phone -osVersion "HarmonyOS 6.1.1(24)"
+"D:\DevEcoStudio\DevEco Studio\tools\emulator\Emulator.exe" -start wiki -noWindow
+
+:: 装包 + 启动（hdc 来自 sdk\default\openharmony\toolchains）
+hdc.exe list targets                      :: 127.0.0.1:5555
+hdc.exe -t 127.0.0.1:5555 install harmonyApp\entry\build\default\outputs\default\entry-default-unsigned.hap
+hdc.exe -t 127.0.0.1:5555 shell "aa start -a EntryAbility -b com.personalwiki.app"
+```
+
+运行结果（1280×2832）：笔记列表、设置页（运行平台显示 **HarmonyOS**）、新建笔记、保存后回到列表
+均正常，截图见 `docs/screenshots/harmony-*.jpeg`。模拟器镜像对未签名 HAP 不做校验，所以**签名不是本地跑通的前置条件**；
+上真机 / 分发仍需在 DevEco 登录华为账号后走 *Automatically generate signature*。
+
+已知限制：模拟器首次聚焦输入框会拉起「小艺输入法」设置向导，`uitest uiInput` 的点击会被该系统窗口吞掉，
+自动化只能注入单个字符（本次验证即用标题 `H` 走通保存流程）；手工在 DevEco 模拟器里用键盘输入不受影响。
 
 > 说明：本项目未在 `harmonyApp` 内保留签名文件；`build-profile.json5` 的 `signingConfigs` 由 DevEco 自动生成，属本机私有配置。
 > 渲染后端默认 `fusion-renderer`（对接鸿蒙 Render Service），可在 `harmony/gradle.properties` 用 `rendererBackend=skia` 切回 Skia 自渲染。
@@ -187,7 +214,9 @@ gradlew.bat :shared:publishDebugBinariesToHarmonyApp
 - ✅ Android（API 36 模拟器）与 Desktop（Windows 窗口）实机启动验证；`desktopTest` 9 个用例绿
 - ✅ 鸿蒙脚手架：`harmony/` 独立构建（共享 `commonMain`）+ `harmonyApp/` DevEco 工程；
   `compileKotlinOhosArm64` / `linkDebugSharedOhosArm64` / `publishDebugBinariesToHarmonyApp` 全部通过
-- ⏳ 鸿蒙打包 / 签名 / 装机：需要 DevEco Studio 6.x + HarmonyOS SDK（安装包需华为账号登录下载，见上）
+- ✅ 鸿蒙打包与运行：hvigor `assembleHap` 产出 67 MB HAP（arm64-v8a + x86_64），在 HarmonyOS 6.1.1(24) 模拟器上安装并启动，
+  笔记列表 / 设置（运行平台 HarmonyOS）/ 新建 / 保存全流程通过，截图见 `docs/screenshots/harmony-*.jpeg`
+- ⏳ 鸿蒙签名与真机：模拟器对未签名 HAP 不校验；上真机/分发需在 DevEco 登录华为账号后自动生成签名
 - ⏳ 数据层为内存实现 `InMemoryNoteRepository`（预置 3 条示例），**重启即丢失**
 - ⏳ 持久化计划：SQLDelight（Android/iOS/Desktop 共用 schema）
 - ⏳ 后续：全文搜索、标签体系、Markdown 渲染、云同步

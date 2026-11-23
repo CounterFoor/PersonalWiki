@@ -1,6 +1,6 @@
 {
   "app": {
-    "bundleName": "com.personalwiki",
+    "bundleName": "com.personalwiki.app",
     "vendor": "personalwiki",
     "versionCode": 1000000,
     "versionName": "0.1.0",

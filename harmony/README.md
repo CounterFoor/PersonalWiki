@@ -64,7 +64,37 @@ gradlew.bat :shared:publishReleaseBinariesToHarmonyApp
   `libkn.so`（arm64 67 MB / x86_64 64 MB，ELF）与 `libkn_api.h`（含 `MainArkUIViewController`、`androidx_compose_ui_arkui_init`）。
 - ✅ `:shared:publishDebugBinariesToHarmonyApp` **BUILD SUCCESSFUL**（2m 14s）——
   产物已落到 `harmonyApp/entry/libs/{arm64-v8a,x86_64}/libkn.so` 与 `entry/src/main/cpp/include/*/libkn_api.h`。
-- ⏳ `harmonyApp` 的 hvigor 构建（`assembleHap`）、签名、装机需要 **DevEco Studio 6.0.0+**（内含 HarmonyOS SDK API 17+），本机尚未安装。
+- ✅ `harmonyApp` 的 hvigor 打包 **BUILD SUCCESSFUL in 19s**（DevEco Studio 26.0.1.290 + HarmonyOS SDK 26.0.1 / API 26）：
+  `entry-default-unsigned.hap` 67 MB，含 `libs\{arm64-v8a,x86_64}\{libkn,libskikobridge,libentry,libc++_shared}.so`。
+- ✅ 在 HarmonyOS 6.1.1(24) 模拟器（`Emulator.exe -create wiki`）上 `hdc install` **未签名 HAP 直接成功**，
+  `aa start -a EntryAbility -b com.personalwiki.app` 后列表 / 设置 / 新建 / 保存全流程正常。
+
+## 打包与运行（本机实测）
+
+```bat
+:: 前置：harmonyApp\local.properties（已 gitignore，本机私有）
+::   local.deveco.path=D:\DevEcoStudio\DevEco Studio
+::   hwsdk.dir=D:\DevEcoStudio\DevEco Studio\sdk
+::   nodejs.dir=D:\DevEcoStudio\DevEco Studio\tools\node
+
+cd harmonyApp
+"D:\DevEcoStudio\DevEco Studio\tools\ohpm\bin\ohpm.bat" install --all
+
+set JAVA_HOME=C:\Users\MavorsL\.jdks\jdk-21.0.13.1+2
+set DEVECO_SDK_HOME=D:\DevEcoStudio\DevEco Studio\sdk
+set PATH=D:\DevEcoStudio\DevEco Studio\tools\node;%PATH%
+
+:: 必须用安装目录里的 hvigorw，拷到工程根会找不到内置插件（all-in-one 模式）
+"D:\DevEcoStudio\DevEco Studio\tools\hvigor\bin\hvigorw.bat" assembleHap --mode module -p product=default -p buildMode=debug --no-daemon
+```
+
+要点：
+
+- `AppScope/app.json5` 的 `bundleName` 必须 **≥3 段**（`com.personalwiki.app`），否则 schema 校验失败。
+- 模拟器：`Emulator.exe -install -deviceType phone -osVersion "HarmonyOS 6.1.1(24)"`（镜像 2.17 GB，无需登录）→
+  `-create wiki -deviceType phone -osVersion "HarmonyOS 6.1.1(24)"` → `-start wiki -noWindow`；
+  设备号 `127.0.0.1:5555`，`hdc` 在 `sdk\default\openharmony\toolchains\hdc.exe`。
+- 未签名 HAP 在模拟器上可直接安装（镜像不校验签名）；真机/分发需要 DevEco 登录后自动签名。
 
 `ohosMain` 里两份必须与 harmonyApp 对齐的文件：
 
