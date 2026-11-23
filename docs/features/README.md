@@ -1,0 +1,35 @@
+# 特性文档索引
+
+本目录存放**特性设计文档**：每个特性一份，包含「用户可见行为 + 代码设计」两部分，便于实现、测试与评审对齐。
+总体架构（分层、模块拓扑、构建矩阵）在上一级的 [architecture.md](../architecture.md)。
+
+| 文档 | 覆盖范围 | 状态 |
+| --- | --- | --- |
+| [app-framework.md](app-framework.md) | 依赖装配、导航与返回栈、底部 Tab、应用入口 | ✅ |
+| [notes.md](notes.md) | 笔记列表、搜索过滤、新建 / 编辑 / 删除、相对时间 | ✅ |
+| [persistence.md](persistence.md) | SQLDelight schema、三端驱动、首启动种子、重启不丢 | ✅（鸿蒙 ⏳） |
+| [settings-theme.md](settings-theme.md) | 设置页、主题模式、偏好持久化现状 | ✅ |
+| [platforms.md](platforms.md) | Android / iOS / Desktop / HarmonyOS 接入与打包 | ✅（iOS 🧪） |
+
+## 平台矩阵
+
+| 能力 | Android | iOS | Desktop | HarmonyOS |
+| --- | --- | --- | --- | --- |
+| 共享 UI（commonMain） | ✅ | ✅ | ✅ | ✅ |
+| 启动验证 | ✅ 模拟器 | 🧪 未验证 | ✅ Windows | ✅ 模拟器 |
+| 本地持久化 | ✅ SQLDelight | ✅ 代码就绪 | ✅ SQLDelight | ⏳ 内存 |
+| 打包产物 | APK | framework + Xcode 壳 | JVM 运行 | HAP（未签名可装） |
+| 测试 | ✅ 单元测试 | — | ✅ 单元测试 | — |
+
+## 后续路线
+
+1. 鸿蒙持久化（自建 ohos SQLite 绑定 / 过渡用 JSON 落盘）。
+2. 标签体系与双链（`[[note]]` 语法 + 反链面板）。
+3. Markdown 渲染与编辑预览。
+4. 全文搜索（SQLite FTS）、导出与备份。
+5. 云同步（冲突合并策略待定）。
+
+## 文档约定
+
+- 新增特性：在本目录加一份 `<feature>.md`，并在上表登记；同时更新 [architecture.md](../architecture.md) 的模块 / 数据层描述。
+- 每份文档固定结构：**目标 → 用户可见行为 → 代码设计（文件与类型）→ 数据流 → 边界与未实现 → 验证方式**。

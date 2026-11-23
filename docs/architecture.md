@@ -3,6 +3,9 @@
 PersonalWiki 是 Kotlin Multiplatform + Compose Multiplatform 的个人知识管理 App：一份 `commonMain` 代码同时驱动
 Android、iOS、Desktop 与 HarmonyOS，各平台只保留宿主导入与驱动实现。
 
+> 本文只讲**总体架构**（分层、模块、数据层、构建矩阵）。
+> 单个特性的行为与代码设计见 [features/](features/README.md)：框架与导航 / 笔记 / 持久化 / 设置与主题 / 平台接入。
+
 ## 1. 分层
 
 ```

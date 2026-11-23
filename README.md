@@ -5,7 +5,8 @@
 ## 文档
 
 - [docs/architecture.md](docs/architecture.md)：总体架构、模块拓扑、数据层与构建矩阵
-- [docs/features.md](docs/features.md)：特性清单与平台矩阵
+- [docs/features/](docs/features/README.md)：特性文档目录（每个特性一份：行为 + 代码设计）
+  - 框架与导航 · 笔记 · 持久化 · 设置与主题 · 平台接入
 
 ## 技术栈
 
@@ -64,7 +65,8 @@ PersonalWiki/
 │   ├── settings.gradle.kts         # 仓库指向 CPF fork 的 maven-public
 │   └── shared/build.gradle.kts     # srcDir 指向 ../composeApp/src/commonMain/kotlin
 ├── harmonyApp/                     # DevEco Studio 工程（ArkTS 页面 + NAPI 桥 + CMake）
-├── docs/                           # architecture.md（总体架构）/ features.md（特性清单）
+├── docs/                           # architecture.md（总体架构，根目录）
+│   └── features/                   # 特性设计文档：每个特性一份（行为 + 代码设计）
 ├── gradle/libs.versions.toml       # 版本目录
 └── gradlew(.bat)                   # Gradle Wrapper 9.6.1
 ```
