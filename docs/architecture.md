@@ -10,10 +10,11 @@ Android、iOS、Desktop 与 HarmonyOS，各平台只保留宿主导入与驱动�
 
 ```
 ┌──────────────────────────────────────────────────────────┐
-│ ui/          Compose 界面：notes 列表 / note 编辑 / settings │
+│ ui/          Compose 界面：notes / note 编辑 / settings / wiki  │
 │ navigation/  Screen 密封接口 + Navigator（手写返回栈）      │
 │ di/          AppContainer：仓库与设置的唯一装配点           │
 │ domain/      Note、NoteRepository 接口（纯 Kotlin，无平台）  │
+│ wiki/        维基层：markdown/脚注/跨链解析、引用图、lint、搜索 │
 │ data/        仓库实现 + 示例数据                            │
 │ platform/    expect：platformName / nowMillis               │
 │ settings/    AppSettings：主题模式等偏好（StateFlow）        │
@@ -42,10 +43,18 @@ Android、iOS、Desktop 与 HarmonyOS，各平台只保留宿主导入与驱动�
 NoteRepository（interface，commonMain/domain）
  ├── InMemoryNoteRepository   内存实现：Compose 预览、鸿蒙构建（SQLDelight 暂无 ohos 产物）
  └── SqlDelightNoteRepository 持久化实现：sqliteMain，由三平台驱动工厂注入
+
+WikiRepository（interface，commonMain/wiki）
+ ├── InMemoryWikiRepository      内存实现：预览与鸿蒙
+ └── SqlDelightWikiRepository    持久化实现：sqliteMain（wiki_page / wiki_source / wiki_edge）
 ```
 
-- **schema**：`composeApp/src/sqliteMain/sqldelight/com/personalwiki/db/Note.sq`，表 `note(id, title, content, updated_at, tags)`，
+- **笔记 schema**：`composeApp/src/sqliteMain/sqldelight/com/personalwiki/db/Note.sq`，表 `note(id, title, content, updated_at, tags)`，
   `tags` 以换行分隔存单列（标签本身不含换行），免去关联表。
+- **维基 schema**：同目录 `Wiki.sq`。参考实现 llmwiki 的 `documents` + `document_references` 在移动端拆成
+  `wiki_page`（页面 markdown + frontmatter 摘要，`path` 主键）、`wiki_source`（源文件正文 + 批注文本，`filename` 唯一）、
+  `wiki_edge`（`source_id, target_id, ref_type, page_no` 复合主键，由页面正文解析出的引用/跨链边）。
+  边的生成是纯函数 `WikiGraphBuilder.build(pages, sources)`：**每次写入后全量重算再落库**，因此不存在增量维护导致的脏边。
 - **生成代码**：SQLDelight Gradle 插件把 `.sq` 编译成 `PersonalWikiDb` 接口，落在 **commonMain 的生成目录**（插件只支持顶层源集），
   所以 `commonMain` 依赖 `app.cash.sqldelight:runtime`；实现类仍在 `sqliteMain`，因此鸿蒙构建（只收 `src/commonMain/kotlin` 源文件）不受影响。
 - **为什么实现放 `sqliteMain`**：SQLDelight 没有 `ohos` 产物，一旦实现进 `commonMain`，鸿蒙构建会因缺依赖而失败；
@@ -54,21 +63,23 @@ NoteRepository（interface，commonMain/domain）
 
 | 平台 | 驱动 | 数据库位置 | 工厂 |
 | --- | --- | --- | --- |
-| Android | `AndroidSqliteDriver` | 应用私有目录 `personalwiki.db` | `createAndroidNoteRepository(context)` |
-| iOS | `NativeSqliteDriver` | 应用沙盒（Documents） | `createIosNoteRepository()` |
-| Desktop | `JdbcSqliteDriver` | `~/.personalwiki/personalwiki.db` | `createDesktopNoteRepository()` |
-| HarmonyOS | 无（内存） | — | `InMemoryNoteRepository`（`AppContainer` 默认值） |
+| Android | `AndroidSqliteDriver` | 应用私有目录 `personalwiki.db` | `createAndroidAppContainer(context)` |
+| iOS | `NativeSqliteDriver` | 应用沙盒（Documents） | `createIosAppContainer()` |
+| Desktop | `JdbcSqliteDriver` | `~/.personalwiki/personalwiki.db` | `createDesktopAppContainer()` |
+| HarmonyOS | 无（内存） | — | `InMemoryNoteRepository` / `InMemoryWikiRepository`（`AppContainer` 默认值） |
 
-- **首启动与迁移**：仓库构造时若表为空则灌入 `SampleNotes`；Desktop 侧在创建驱动**之前**判断文件是否存在，只有新库才 `Schema.create`，
-  避免二次启动 `CREATE TABLE` 冲突。后续加字段走 SQLDelight `.sqm` 迁移文件。
-- **对外数据流**：`observeNotes(): Flow<List<Note>>` 由 `MutableStateFlow` 缓存，每次写操作后重查全表推送；UI 只依赖 Flow。
+- 三个平台的容器工厂各自只建**一个** `SqlDriver`，笔记仓库与维基仓库共用；`DefaultAppContainer(noteRepository, wikiRepository, settings)` 允许注入。
+
+- **首启动与迁移**：仓库构造时若表为空则灌入 `SampleNotes` / `SampleWiki`；Desktop 侧在创建驱动**之前**判断文件是否存在，只有新库才 `Schema.create`，
+  老库用 `DesktopSchemaUpgrade.ensureWikiTables` 幂等补建 wiki 三张表（正式方案应换成 `.sqm` 迁移文件）。
+- **对外数据流**：`observeNotes()` / `observePages()` / `observeGraph()` 由 `MutableStateFlow` 缓存，每次写操作后重查全表推送；UI 只依赖 Flow。
 
 ## 4. 装配与导航
 
-- `AppContainer`：`noteRepository` + `settings` 两个长生命周期对象；`DefaultAppContainer(noteRepository, settings)` 允许注入，
-  平台入口（`MainActivity` / `MainViewController` / `main.kt`）传入带持久化的仓库；`rememberAppContainer()` 默认给内存实现，供预览与鸿蒙使用。
-- `Navigator`：`sealed interface Screen { Notes / Settings / NoteEditor(noteId?) }` + `mutableStateListOf` 返回栈，
-  提供 `current / canGoBack / push / pop / switchTab`；`App` 里用 `BackHandler` 接系统返回。
+- `AppContainer`：`noteRepository` + `wikiRepository` + `settings` 三个长生命周期对象；`DefaultAppContainer(...)` 允许注入，
+  平台入口（`MainActivity` / `MainViewController` / `main.kt`）传入带持久化的容器；`rememberAppContainer()` 默认给内存实现，供预览与鸿蒙使用。
+- `Navigator`：`sealed interface Screen { Notes / Settings / NoteEditor(noteId?) / Wiki / WikiPage(path) / WikiGraph / WikiLint }` +
+  `mutableStateListOf` 返回栈，提供 `current / canGoBack / push / pop / switchTab`；`Screen.tab()` 把嵌套页归到所属 Tab，`App` 里用 `BackHandler` 接系统返回。
 - 主题：`AppSettings.themeMode`（`System / Light / Dark`）→ `PersonalWikiTheme(darkTheme)`，切换即时生效。
 
 ## 5. 构建矩阵
@@ -76,7 +87,7 @@ NoteRepository（interface，commonMain/domain）
 | 任务 | 作用 | 备注 |
 | --- | --- | --- |
 | `:androidApp:assembleDebug` | Android APK | 依赖 `:composeApp` 的 AAR |
-| `:composeApp:desktopTest` | 共享单测（JVM） | 14 个用例（内存仓库 4 / SQLDelight 5 / 时间格式 5） |
+| `:composeApp:desktopTest` | 共享单测（JVM） | 46 个用例（内存笔记 4 / SQLDelight 笔记 5 / 维基 32 / 时间格式 5） |
 | `:composeApp:run` | 桌面窗口 | 480x820 |
 | `harmony/:shared:compileKotlinOhosArm64` | 鸿蒙源码编译 | fork 工具链，无需额外 NDK |
 | `harmony/:shared:linkDebugSharedOhosArm64` | 链接 `libkn.so` | 首次会下载 `kotlin-native-prebuilt` |

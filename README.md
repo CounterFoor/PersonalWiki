@@ -1,12 +1,14 @@
 # PersonalWiki
 
-移动端个人知识管理 App（Android / iOS / Desktop），使用 **Kotlin Multiplatform + Compose Multiplatform**，UI 与业务逻辑跨平台共享。
+移动端个人知识管理 App（Android / iOS / Desktop / HarmonyOS），使用 **Kotlin Multiplatform + Compose Multiplatform**，UI 与业务逻辑跨平台共享。
 
 ## 文档
 
 - [docs/architecture.md](docs/architecture.md)：总体架构、模块拓扑、数据层与构建矩阵
 - [docs/features/](docs/features/README.md)：特性文档目录（每个特性一份：行为 + 代码设计）
   - 框架与导航 · 笔记 · 持久化 · 设置与主题 · 平台接入
+  - [llm-wiki](docs/features/llm-wiki.md)：AI 维护的个人维基（移植自 [lucasastorian/llmwiki](https://github.com/lucasastorian/llmwiki)）
+  - [llm-wiki 4+1 视图](docs/features/llm-wiki-4plus1.md)：逻辑 / 进程 / 开发 / 物理 / 场景
 
 ## 技术栈
 
@@ -42,6 +44,7 @@ PersonalWiki/
 │       │   ├── di/                 # AppContainer：仓库 / 设置的装配点
 │       │   ├── navigation/         # Screen 与 Navigator（手写轻量路由）
 │       │   ├── domain/             # Note / NoteRepository 接口
+│       │   ├── wiki/               # 维基层：markdown 解析、引用图、lint、搜索（纯 Kotlin）
 │       │   ├── data/               # InMemoryNoteRepository（预览 / 鸿蒙）+ SampleNotes
 │       │   ├── platform/           # expect 平台能力（platformName / nowMillis）
 │       │   ├── settings/           # AppSettings（主题模式等偏好）
@@ -49,13 +52,16 @@ PersonalWiki/
 │       │   ├── ui/theme/           # 主题（明暗两套蓝色系）
 │       │   ├── ui/notes/           # 笔记列表 / 搜索
 │       │   ├── ui/note/            # 笔记编辑页
+│       │   ├── ui/wiki/            # 百科：页面列表 / 页面详情 / 引用图谱 / 体检
 │       │   └── ui/settings/        # 设置页（外观 / 存储 / 关于）
 │       ├── androidMain/            # MainActivity、actual 实现、AndroidSqlite 仓库工厂
 │       ├── iosMain/                # MainViewController、actual 实现、NativeSqlite 仓库工厂
 │       ├── desktopMain/            # 桌面窗口入口、actual 实现、JdbcSqlite 仓库工厂
-│       ├── sqliteMain/             # SQLDelight 实现（schema + SqlDelightNoteRepository）
+│       ├── sqliteMain/             # SQLDelight 实现（schema + 笔记 / 维基仓库）
 │       │   ├── kotlin/com/personalwiki/data/SqlDelightNoteRepository.kt
-│       │   └── sqldelight/com/personalwiki/db/Note.sq
+│       │   ├── kotlin/com/personalwiki/data/SqlDelightWikiRepository.kt
+│       │   ├── sqldelight/com/personalwiki/db/Note.sq
+│       │   └── sqldelight/com/personalwiki/db/Wiki.sq
 │       └── commonTest/             # 共享单元测试
 ├── androidApp/                     # Android 应用壳（仅清单 + 打包配置，无业务代码）
 │   ├── build.gradle.kts            # applicationId com.personalwiki，依赖 :composeApp
@@ -220,18 +226,20 @@ hdc.exe -t 127.0.0.1:5555 shell "aa start -a EntryAbility -b com.personalwiki.ap
 
 ## 当前实现状态
 
-- ✅ 应用框架：`AppContainer` 依赖装配、`Screen`/`Navigator` 手写导航（含返回栈与系统返回键）、底部两个 Tab（笔记 / 设置）
+- ✅ 应用框架：`AppContainer` 依赖装配、`Screen`/`Navigator` 手写导航（含返回栈与系统返回键）、底部三个 Tab（笔记 / 百科 / 设置）
 - ✅ 笔记列表、搜索过滤、新建 / 编辑 / 删除、相对时间显示
+- ✅ 百科（llm-wiki 移植）：页面规范 lint、脚注与跨链解析成引用图、分块搜索（页面 / 源 / 批注）、页面详情（引用来源 / 相关页面 / 被引用）、
+  图谱视图、体检视图；设计见 [docs/features/llm-wiki.md](docs/features/llm-wiki.md)
 - ✅ 设置页：主题三选（跟随系统 / 浅色 / 深色，实时生效）、存储说明、关于（运行平台取自 `expect val platformName`）
-- ✅ Android（API 36 模拟器）与 Desktop（Windows 窗口）实机启动验证；`desktopTest` 14 个用例绿（内存仓库 4 / SQLDelight 5 / 时间格式 5）
+- ✅ Android（API 36 模拟器）与 Desktop（Windows 窗口）实机启动验证；`desktopTest` **46 个用例**绿
 - ✅ 鸿蒙脚手架：`harmony/` 独立构建（共享 `commonMain`）+ `harmonyApp/` DevEco 工程；
   `compileKotlinOhosArm64` / `linkDebugSharedOhosArm64` / `publishDebugBinariesToHarmonyApp` 全部通过
 - ✅ 鸿蒙打包与运行：hvigor `assembleHap` 产出 67 MB HAP（arm64-v8a + x86_64），在 HarmonyOS 6.1.1(24) 模拟器上安装并启动，
   笔记列表 / 设置（运行平台 HarmonyOS）/ 新建 / 保存全流程通过，截图见 `docs/screenshots/harmony-*.jpeg`
 - ⏳ 鸿蒙签名与真机：模拟器对未签名 HAP 不校验；上真机/分发需在 DevEco 登录华为账号后自动生成签名
-- ✅ 数据层：SQLDelight 2.4.1 替换内存仓库，Android / iOS / Desktop 共用 `Note.sq` schema，
+- ✅ 数据层：SQLDelight 2.4.1 替换内存仓库，Android / iOS / Desktop 共用 `Note.sq` / `Wiki.sq` schema，
   驱动与库文件位置见 [docs/architecture.md](docs/architecture.md#3-数据层)；`sqliteMain` 独立源集，鸿蒙构建不受影响
-- ⏳ 鸿蒙持久化：SQLDelight 无 ohos 产物，鸿蒙侧仍用 `InMemoryNoteRepository`，重启即丢失
+- ⏳ 鸿蒙持久化：SQLDelight 无 ohos 产物，鸿蒙侧仍用 `InMemoryNoteRepository` / `InMemoryWikiRepository`，重启即丢失
 - ⏳ 后续：全文搜索、标签体系、Markdown 渲染、云同步
 - ⏳ iOS：工程与 framework 配置已就绪，需在 macOS + Xcode 上首次验证
 

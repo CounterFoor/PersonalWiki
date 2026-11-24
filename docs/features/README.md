@@ -10,6 +10,8 @@
 | [persistence.md](persistence.md) | SQLDelight schema、三端驱动、首启动种子、重启不丢 | ✅（鸿蒙 ⏳） |
 | [settings-theme.md](settings-theme.md) | 设置页、主题模式、偏好持久化现状 | ✅ |
 | [platforms.md](platforms.md) | Android / iOS / Desktop / HarmonyOS 接入与打包 | ✅（iOS 🧪） |
+| [llm-wiki.md](llm-wiki.md) | AI 维护的个人维基（llmwiki 移植）：页面规范、脚注/跨链解析、引用图、lint、搜索 | ✅（鸿蒙内存 ⏳） |
+| [llm-wiki-4plus1.md](llm-wiki-4plus1.md) | 维基特性的 4+1 视图：逻辑 / 进程 / 开发 / 物理 / 场景 | ✅ |
 
 ## 平台矩阵
 
@@ -18,6 +20,7 @@
 | 共享 UI（commonMain） | ✅ | ✅ | ✅ | ✅ |
 | 启动验证 | ✅ 模拟器 | 🧪 未验证 | ✅ Windows | ✅ 模拟器 |
 | 本地持久化 | ✅ SQLDelight | ✅ 代码就绪 | ✅ SQLDelight | ⏳ 内存 |
+| 百科（llm-wiki） | ✅ | ✅ 代码就绪 | ✅ | ✅ 内存仓库 |
 | 打包产物 | APK | framework + Xcode 壳 | JVM 运行 | HAP（未签名可装） |
 | 测试 | ✅ 单元测试 | — | ✅ 单元测试 | — |
 
