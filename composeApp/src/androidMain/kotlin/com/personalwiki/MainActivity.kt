@@ -5,18 +5,17 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.remember
-import com.personalwiki.data.createAndroidNoteRepository
+import com.personalwiki.data.createAndroidAppContainer
 import com.personalwiki.di.AppContainer
-import com.personalwiki.di.DefaultAppContainer
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        val repository = createAndroidNoteRepository(applicationContext)
+        val container = createAndroidAppContainer(applicationContext)
         setContent {
-            val container: AppContainer = remember { DefaultAppContainer(repository) }
-            App(container)
+            val remembered: AppContainer = remember { container }
+            App(remembered)
         }
     }
 }

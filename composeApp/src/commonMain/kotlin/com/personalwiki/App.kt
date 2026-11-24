@@ -16,6 +16,10 @@ import com.personalwiki.ui.note.NoteEditorScreen
 import com.personalwiki.ui.notes.NotesListScreen
 import com.personalwiki.ui.settings.SettingsScreen
 import com.personalwiki.ui.theme.PersonalWikiTheme
+import com.personalwiki.ui.wiki.WikiGraphScreen
+import com.personalwiki.ui.wiki.WikiLintScreen
+import com.personalwiki.ui.wiki.WikiListScreen
+import com.personalwiki.ui.wiki.WikiPageScreen
 
 /**
  * 共享根 Composable：Android 的 MainActivity、iOS 的 MainViewController、
@@ -45,6 +49,33 @@ fun App(container: AppContainer = rememberAppContainer()) {
                 onCreateNote = { navigator.push(Screen.NoteEditor(null)) },
                 onOpenNote = { navigator.push(Screen.NoteEditor(it)) },
                 onSelectTab = { navigator.switchTab(it) }
+            )
+
+            Screen.Wiki -> WikiListScreen(
+                repository = container.wikiRepository,
+                onOpenPage = { navigator.push(Screen.WikiPage(it)) },
+                onOpenGraph = { navigator.push(Screen.WikiGraph) },
+                onOpenLint = { navigator.push(Screen.WikiLint) },
+                onSelectTab = { navigator.switchTab(it) }
+            )
+
+            is Screen.WikiPage -> WikiPageScreen(
+                repository = container.wikiRepository,
+                path = screen.path,
+                onBack = { navigator.pop() },
+                onOpenPage = { navigator.push(Screen.WikiPage(it)) }
+            )
+
+            Screen.WikiGraph -> WikiGraphScreen(
+                repository = container.wikiRepository,
+                onBack = { navigator.pop() },
+                onOpenPage = { navigator.push(Screen.WikiPage(it)) }
+            )
+
+            Screen.WikiLint -> WikiLintScreen(
+                repository = container.wikiRepository,
+                onBack = { navigator.pop() },
+                onOpenPage = { navigator.push(Screen.WikiPage(it)) }
             )
 
             Screen.Settings -> SettingsScreen(

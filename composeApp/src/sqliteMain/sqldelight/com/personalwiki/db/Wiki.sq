@@ -1,0 +1,74 @@
+-- llmwiki 的 documents / document_references 在移动端的精简版：
+-- 页面与源文件分开建表，边由页面正文解析后写入，随时可重建。
+CREATE TABLE wiki_page (
+    path TEXT NOT NULL PRIMARY KEY,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL,
+    page_date TEXT NOT NULL,
+    tags TEXT NOT NULL,
+    body TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    has_frontmatter INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE wiki_source (
+    id TEXT NOT NULL PRIMARY KEY,
+    filename TEXT NOT NULL UNIQUE,
+    file_type TEXT NOT NULL,
+    page_count INTEGER NOT NULL,
+    content TEXT NOT NULL,
+    annotations_text TEXT NOT NULL,
+    tags TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE wiki_edge (
+    source_id TEXT NOT NULL,
+    target_id TEXT NOT NULL,
+    ref_type TEXT NOT NULL,
+    page_no INTEGER,
+    label TEXT NOT NULL,
+    PRIMARY KEY (source_id, target_id, ref_type, page_no)
+);
+
+selectAllPages:
+SELECT * FROM wiki_page ORDER BY path;
+
+selectPageByPath:
+SELECT * FROM wiki_page WHERE path = ?;
+
+upsertPage:
+INSERT OR REPLACE INTO wiki_page(path, title, description, page_date, tags, body, updated_at, has_frontmatter)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+deletePage:
+DELETE FROM wiki_page WHERE path = ?;
+
+countPages:
+SELECT count(*) FROM wiki_page;
+
+selectAllSources:
+SELECT * FROM wiki_source ORDER BY filename;
+
+upsertSource:
+INSERT OR REPLACE INTO wiki_source(id, filename, file_type, page_count, content, annotations_text, tags, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+deleteSource:
+DELETE FROM wiki_source WHERE id = ?;
+
+countSources:
+SELECT count(*) FROM wiki_source;
+
+selectAllEdges:
+SELECT * FROM wiki_edge;
+
+deleteEdgesFrom:
+DELETE FROM wiki_edge WHERE source_id = ?;
+
+insertEdge:
+INSERT OR REPLACE INTO wiki_edge(source_id, target_id, ref_type, page_no, label)
+VALUES (?, ?, ?, ?, ?);
+
+deleteAllEdges:
+DELETE FROM wiki_edge;

@@ -75,7 +75,7 @@ class SqlDelightFilePersistenceTest {
     fun noteSurvivesRepositoryRestart() = runTest {
         val file = kotlin.io.path.createTempFile("personalwiki", ".db").toFile().also { it.delete() }
         try {
-            createDesktopNoteRepository(file).upsert(
+            createDesktopAppContainer(file).noteRepository.upsert(
                 Note(
                     id = "restart-check",
                     title = "重启后仍在",
@@ -86,7 +86,7 @@ class SqlDelightFilePersistenceTest {
             )
 
             // 模拟进程重启：换成新的仓库实例，仍指向同一个库文件
-            val reopened = createDesktopNoteRepository(file).get("restart-check")
+            val reopened = createDesktopAppContainer(file).noteRepository.get("restart-check")
 
             assertEquals("重启后仍在", assertNotNull(reopened).title)
         } finally {

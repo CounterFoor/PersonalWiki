@@ -5,22 +5,30 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import com.personalwiki.navigation.Screen
+import com.personalwiki.navigation.tab
 
-/** 两个 tab 的底部导航；当前选择由 [selected] 决定。 */
+/** 三个 tab 的底部导航；嵌套页面按所属 tab 高亮。 */
 @Composable
 fun AppBottomBar(
     selected: Screen,
     onSelect: (Screen) -> Unit
 ) {
+    val currentTab = selected.tab()
     NavigationBar {
         NavigationBarItem(
-            selected = selected == Screen.Notes,
+            selected = currentTab == Screen.Notes,
             onClick = { onSelect(Screen.Notes) },
             icon = { Text("▤") },
             label = { Text("笔记") }
         )
         NavigationBarItem(
-            selected = selected == Screen.Settings,
+            selected = currentTab == Screen.Wiki,
+            onClick = { onSelect(Screen.Wiki) },
+            icon = { Text("◈") },
+            label = { Text("百科") }
+        )
+        NavigationBarItem(
+            selected = currentTab == Screen.Settings,
             onClick = { onSelect(Screen.Settings) },
             icon = { Text("⚙") },
             label = { Text("设置") }

@@ -2,13 +2,27 @@ package com.personalwiki.navigation
 
 import androidx.compose.runtime.mutableStateListOf
 
-/** 应用内的页面枚举。tab 级页面只有 [Notes] 与 [Settings]。 */
+/** 应用内的页面枚举。tab 级页面是 [Notes]、[Wiki] 与 [Settings]。 */
 sealed interface Screen {
     data object Notes : Screen
+    data object Wiki : Screen
     data object Settings : Screen
 
     /** [noteId] 为 null 表示新建。 */
     data class NoteEditor(val noteId: String?) : Screen
+
+    /** 维基页阅读；[path] 是 wiki 根相对路径。 */
+    data class WikiPage(val path: String) : Screen
+
+    data object WikiGraph : Screen
+    data object WikiLint : Screen
+}
+
+/** 页面所属的顶层 tab：嵌套页面仍高亮自己的 tab。 */
+fun Screen.tab(): Screen = when (this) {
+    Screen.Notes, is Screen.NoteEditor -> Screen.Notes
+    Screen.Wiki, is Screen.WikiPage, Screen.WikiGraph, Screen.WikiLint -> Screen.Wiki
+    Screen.Settings -> Screen.Settings
 }
 
 /**
