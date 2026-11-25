@@ -2,15 +2,15 @@
   "string": [
     {
       "name": "module_desc",
-      "value": "PersonalWiki entry module"
+      "value": "Plume entry module"
     },
     {
       "name": "EntryAbility_desc",
-      "value": "PersonalWiki main ability"
+      "value": "Plume main ability"
     },
     {
       "name": "EntryAbility_label",
-      "value": "PersonalWiki"
+      "value": "羽记"
     },
     {
       "name": "vibrate_permission_reason",
