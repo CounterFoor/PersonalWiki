@@ -22,13 +22,13 @@ fun createDesktopAppContainer(
     val driver: SqlDriver = JdbcSqliteDriver("jdbc:sqlite:${databaseFile.absolutePath}")
     if (isFreshDatabase) {
         PersonalWikiDb.Schema.create(driver)
-    } else {
-        // 老库（可能只有 note 表）：补齐 wiki 表，避免 no such table: wiki_page
-        DesktopSchemaUpgrade.ensureWikiTables(driver)
     }
+    // 老库补齐：新增的表与列（topic / topic_id）由此保证存在
+    SchemaUpgrade.ensure(driver)
     return DefaultAppContainer(
         noteRepository = SqlDelightNoteRepository(driver),
         wikiRepository = SqlDelightWikiRepository(driver),
+        topicRepository = SqlDelightTopicRepository(driver),
         settings = AppSettings()
     )
 }

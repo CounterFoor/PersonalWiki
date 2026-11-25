@@ -37,16 +37,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.personalwiki.domain.Note
 import com.personalwiki.domain.NoteRepository
+import com.personalwiki.domain.TopicRepository
 import com.personalwiki.navigation.Screen
 import com.personalwiki.platform.nowMillis
 import com.personalwiki.ui.components.AppBottomBar
 import com.personalwiki.ui.components.AppIcon
+import com.personalwiki.ui.components.ChipRow
 import com.personalwiki.ui.components.AppIconKind
 import com.personalwiki.ui.components.EmptyState
 import com.personalwiki.ui.components.HeroHeader
 import com.personalwiki.ui.components.PillSearchField
 import com.personalwiki.ui.components.RoundIconAction
 import com.personalwiki.ui.components.SectionHeader
+import com.personalwiki.ui.components.TopicChip
 import com.personalwiki.ui.components.TagPill
 import com.personalwiki.ui.theme.Radius
 import com.personalwiki.ui.theme.Spacing
@@ -61,23 +64,25 @@ import kotlinx.coroutines.launch
 @Composable
 fun NotesListScreen(
     repository: NoteRepository,
+    topicRepository: TopicRepository,
     onCreateNote: () -> Unit,
     onOpenNote: (String) -> Unit,
     onSelectTab: (Screen) -> Unit
 ) {
     val notes by repository.observeNotes().collectAsState(initial = emptyList())
+    val topics by topicRepository.observeTopics().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var query by rememberSaveable { mutableStateOf("") }
+    var selectedTopicId by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val visibleNotes = remember(notes, query) {
-        if (query.isBlank()) {
-            notes
-        } else {
-            notes.filter { note ->
+    val visibleNotes = remember(notes, query, selectedTopicId) {
+        notes.filter { note ->
+            val topicOk = selectedTopicId == null || note.topicId == selectedTopicId
+            val queryOk = query.isBlank() ||
                 note.title.contains(query, ignoreCase = true) ||
-                    note.content.contains(query, ignoreCase = true) ||
-                    note.tags.any { it.contains(query, ignoreCase = true) }
-            }
+                note.content.contains(query, ignoreCase = true) ||
+                note.tags.any { it.contains(query, ignoreCase = true) }
+            topicOk && queryOk
         }
     }
     val now = remember(notes) { nowMillis() }
@@ -118,6 +123,28 @@ fun NotesListScreen(
                     placeholder = "搜索标题、正文或标签"
                 )
             }
+            item(key = "topics") {
+                ChipRow {
+                    item {
+                        TopicChip(
+                            text = "全部",
+                            selected = selectedTopicId == null,
+                            onClick = { selectedTopicId = null }
+                        )
+                    }
+                    topics.forEach { topic ->
+                        item(key = topic.id) {
+                            TopicChip(
+                                text = topic.name,
+                                selected = selectedTopicId == topic.id,
+                                onClick = {
+                                    selectedTopicId = if (selectedTopicId == topic.id) null else topic.id
+                                }
+                            )
+                        }
+                    }
+                }
+            }
             item(key = "section") {
                 SectionHeader(
                     title = if (query.isBlank()) "最近更新" else "搜索结果",
@@ -145,6 +172,7 @@ fun NotesListScreen(
                 items(visibleNotes, key = { it.id }) { note ->
                     NoteCard(
                         note = note,
+                        topicName = topics.firstOrNull { it.id == note.topicId }?.name,
                         now = now,
                         onOpen = { onOpenNote(note.id) },
                         onDelete = { scope.launch { repository.delete(note.id) } }
@@ -180,6 +208,7 @@ private fun CreateNoteFab(onClick: () -> Unit) {
 @Composable
 private fun NoteCard(
     note: Note,
+    topicName: String?,
     now: Long,
     onOpen: () -> Unit,
     onDelete: () -> Unit
@@ -238,7 +267,14 @@ private fun NoteCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
                 ) {
-                    note.tags.take(3).forEach { tag -> TagPill(text = "#$tag") }
+                    if (topicName != null) {
+                        TagPill(
+                            text = topicName,
+                            container = scheme.secondaryContainer,
+                            content = scheme.onSecondaryContainer
+                        )
+                    }
+                    note.tags.take(3 - if (topicName != null) 1 else 0).forEach { tag -> TagPill(text = "#$tag") }
                     Spacer(modifier = Modifier.weight(1f))
                     AppIcon(
                         kind = AppIconKind.Clock,

@@ -25,6 +25,9 @@ interface WikiRepository {
 
     suspend fun upsertPage(page: WikiPage)
 
+    /** 只改话题归属，不动正文（话题是本地元数据，不写进 markdown）。 */
+    suspend fun setPageTopic(path: String, topicId: String?)
+
     suspend fun deletePage(path: String)
 
     suspend fun upsertSource(source: SourceDocument)
@@ -81,6 +84,10 @@ class InMemoryWikiRepository(
     override suspend fun upsertPage(page: WikiPage) = withContext(Dispatchers.Default) {
         pagesFlow.value = (pagesFlow.value.filterNot { it.path == page.path } + page).sortedBy { it.path }
         refreshGraph()
+    }
+
+    override suspend fun setPageTopic(path: String, topicId: String?) = withContext(Dispatchers.Default) {
+        pagesFlow.value = pagesFlow.value.map { if (it.path == path) it.copy(topicId = topicId) else it }
     }
 
     override suspend fun deletePage(path: String) = withContext(Dispatchers.Default) {

@@ -21,24 +21,24 @@ class WikiGraphBuilderTest {
     fun buildsCitationAndCrossReferenceEdges() {
         val citations = graph.edges.filter { it.type == ReferenceType.Citation }
         val crossRefs = graph.edges.filter { it.type == ReferenceType.CrossRef }
-        assertEquals(7, citations.size)
-        assertEquals(10, crossRefs.size)
+        assertEquals(6, citations.size)
+        assertEquals(7, crossRefs.size)
         assertTrue(graph.dangling.isEmpty(), "示例维基不应该有悬空引用：${graph.dangling}")
     }
 
     @Test
     fun citationEdgeKeepsPageNumber() {
         val edge = graph.edges.first {
-            it.sourceId == "overview.md" && it.targetId == WikiGraph.sourceId("kotlin-multiplatform.pdf")
+            it.sourceId == "overview.md" && it.targetId == WikiGraph.sourceId("building-a-second-brain.pdf")
         }
         assertEquals(ReferenceType.Citation, edge.type)
-        assertEquals(3, edge.page)
+        assertEquals(12, edge.page)
     }
 
     @Test
     fun reportsBacklinks() {
-        val backlinks = graph.backlinks(WikiGraph.sourceId("kotlin-multiplatform.pdf"))
-        assertEquals(4, backlinks.size)
+        val backlinks = graph.backlinks(WikiGraph.sourceId("building-a-second-brain.pdf"))
+        assertEquals(3, backlinks.size)
         assertTrue(backlinks.all { it.type == ReferenceType.Citation })
     }
 
@@ -68,7 +68,7 @@ class WikiGraphBuilderTest {
             body = "见 [不存在的页](concepts/nope.md)",
             updatedAt = 1L
         )
-        val result = WikiGraphBuilder.build(pages - pages.first { it.path == "concepts/kmp.md" } + broken, sources)
+        val result = WikiGraphBuilder.build(pages - pages.first { it.path == "concepts/para.md" } + broken, sources)
         assertTrue(result.dangling.any { it.type == ReferenceType.CrossRef && it.target.contains("nope") })
     }
 
@@ -76,14 +76,14 @@ class WikiGraphBuilderTest {
     fun findsOrphansAndUncitedSources() {
         assertTrue(WikiGraphBuilder.orphans(graph).isEmpty())
         val uncited = WikiGraphBuilder.uncitedSources(graph)
-        assertEquals(listOf("src:legacy-notes.txt"), uncited.map { it.id })
+        assertEquals(listOf("src:reading-list-2024.txt"), uncited.map { it.id })
     }
 
     @Test
     fun impactSurfaceIncludesTwoHops() {
-        val impacted = WikiGraphBuilder.impactSurface(graph, WikiGraph.sourceId("compose-multiplatform.pdf"))
-        // 直接引用者：overview.md / concepts/compose-multiplatform.md
+        val impacted = WikiGraphBuilder.impactSurface(graph, WikiGraph.sourceId("how-to-take-smart-notes.pdf"))
+        // 直接引用者：overview.md / concepts/zettelkasten.md / plan.md
         assertTrue(impacted.any { it.id == "overview.md" })
-        assertTrue(impacted.any { it.id == "concepts/compose-multiplatform.md" })
+        assertTrue(impacted.any { it.id == "concepts/zettelkasten.md" })
     }
 }

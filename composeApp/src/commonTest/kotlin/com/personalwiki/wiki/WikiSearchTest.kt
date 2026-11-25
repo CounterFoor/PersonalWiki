@@ -11,29 +11,29 @@ class WikiSearchTest {
 
     @Test
     fun searchesPagesAndSources() {
-        val hits = WikiSearch.search(pages, sources, "Compose")
+        val hits = WikiSearch.search(pages, sources, "PARA")
         assertTrue(hits.any { it.kind == SourceKind.Wiki })
         assertTrue(hits.any { it.kind == SourceKind.Source })
     }
 
     @Test
     fun sourceScopeExcludesAnnotationOnlyMatches() {
-        val hits = WikiSearch.search(pages, sources, "核心价值", scope = SearchScope.Source)
+        val hits = WikiSearch.search(pages, sources, "收件箱", scope = SearchScope.Source)
         assertTrue(hits.none { it.kind == SourceKind.Source })
     }
 
     @Test
     fun annotationScopeFindsUserNotes() {
-        val hits = WikiSearch.search(pages, sources, "核心价值", scope = SearchScope.Annotations)
+        val hits = WikiSearch.search(pages, sources, "该放哪", scope = SearchScope.Annotations)
         val hit = hits.single()
         assertEquals(SourceKind.Source, hit.kind)
         assertEquals(MatchKind.Note, hit.matchKind)
-        assertEquals("kotlin-multiplatform.pdf", hit.title)
+        assertEquals("building-a-second-brain.pdf", hit.title)
     }
 
     @Test
     fun annotatedOnlyKeepsHighlightedChunks() {
-        val hits = WikiSearch.search(pages, sources, "共享业务逻辑", annotatedOnly = true)
+        val hits = WikiSearch.search(pages, sources, "收件箱", annotatedOnly = true)
         val hit = hits.first { it.kind == SourceKind.Source }
         assertTrue(hit.matchKind == MatchKind.SourceAndNote || hit.matchKind == MatchKind.Note)
     }
@@ -45,8 +45,8 @@ class WikiSearchTest {
 
     @Test
     fun hitSnippetContainsQuery() {
-        val hits = WikiSearch.search(pages, sources, "Kotlin")
+        val hits = WikiSearch.search(pages, sources, "PARA")
         assertTrue(hits.isNotEmpty())
-        assertTrue(hits.first().snippet.contains("Kotlin", ignoreCase = true))
+        assertTrue(hits.first().snippet.contains("PARA", ignoreCase = true))
     }
 }

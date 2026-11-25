@@ -51,6 +51,7 @@ import com.personalwiki.ui.theme.IconSize
 import com.personalwiki.ui.theme.Radius
 import com.personalwiki.ui.theme.Spacing
 import com.personalwiki.wiki.PageKind
+import com.personalwiki.domain.TopicRepository
 import com.personalwiki.wiki.SearchHit
 import com.personalwiki.wiki.SourceKind
 import com.personalwiki.wiki.WikiPage
@@ -64,12 +65,14 @@ import com.personalwiki.wiki.WikiRepository
 @Composable
 fun WikiListScreen(
     repository: WikiRepository,
+    topicRepository: TopicRepository,
     onOpenPage: (String) -> Unit,
     onOpenGraph: () -> Unit,
     onOpenLint: () -> Unit,
     onSelectTab: (Screen) -> Unit
 ) {
     val pages by repository.observePages().collectAsState()
+    val topics by topicRepository.observeTopics().collectAsState(initial = emptyList())
     val graph by repository.observeGraph().collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
 
@@ -134,16 +137,17 @@ fun WikiListScreen(
                 item(key = "hub") { HubCard(page, onOpenPage) }
             }
 
-            val sections = listOf(
-                PageKind.Concept to "概念",
-                PageKind.Entity to "实体",
-                PageKind.Comparison to "对比",
-                PageKind.Plan to "计划",
-                PageKind.Other to "其他"
-            )
-            for ((kind, label) in sections) {
-                val group = pages.filter { it.kind == kind }
-                if (group.isEmpty()) continue
+            // 按话题分组：每个话题一节，未归属页面的放「未分类」一节
+            val body = pages.filter { it.kind != PageKind.Overview }
+            val grouped = buildList {
+                topics.forEach { topic ->
+                    val group = body.filter { it.topicId == topic.id }
+                    if (group.isNotEmpty()) add(topic.name to group)
+                }
+                val unclassified = body.filter { page -> topics.none { it.id == page.topicId } }
+                if (unclassified.isNotEmpty()) add("未分类" to unclassified)
+            }
+            for ((label, group) in grouped) {
                 item(key = "header-$label") {
                     SectionHeader(
                         title = label,
@@ -198,13 +202,15 @@ private fun WikiHero(
                 kind = AppIconKind.Graph,
                 label = "图谱",
                 onClick = onOpenGraph,
-                tint = scheme.onSecondary
+                tint = scheme.onSecondary,
+                container = scheme.onSecondary.copy(alpha = 0.18f)
             )
             IconAction(
                 kind = AppIconKind.Lint,
                 label = "体检",
                 onClick = onOpenLint,
-                tint = scheme.onSecondary
+                tint = scheme.onSecondary,
+                container = scheme.onSecondary.copy(alpha = 0.18f)
             )
         }
         Text(

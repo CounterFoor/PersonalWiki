@@ -21,7 +21,9 @@ data class WikiPage(
      * 页面是否带了 frontmatter。正文在模型里是拆分后的 body，
      * 这个布尔量让 lint 仍能报出「整页没有 frontmatter」这个 error。
      */
-    val hasFrontmatter: Boolean = true
+    val hasFrontmatter: Boolean = true,
+    /** 所属话题 id；null 表示未分类。 */
+    val topicId: String? = null
 ) {
     val slug: String get() = path.substringAfterLast('/').removeSuffix(".md")
 

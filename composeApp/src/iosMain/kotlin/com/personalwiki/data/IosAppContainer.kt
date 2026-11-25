@@ -12,9 +12,11 @@ fun createIosAppContainer(): AppContainer {
         schema = PersonalWikiDb.Schema,
         name = DATABASE_NAME
     )
+    SchemaUpgrade.ensure(driver)
     return DefaultAppContainer(
         noteRepository = SqlDelightNoteRepository(driver),
         wikiRepository = SqlDelightWikiRepository(driver),
+        topicRepository = SqlDelightTopicRepository(driver),
         settings = AppSettings()
     )
 }

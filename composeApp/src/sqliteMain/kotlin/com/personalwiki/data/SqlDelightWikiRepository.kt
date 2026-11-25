@@ -79,6 +79,11 @@ class SqlDelightWikiRepository(private val driver: SqlDriver) : WikiRepository {
         reload()
     }
 
+    override suspend fun setPageTopic(path: String, topicId: String?) = withContext(Dispatchers.Default) {
+        queries.updatePageTopic(topicId, path)
+        reload()
+    }
+
     override suspend fun deletePage(path: String) = withContext(Dispatchers.Default) {
         queries.deleteEdgesFrom(path)
         queries.deletePage(path)
@@ -121,7 +126,8 @@ class SqlDelightWikiRepository(private val driver: SqlDriver) : WikiRepository {
             tags = page.tags.joinToString(TAG_SEPARATOR),
             body = page.body,
             updated_at = page.updatedAt,
-            has_frontmatter = if (page.hasFrontmatter) 1L else 0L
+            has_frontmatter = if (page.hasFrontmatter) 1L else 0L,
+            topic_id = page.topicId
         )
     }
 
@@ -174,7 +180,8 @@ class SqlDelightWikiRepository(private val driver: SqlDriver) : WikiRepository {
         tags = splitTags(tags),
         body = body,
         updatedAt = updated_at,
-        hasFrontmatter = has_frontmatter != 0L
+        hasFrontmatter = has_frontmatter != 0L,
+        topicId = topic_id
     )
 
     private fun Wiki_source.toDomain(): SourceDocument = SourceDocument(

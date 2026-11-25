@@ -22,6 +22,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,16 +31,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.personalwiki.ui.components.AppBadge
+import com.personalwiki.ui.components.ChipRow
 import com.personalwiki.ui.components.AppIcon
 import com.personalwiki.ui.components.AppIconKind
 import com.personalwiki.ui.components.IconAction
 import com.personalwiki.ui.components.TagPill
+import com.personalwiki.ui.components.TopicChip
 import com.personalwiki.ui.theme.Radius
 import com.personalwiki.ui.theme.Spacing
 import com.personalwiki.wiki.PageKind
 import com.personalwiki.wiki.ReferenceType
 import com.personalwiki.wiki.SourceKind
+import com.personalwiki.domain.TopicRepository
 import com.personalwiki.wiki.WikiMarkdown
+import com.personalwiki.platform.ShareService
 import com.personalwiki.wiki.WikiRepository
 
 /**
@@ -50,11 +56,15 @@ import com.personalwiki.wiki.WikiRepository
 @Composable
 fun WikiPageScreen(
     repository: WikiRepository,
+    topicRepository: TopicRepository,
+    shareService: ShareService,
     path: String,
     onBack: () -> Unit,
     onOpenPage: (String) -> Unit
 ) {
     val pages by repository.observePages().collectAsState()
+    val topics by topicRepository.observeTopics().collectAsState(initial = emptyList())
+    val scope = rememberCoroutineScope()
     val graph by repository.observeGraph().collectAsState()
     val page = pages.firstOrNull { it.path == path }
     val parsed = remember(page) { page?.let { WikiMarkdown.parse(it.path, it.body) } }
@@ -72,7 +82,29 @@ fun WikiPageScreen(
                         color = scheme.onSurfaceVariant
                     )
                 },
-                navigationIcon = { IconAction(kind = AppIconKind.Back, onClick = onBack) }
+                navigationIcon = { IconAction(kind = AppIconKind.Back, onClick = onBack) },
+                actions = {
+                    if (page != null) {
+                        IconAction(
+                            kind = AppIconKind.Share,
+                            label = "分享本页",
+                            onClick = {
+                                shareService.share(
+                                    page.title,
+                                    buildString {
+                                        appendLine(page.title)
+                                        appendLine()
+                                        appendLine(page.body)
+                                        if (page.tags.isNotEmpty()) {
+                                            appendLine()
+                                            append(page.tags.joinToString(" ") { "#$it" })
+                                        }
+                                    }
+                                )
+                            }
+                        )
+                    }
+                }
             )
         }
     ) { innerPadding ->
@@ -97,6 +129,33 @@ fun WikiPageScreen(
             if (page.tags.isNotEmpty()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     page.tags.forEach { tag -> TagPill(text = "#$tag") }
+                }
+            }
+
+            // 话题归属：点击即写入本地元数据（不进入 markdown 正文）
+            ChipRow {
+                item {
+                    TopicChip(
+                        text = "未分类",
+                        selected = page.topicId == null,
+                        onClick = { scope.launch { repository.setPageTopic(page.path, null) } }
+                    )
+                }
+                topics.forEach { topic ->
+                    item(key = topic.id) {
+                        TopicChip(
+                            text = topic.name,
+                            selected = page.topicId == topic.id,
+                            onClick = {
+                                scope.launch {
+                                    repository.setPageTopic(
+                                        page.path,
+                                        if (page.topicId == topic.id) null else topic.id
+                                    )
+                                }
+                            }
+                        )
+                    }
                 }
             }
 

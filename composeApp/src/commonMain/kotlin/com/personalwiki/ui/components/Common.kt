@@ -315,7 +315,8 @@ fun IconAction(
     kind: AppIconKind,
     label: String? = null,
     onClick: () -> Unit,
-    tint: Color = MaterialTheme.colorScheme.primary
+    tint: Color = MaterialTheme.colorScheme.primary,
+    container: Color = Color.Transparent
 ) {
     val iconTint by animateColorAsState(
         targetValue = tint,
@@ -324,6 +325,7 @@ fun IconAction(
     Row(
         modifier = Modifier
             .clip(CircleShape)
+            .background(container)
             .clickable(onClick = onClick)
             .padding(horizontal = if (label == null) Spacing.sm else 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -412,5 +414,58 @@ fun MetricText(value: String, label: String, modifier: Modifier = Modifier) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 2.dp)
         )
+    }
+}
+
+/**
+ * 话题胶囊：选中态实心主色，未选中态浅底。
+ * 用于笔记列表的话题筛选、编辑器的话题选择与百科页的话题归属。
+ */
+@Composable
+fun TopicChip(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leading: (@Composable () -> Unit)? = null
+) {
+    val scheme = MaterialTheme.colorScheme
+    val container by animateColorAsState(
+        targetValue = if (selected) scheme.primary else scheme.surfaceContainerHigh,
+        label = "topicChipContainer"
+    )
+    val content by animateColorAsState(
+        targetValue = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
+        label = "topicChipContent"
+    )
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(50),
+        color = container,
+        contentColor = content,
+        modifier = modifier
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = Spacing.md, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+        ) {
+            leading?.invoke()
+            Text(text = text, style = MaterialTheme.typography.labelLarge, color = content, maxLines = 1)
+        }
+    }
+}
+
+/** 横向可滚动的胶囊行；内容由调用方给出，避免组件知道业务结构。 */
+@Composable
+fun ChipRow(
+    modifier: Modifier = Modifier,
+    content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit
+) {
+    androidx.compose.foundation.lazy.LazyRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+    ) {
+        content()
     }
 }

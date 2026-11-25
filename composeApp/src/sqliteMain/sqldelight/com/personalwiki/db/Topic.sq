@@ -1,0 +1,23 @@
+-- 话题表：笔记与百科页面共用的顶层分类。
+CREATE TABLE topic (
+    id TEXT NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
+
+CREATE UNIQUE INDEX topic_name ON topic(name);
+
+selectAll:
+SELECT * FROM topic ORDER BY created_at ASC;
+
+selectByName:
+SELECT * FROM topic WHERE name = ? LIMIT 1;
+
+countAll:
+SELECT COUNT(*) FROM topic;
+
+insertOrReplace:
+INSERT OR REPLACE INTO topic(id, name, created_at) VALUES (?, ?, ?);
+
+deleteById:
+DELETE FROM topic WHERE id = ?;

@@ -11,14 +11,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,10 +36,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.personalwiki.domain.Note
 import com.personalwiki.domain.NoteRepository
+import com.personalwiki.domain.TopicRepository
 import com.personalwiki.platform.nowMillis
 import com.personalwiki.ui.components.AppIcon
 import com.personalwiki.ui.components.AppIconKind
+import com.personalwiki.ui.components.ChipRow
 import com.personalwiki.ui.components.IconAction
+import com.personalwiki.ui.components.TopicChip
 import com.personalwiki.ui.theme.Spacing
 import kotlinx.coroutines.launch
 
@@ -49,6 +56,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun NoteEditorScreen(
     repository: NoteRepository,
+    topicRepository: TopicRepository,
     noteId: String?,
     onDone: () -> Unit
 ) {
@@ -58,6 +66,10 @@ fun NoteEditorScreen(
     var title by remember(noteId) { mutableStateOf("") }
     var content by remember(noteId) { mutableStateOf("") }
     var tags by remember(noteId) { mutableStateOf(emptyList<String>()) }
+    var topicId by remember(noteId) { mutableStateOf<String?>(null) }
+    val topics by topicRepository.observeTopics().collectAsState(initial = emptyList())
+    var showNewTopic by remember { mutableStateOf(false) }
+    var newTopicName by remember { mutableStateOf("") }
     var loaded by remember(noteId) { mutableStateOf(noteId == null) }
 
     LaunchedEffect(noteId) {
@@ -66,6 +78,7 @@ fun NoteEditorScreen(
                 title = note.title
                 content = note.content
                 tags = note.tags
+                topicId = note.topicId
             }
             loaded = true
         }
@@ -80,7 +93,8 @@ fun NoteEditorScreen(
                     title = title.trim(),
                     content = content.trim(),
                     updatedAt = timestamp,
-                    tags = tags
+                    tags = tags,
+                    topicId = topicId
                 )
             )
             onDone()
@@ -96,6 +110,39 @@ fun NoteEditorScreen(
     }
 
     val canSave = loaded && title.isNotBlank()
+
+    if (showNewTopic) {
+        AlertDialog(
+            onDismissRequest = { showNewTopic = false; newTopicName = "" },
+            title = { Text("新建话题") },
+            text = {
+                OutlinedTextField(
+                    value = newTopicName,
+                    onValueChange = { newTopicName = it },
+                    singleLine = true,
+                    label = { Text("话题名") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = newTopicName.isNotBlank(),
+                    onClick = {
+                        val name = newTopicName.trim()
+                        showNewTopic = false
+                        newTopicName = ""
+                        scope.launch {
+                            val created = topicRepository.ensure(name)
+                            topicId = created.id
+                        }
+                    }
+                ) { Text("创建") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNewTopic = false; newTopicName = "" }) { Text("取消") }
+            }
+        )
+    }
 
     Scaffold(
         containerColor = scheme.background,
@@ -158,6 +205,33 @@ fun NoteEditorScreen(
                             fontWeight = FontWeight.Bold
                         ),
                         color = scheme.onSurfaceVariant.copy(alpha = 0.45f)
+                    )
+                }
+            }
+
+
+            ChipRow {
+                item {
+                    TopicChip(
+                        text = "未分类",
+                        selected = topicId == null,
+                        onClick = { topicId = null }
+                    )
+                }
+                topics.forEach { topic ->
+                    item(key = topic.id) {
+                        TopicChip(
+                            text = topic.name,
+                            selected = topicId == topic.id,
+                            onClick = { topicId = if (topicId == topic.id) null else topic.id }
+                        )
+                    }
+                }
+                item {
+                    TopicChip(
+                        text = "+ 新建话题",
+                        selected = false,
+                        onClick = { showNewTopic = true }
                     )
                 }
             }

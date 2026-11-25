@@ -10,5 +10,7 @@ data class Note(
     val title: String,
     val content: String,
     val updatedAt: Long,
-    val tags: List<String> = emptyList()
+    val tags: List<String> = emptyList(),
+    /** 所属话题 id；null 表示未分类。 */
+    val topicId: String? = null
 )

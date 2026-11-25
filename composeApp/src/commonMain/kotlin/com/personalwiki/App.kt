@@ -8,6 +8,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -15,6 +16,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.backhandler.BackHandler
 import com.personalwiki.di.AppContainer
 import com.personalwiki.di.rememberAppContainer
+import com.personalwiki.navigation.BackDispatcher
 import com.personalwiki.navigation.Navigator
 import com.personalwiki.navigation.Screen
 import com.personalwiki.settings.ThemeMode
@@ -54,6 +56,20 @@ fun App(
         // 系统返回键/手势：非根页面时出栈，根页面交还系统（Android 上是退出 App）
         BackHandler(enabled = navigator.canGoBack) { navigator.pop() }
 
+        // 鸿蒙的返回手势由 ArkTS 页面栈处理，必须显式告诉宿主「这次返回被 Compose 消费了」，
+        // 否则宿主会直接结束页面（表现为：在笔记里侧滑返回 → 回到桌面）。
+        DisposableEffect(navigator) {
+            BackDispatcher.register {
+                if (navigator.canGoBack) {
+                    navigator.pop()
+                    true
+                } else {
+                    false
+                }
+            }
+            onDispose { BackDispatcher.register(null) }
+        }
+
         AnimatedContent(
             targetState = navigator.current,
             transitionSpec = {
@@ -67,6 +83,7 @@ fun App(
             when (screen) {
                 Screen.Notes -> NotesListScreen(
                     repository = container.noteRepository,
+                    topicRepository = container.topicRepository,
                     onCreateNote = { navigator.push(Screen.NoteEditor(null)) },
                     onOpenNote = { navigator.push(Screen.NoteEditor(it)) },
                     onSelectTab = { navigator.switchTab(it) }
@@ -74,6 +91,7 @@ fun App(
 
                 Screen.Wiki -> WikiListScreen(
                     repository = container.wikiRepository,
+                    topicRepository = container.topicRepository,
                     onOpenPage = { navigator.push(Screen.WikiPage(it)) },
                     onOpenGraph = { navigator.push(Screen.WikiGraph) },
                     onOpenLint = { navigator.push(Screen.WikiLint) },
@@ -82,6 +100,8 @@ fun App(
 
                 is Screen.WikiPage -> WikiPageScreen(
                     repository = container.wikiRepository,
+                    topicRepository = container.topicRepository,
+                    shareService = container.shareService,
                     path = screen.path,
                     onBack = { navigator.pop() },
                     onOpenPage = { navigator.push(Screen.WikiPage(it)) }
@@ -101,11 +121,13 @@ fun App(
 
                 Screen.Settings -> SettingsScreen(
                     settings = container.settings,
+                    accountService = container.accountService,
                     onSelectTab = { navigator.switchTab(it) }
                 )
 
                 is Screen.NoteEditor -> NoteEditorScreen(
                     repository = container.noteRepository,
+                    topicRepository = container.topicRepository,
                     noteId = screen.noteId,
                     onDone = { navigator.pop() }
                 )

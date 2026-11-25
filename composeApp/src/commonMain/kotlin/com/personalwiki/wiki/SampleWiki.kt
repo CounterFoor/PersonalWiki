@@ -2,7 +2,8 @@ package com.personalwiki.wiki
 
 /**
  * 首次启动时灌入的示例维基：既是 UI 的演示数据，也是 lint / 搜索的验收样本。
- * 内容遵循 llmwiki 的页面规范（frontmatter、脚注引用、跨页链接、每页一个可视化）。
+ * 内容遵循 llmwiki 的页面规范（frontmatter、脚注引用、跨页链接、每页一个可视化），
+ * 主题选「个人知识管理」本身，避免出现与本应用实现相关的说明文字。
  */
 object SampleWiki {
 
@@ -11,42 +12,43 @@ object SampleWiki {
 
     fun sources(): List<SourceDocument> = listOf(
         SourceDocument(
-            id = "src-kmp",
-            filename = "kotlin-multiplatform.pdf",
+            id = "src-second-brain",
+            filename = "building-a-second-brain.pdf",
             fileType = "pdf",
             pageCount = 42,
             content = """
-                Kotlin Multiplatform 允许把业务逻辑写成一份 Kotlin 代码，编译到 JVM、Native 与 JS 等多个目标。
-                它不要求共享 UI：Android 可以用 View/Compose，iOS 可以用 SwiftUI，而共享层只放 domain 与 data。
-                KMP 的核心收益是 ==共享业务逻辑==，而不是共享界面；团队可以按模块逐步迁移。
-                采用 KMP 之后，Android 与 iOS 的功能进度差通常从「周」收敛到「天」。
+                把信息变成可用的知识，需要一条稳定的流水线：捕获（Capture）、组织（Organize）、提炼（Distill）、表达（Express）。
+                捕获阶段只做一件事——把值得留下的东西放进同一个收件箱，不急着分类。
+                组织阶段用 PARA：项目（Projects）、领域（Areas）、资源（Resources）、归档（Archives），按「行动相关性」而不是主题摆放。
+                提炼阶段的核心是渐进式摘要：先留原文，再一次次把自己真正需要的那一小段留下。
             """.trimIndent(),
-            annotationsText = "共享业务逻辑是 KMP 的核心价值；UI 是否共享可以再决定",
-            tags = listOf("kmp", "kotlin"),
+            annotationsText = "收件箱要先于分类存在，否则会卡在「该放哪」上",
+            tags = listOf("知识管理", "para"),
             updatedAt = BASE_TIME
         ),
         SourceDocument(
-            id = "src-cmp",
-            filename = "compose-multiplatform.pdf",
+            id = "src-smart-notes",
+            filename = "how-to-take-smart-notes.pdf",
             fileType = "pdf",
             pageCount = 18,
             content = """
-                Compose Multiplatform 把 Jetpack Compose 的运行时与渲染带到 Desktop、iOS 与 Web。
-                声明式 UI 让同一份 Composable 在不同平台上表现一致，差异集中收敛在平台入口与少量 expect/actual。
-                桌面端用 Skia 直接绘制窗口，iOS 侧通过 ComposeUIViewController 嵌入 UIKit 容器。
+                卡片盒笔记法把笔记分成三类：闪念笔记、文献笔记、永久笔记。
+                闪念笔记只求快速落地，当天必须处理；文献笔记记录来源与自己的转述；永久笔记用完整句子写成，可独立阅读。
+                永久笔记之间靠链接形成网络，价值来自连接而不是堆叠。
+                写作不是笔记的终点，而是检验理解的方式：能用自己的话讲清楚，才算真的读懂。
             """.trimIndent(),
             annotationsText = "",
-            tags = listOf("compose", "ui"),
+            tags = listOf("笔记法", "zettelkasten"),
             updatedAt = BASE_TIME
         ),
         SourceDocument(
-            id = "src-legacy",
-            filename = "legacy-notes.txt",
+            id = "src-reading-list",
+            filename = "reading-list-2024.txt",
             fileType = "txt",
             pageCount = 1,
-            content = "早期整理的一些零散摘录，还没有被任何维基页面引用。",
+            content = "早期整理的一份待读清单，还没有被任何页面引用。",
             annotationsText = "",
-            tags = listOf("archive"),
+            tags = listOf("归档"),
             updatedAt = BASE_TIME
         )
     )
@@ -56,161 +58,189 @@ object SampleWiki {
             path = "overview.md",
             content = """
                 ---
-                title: 个人维基总览
-                description: KMP 个人知识库的入口页，汇总概念、实体与对比页
-                date: 2026-11-20
-                tags: [overview, kmp, wiki]
+                title: 知识库总览
+                description: 个人知识管理的入口页，汇总方法、人物与对比
+                date: 2025-11-20
+                tags: [入口, 知识管理]
                 ---
-                PersonalWiki 把「笔记」与「维基」放在一起：笔记是随手记录，维基是被引用、被链接、可体检的长期知识。
+
+                这个知识库只有一条原则：**笔记要被引用，才会变成知识**。
 
                 ## Key Findings
 
-                - Kotlin Multiplatform 让同一份 Compose UI 跑在 Android / iOS / Desktop / HarmonyOS[^1]
-                - Compose Multiplatform 用同一套声明式 UI 覆盖四个平台[^2]
+                - 先捕获再整理：收件箱是唯一的入口，分类可以推迟[^1]。
+                - 永久笔记必须写成完整句子，脱离上下文也能读懂[^2]。
+                - 结构服务于行动：项目结束后，相关内容应当归档而不是留在资源里[^1]。
 
                 ```mermaid
                 graph LR
-                    O[overview] --> K[concepts/kmp]
-                    K --> C[comparisons/kmp-vs-flutter]
-                    K --> J[entities/jetbrains]
+                A[捕获] --> B[组织]
+                B --> C[提炼]
+                C --> D[表达]
+                D --> A
                 ```
 
                 ## 从这里开始
 
-                - [Kotlin Multiplatform](concepts/kmp.md)
-                - [Compose Multiplatform](concepts/compose-multiplatform.md)
-                - [JetBrains](entities/jetbrains.md)
-                - [KMP 与 Flutter 对比](comparisons/kmp-vs-flutter.md)
+                - [PARA 方法](concepts/para.md)
+                - [卡片盒笔记法](concepts/zettelkasten.md)
+                - [两种方法怎么选](comparisons/para-vs-zettelkasten.md)
+                - [卢曼](entities/niklas-luhmann.md)
 
-                [^1]: kotlin-multiplatform.pdf, p.3
-                [^2]: compose-multiplatform.pdf, p.7
-            """.trimIndent()
+                [^1]: building-a-second-brain.pdf, p.12
+                [^2]: how-to-take-smart-notes.pdf, p.7
+            """.trimIndent(),
+            updatedAt = BASE_TIME
         ),
         page(
-            path = "concepts/kmp.md",
+            path = "concepts/para.md",
             content = """
                 ---
-                title: Kotlin Multiplatform
-                description: 用一份 Kotlin 代码覆盖多平台，共享业务逻辑而不强制共享 UI
-                date: 2026-11-21
-                tags: [kmp, architecture]
+                title: PARA 方法
+                description: 按行动相关性组织信息，而不是按主题分类
+                date: 2025-11-21
+                tags: [方法, 组织, para]
                 ---
-                Kotlin Multiplatform（KMP）把 domain 与 data 层编译成各平台原生产物，界面仍可各写各的[^1]。
 
-                | 共享范围 | 推荐做法 | 代价 |
+                PARA 把信息分成四层：项目、领域、资源、归档。判断标准只有一个——**它现在和哪件正在推进的事有关**。
+
+                | 层级 | 判断标准 | 典型内容 |
                 | --- | --- | --- |
-                | domain / data | 放 commonMain | 需要避免 JVM 专属 API |
-                | UI | 可选 Compose Multiplatform | 平台控件差异需额外打磨 |
-                | 平台能力 | expect/actual 收口 | 每加一个平台补一份 actual |
+                | 项目 | 有明确终点 | 一次分享、一篇文章 |
+                | 领域 | 长期维护 | 健康、财务、团队 |
+                | 资源 | 未来可能用 | 剪藏、素材、书摘 |
+                | 归档 | 暂时不动 | 已完成的项目 |
 
-                相关：[JetBrains](entities/jetbrains.md)、[KMP 与 Flutter 对比](comparisons/kmp-vs-flutter.md)
+                写完一篇笔记后先问：它属于哪个行动？想不清就放资源，季度回顾时再处理[^1]。
 
-                [^1]: kotlin-multiplatform.pdf, p.3
-            """.trimIndent()
+                ## 常见误区
+
+                - 用文件夹表达主题树，结果越分越碎。
+                - 把「归档」当成删除，于是不敢归档。
+
+                [^1]: building-a-second-brain.pdf, p.18
+            """.trimIndent(),
+            updatedAt = BASE_TIME - DAY
         ),
         page(
-            path = "concepts/compose-multiplatform.md",
+            path = "concepts/zettelkasten.md",
             content = """
                 ---
-                title: Compose Multiplatform
-                description: 声明式 UI 的跨平台实现，一套 Composable 覆盖 Android、iOS、Desktop 与 HarmonyOS
-                date: 2026-11-21
-                tags: [compose, ui]
+                title: 卡片盒笔记法
+                description: 用链接而非层级组织想法，让笔记自己长成网络
+                date: 2025-11-21
+                tags: [方法, 笔记法, zettelkasten]
                 ---
-                Compose Multiplatform 让 UI 代码也进入共享层，平台入口只保留 Activity / UIViewController / Window[^1]。
 
-                ```mermaid
-                graph TD
-                    UI[commonMain UI] --> A[Android]
-                    UI --> I[iOS]
-                    UI --> D[Desktop]
-                    UI --> H[HarmonyOS]
-                ```
+                卡片盒的核心不是卡片，而是**链接**：每条永久笔记都至少连到一条已有笔记，网络由此生长。
 
-                依赖 [Kotlin Multiplatform](kmp.md) 的编译产物。
+                ## 三类笔记
 
-                [^1]: compose-multiplatform.pdf, p.7
-            """.trimIndent()
+                - 闪念笔记：随手记，当天处理。
+                - 文献笔记：读的时候写，带上来源与页码[^1]。
+                - 永久笔记：用自己的话写成完整段落，可独立阅读。
+
+                ## 一条好笔记的形状
+
+                1. 一句话说清这页在讲什么。
+                2. 用自己的语言复述关键论证，而不是摘抄。
+                3. 至少连出去一条，并说明为什么相关。
+
+                写作时不需要从空白页开始——素材已经在网络里了[^1]。
+
+                [^1]: how-to-take-smart-notes.pdf, p.9
+            """.trimIndent(),
+            updatedAt = BASE_TIME - DAY
         ),
         page(
-            path = "entities/jetbrains.md",
+            path = "entities/niklas-luhmann.md",
             content = """
                 ---
-                title: JetBrains
-                description: Kotlin 与 Compose Multiplatform 的维护方，也是 KMP 工具链的主要推动者
-                date: 2026-11-22
-                tags: [entity, tooling]
+                title: 卢曼
+                description: 社会学家，卡片盒笔记法的实践者与命名来源
+                date: 2025-11-22
+                tags: [人物, 笔记法]
                 ---
-                JetBrains 维护 Kotlin 编译器、IntelliJ 平台与 Compose Multiplatform[^1]。
 
-                | 项目 | 角色 |
-                | --- | --- |
-                | Kotlin | 语言与编译器 |
-                | Compose Multiplatform | 跨平台 UI |
-                | Fleet / IntelliJ | 开发工具 |
+                尼克拉斯·卢曼（Niklas Luhmann）用一套纸质卡片盒写成了数十本著作与数百篇论文。
 
-                相关概念：[Kotlin Multiplatform](../concepts/kmp.md)
+                他的做法被后人总结为[卡片盒笔记法](concepts/zettelkasten.md)：每条笔记都带编号，靠引用与分支形成网络，而不是靠主题文件夹。
 
-                [^1]: kotlin-multiplatform.pdf, p.1
-            """.trimIndent()
-        ),
-        page(
-            path = "comparisons/kmp-vs-flutter.md",
-            content = """
-                ---
-                title: KMP 与 Flutter 对比
-                description: 从共享范围、平台控件与生态成熟度三个维度比较两种跨平台方案
-                date: 2026-11-23
-                tags: [comparison, kmp, flutter]
-                ---
-                两者都能跨平台，但 KMP 共享的是业务逻辑，Flutter 共享的是渲染层[^1][^2]。
-
-                | 维度 | KMP | Flutter |
+                | 维度 | 卢曼的做法 | 今天的对应 |
                 | --- | --- | --- |
-                | 共享范围 | domain + data（UI 可选） | 整个 UI |
-                | 平台控件 | 原生控件为主 | 自绘控件 |
-                | 生态 | 复用 JVM / Native 生态 | 依赖 Dart 生态 |
+                | 载体 | 纸质卡片 | 纯文本 / Markdown |
+                | 组织 | 编号 + 分支 | 双向链接 |
+                | 索引 | 关键词卡 | 标签与搜索 |
+            """.trimIndent(),
+            updatedAt = BASE_TIME - 2 * DAY
+        ),
+        page(
+            path = "comparisons/para-vs-zettelkasten.md",
+            content = """
+                ---
+                title: PARA 与卡片盒的取舍
+                description: 从「组织信息」与「生长想法」两个目标比较两种方法
+                date: 2025-11-22
+                tags: [对比, 方法]
+                ---
 
-                相关概念：[Kotlin Multiplatform](../concepts/kmp.md)
+                两者并不互斥，但解决的问题不同。
 
-                [^1]: kotlin-multiplatform.pdf, p.5
-                [^2]: compose-multiplatform.pdf, p.9
-            """.trimIndent()
+                | 维度 | [PARA](concepts/para.md) | [卡片盒](concepts/zettelkasten.md) |
+                | --- | --- | --- |
+                | 主要目标 | 让信息跟着行动走 | 让想法互相连接 |
+                | 结构 | 四层文件夹 | 链接网络 |
+                | 适合 | 项目多、素材杂 | 长期写作、研究 |
+                | 风险 | 归档后不再回看 | 网络太密难以收敛 |
+
+                实践上常见的组合是：用 PARA 管「东西放在哪」，用卡片盒管「想法怎么长」，两者共用同一个收件箱[^1]。
+
+                [^1]: building-a-second-brain.pdf, p.26
+            """.trimIndent(),
+            updatedAt = BASE_TIME - 3 * DAY
         ),
         page(
             path = "plan.md",
             content = """
                 ---
-                title: 迁移计划
-                description: 把现有笔记应用逐步演进为知识库的阶段性任务
-                date: 2026-11-24
-                tags: [plan, roadmap]
+                title: 四周实践计划
+                description: 把方法落到每天二十分钟的最小行动
+                date: 2025-11-23
+                tags: [计划, 实践]
                 ---
-                按阶段推进，完成一项就把状态改掉。
 
-                ## 阶段一：基础设施
+                ## 任务
 
-                - [x] 搭好 KMP 骨架与三端构建
-                - [x] 用 SQLDelight 替换内存仓库
-                - [~] 移植 llmwiki 的引用图与体检
+                - [x] 建一个收件箱，所有输入先进这里
+                - [~] 每天写一条永久笔记，用完整句子
+                - [ ] 每周末做一次提炼：删掉不再需要的素材
+                - [!] 归档上个季度的项目文件
 
-                ## 阶段二：知识化
+                ## 每周节奏
 
-                - [ ] 接入 Markdown 渲染
-                - [!] 云端同步 — 阻塞：需要账号体系
+                | 时间 | 动作 | 产出 |
+                | --- | --- | --- |
+                | 周一 | 清空收件箱 | 分类完成 |
+                | 周三 | 写一条永久笔记 | 一条可引用笔记 |
+                | 周日 | 回顾与链接 | 至少两条新连接 |
 
-                ```mermaid
-                graph LR
-                    P1[阶段一] --> P2[阶段二]
-                ```
+                第一周只做收件箱，不碰结构；结构是在使用中长出来的[^1]。
 
-                回到 [总览](overview.md)。
-            """.trimIndent()
+                [^1]: how-to-take-smart-notes.pdf, p.15
+            """.trimIndent(),
+            updatedAt = BASE_TIME - 4 * DAY
         )
-    ).map { it.copy(updatedAt = BASE_TIME + DAY) }
+    ).mapIndexed { index, draft -> draft.copy(topicId = TOPIC_BY_PATH[draft.path] ?: if (index == 0) null else null) }
 
-    /** 用 markdown 原文构造页面，确保示例数据走的是与真实写入同一条解析路径。 */
-    private fun page(path: String, content: String): WikiPage {
+    /** 页面与话题的初始归属，让首屏就能看到「按话题分组」的效果。 */
+    private val TOPIC_BY_PATH = mapOf(
+        "concepts/para.md" to "topic-method",
+        "concepts/zettelkasten.md" to "topic-method",
+        "comparisons/para-vs-zettelkasten.md" to "topic-method",
+        "plan.md" to "topic-practice"
+    )
+
+    private fun page(path: String, content: String, updatedAt: Long): WikiPage {
         val parsed = WikiMarkdown.parse(path, content)
         val frontmatter = parsed.frontmatter
         return WikiPage(
@@ -220,7 +250,7 @@ object SampleWiki {
             date = frontmatter?.date.orEmpty(),
             tags = frontmatter?.tags.orEmpty(),
             body = parsed.body,
-            updatedAt = BASE_TIME,
+            updatedAt = updatedAt,
             hasFrontmatter = frontmatter != null
         )
     }

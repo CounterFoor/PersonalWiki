@@ -38,24 +38,27 @@ private val sampleBaseTime = 1_760_000_000_000L
 val SampleNotes: List<Note> = listOf(
     Note(
         id = "welcome",
-        title = "欢迎使用 PersonalWiki",
-        content = "这是一个 Kotlin Multiplatform 脚手架：同一份 Compose UI 运行在 Android、iOS 与桌面端。\n" +
-            "下一步：接入 SQLDelight 做本地持久化，再补上标签、搜索与双链。",
+        title = "先建一个收件箱",
+        content = "所有输入先进收件箱：读到的、想到的、别人发来的。\n" +
+            "当天不分类也没关系，但每周要清空一次，否则收件箱会变成第二个回收站。",
         updatedAt = sampleBaseTime,
-        tags = listOf("入门")
+        tags = listOf("方法"),
+        topicId = "topic-method"
     ),
     Note(
-        id = "kmp-notes",
-        title = "KMP 架构备忘",
-        content = "共享层放 domain + data + ui；平台层只保留入口（Activity / UIViewController / Window）。",
+        id = "permanent-note",
+        title = "写一条永久笔记的标准",
+        content = "脱离上下文也能读懂；用自己的话写完整句子；至少连到一条已有笔记。",
         updatedAt = sampleBaseTime - 3_600_000,
-        tags = listOf("架构")
+        tags = listOf("笔记法", "方法"),
+        topicId = "topic-method"
     ),
     Note(
-        id = "pkm-ideas",
-        title = "知识管理功能清单",
-        content = "双链、标签体系、全文搜索、每日笔记、Markdown 渲染、导出与备份。",
+        id = "weekly-review",
+        title = "本周回顾的三个问题",
+        content = "哪条笔记真的被用到了？哪条素材该归档？下周只推进一个项目。",
         updatedAt = sampleBaseTime - 86_400_000,
-        tags = listOf("产品")
+        tags = listOf("实践"),
+        topicId = "topic-practice"
     )
 )

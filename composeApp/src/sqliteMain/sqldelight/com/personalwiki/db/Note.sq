@@ -5,7 +5,8 @@ CREATE TABLE note (
     title TEXT NOT NULL,
     content TEXT NOT NULL,
     updated_at INTEGER NOT NULL,
-    tags TEXT NOT NULL
+    tags TEXT NOT NULL,
+    topic_id TEXT
 );
 
 CREATE INDEX note_updated_at ON note(updated_at);
@@ -20,7 +21,7 @@ countAll:
 SELECT COUNT(*) FROM note;
 
 insertOrReplace:
-INSERT OR REPLACE INTO note(id, title, content, updated_at, tags) VALUES (?, ?, ?, ?, ?);
+INSERT OR REPLACE INTO note(id, title, content, updated_at, tags, topic_id) VALUES (?, ?, ?, ?, ?, ?);
 
 deleteById:
 DELETE FROM note WHERE id = ?;

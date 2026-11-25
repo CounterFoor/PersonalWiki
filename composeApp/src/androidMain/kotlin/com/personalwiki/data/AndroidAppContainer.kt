@@ -17,9 +17,11 @@ fun createAndroidAppContainer(context: Context): AppContainer {
         context = context,
         name = DATABASE_NAME
     )
+    SchemaUpgrade.ensure(driver)
     return DefaultAppContainer(
         noteRepository = SqlDelightNoteRepository(driver),
         wikiRepository = SqlDelightWikiRepository(driver),
+        topicRepository = SqlDelightTopicRepository(driver),
         settings = AppSettings()
     )
 }
