@@ -67,7 +67,7 @@ gradlew.bat :shared:publishReleaseBinariesToHarmonyApp
 - ✅ `harmonyApp` 的 hvigor 打包 **BUILD SUCCESSFUL in 19s**（DevEco Studio 26.0.1.290 + HarmonyOS SDK 26.0.1 / API 26）：
   `entry-default-unsigned.hap` 67 MB，含 `libs\{arm64-v8a,x86_64}\{libkn,libskikobridge,libentry,libc++_shared}.so`。
 - ✅ 在 HarmonyOS 6.1.1(24) 模拟器（`Emulator.exe -create wiki`）上 `hdc install` **未签名 HAP 直接成功**，
-  `aa start -a EntryAbility -b com.personalwiki.app` 后列表 / 设置 / 新建 / 保存全流程正常。
+  `aa start -a EntryAbility -b com.asd.plume.app` 后列表 / 设置 / 新建 / 保存全流程正常。
 
 ## 打包与运行（本机实测）
 
@@ -90,7 +90,9 @@ set PATH=D:\DevEcoStudio\DevEco Studio\tools\node;%PATH%
 
 要点：
 
-- `AppScope/app.json5` 的 `bundleName` 必须 **≥3 段**（`com.personalwiki.app`），否则 schema 校验失败。
+- `AppScope/app.json5` 的 `bundleName` 必须 **≥3 段**（`com.asd.plume.app`），否则 schema 校验失败。
+- `bundleName` 变更后，DevEco 自动生成的 `.sign/sign-config.json5` 里的 profile 会与新包名不匹配（`00303074`），
+  本仓库因此暂时注释掉 product 的 `signingConfig`，CLI 出未签名 HAP（模拟器可装）；真机/分发时在 DevEco 重新勾选自动签名即可。
 - 模拟器：`Emulator.exe -install -deviceType phone -osVersion "HarmonyOS 6.1.1(24)"`（镜像 2.17 GB，无需登录）→
   `-create wiki -deviceType phone -osVersion "HarmonyOS 6.1.1(24)"` → `-start wiki -noWindow`；
   设备号 `127.0.0.1:5555`，`hdc` 在 `sdk\default\openharmony\toolchains\hdc.exe`。
