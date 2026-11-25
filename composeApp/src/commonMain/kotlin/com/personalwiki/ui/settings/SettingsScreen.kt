@@ -30,7 +30,8 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.personalwiki.navigation.Screen
-import com.personalwiki.platform.platformName
+import com.personalwiki.platform.AccountService
+import com.personalwiki.platform.AccountState
 import com.personalwiki.settings.AppSettings
 import com.personalwiki.settings.ThemeMode
 import com.personalwiki.ui.components.AppBadge
@@ -44,7 +45,7 @@ import com.personalwiki.ui.theme.Radius
 import com.personalwiki.ui.theme.Spacing
 
 /**
- * 设置页：品牌卡 + 外观分段控件 + 存储说明 + 关于。
+ * 设置页：品牌卡 + 外观分段控件 + 存储说明（不展示项目/版本等元信息）。
  *
  * 存储文案已按实际情况更新：三端（Android/iOS/Desktop）走 SQLDelight 落盘，
  * 鸿蒙端因为 SQLDelight 还没有 ohos 产物，仍是内存实现。
@@ -53,9 +54,11 @@ import com.personalwiki.ui.theme.Spacing
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
+    accountService: AccountService,
     onSelectTab: (Screen) -> Unit
 ) {
     val themeMode by settings.themeMode.collectAsState()
+    val accountState by accountService.state.collectAsState()
     val scheme = MaterialTheme.colorScheme
 
     Scaffold(
@@ -103,29 +106,26 @@ fun SettingsScreen(
                 )
             }
 
-            SettingsGroup(title = "存储", icon = AppIconKind.Source) {
-                InfoRow(label = "笔记存储", value = "SQLDelight · SQLite")
-                InfoRow(label = "百科存储", value = "SQLDelight · SQLite")
+            SettingsGroup(title = "账号", icon = AppIconKind.Account) {
+                AccountRow(state = accountState, onSignIn = accountService::signIn, onSignOut = accountService::signOut)
                 Hairline()
                 Text(
-                    text = "Android / iOS / Desktop 三端共用同一份 schema；" +
-                        "鸿蒙端暂用内存实现，等 SQLDelight 提供 ohos 产物后接入。",
+                    text = when (accountState) {
+                        is AccountState.Unavailable -> "当前平台还没有接入账号服务；鸿蒙版会调用系统账号面板。"
+                        is AccountState.SignedIn -> "已登录，笔记与百科仍只保存在本机。"
+                        is AccountState.Failed -> "登录未完成，可以稍后重试。"
+                        else -> "登录后可以在系统账号里识别身份，数据不会上传。"
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.onSurfaceVariant
                 )
             }
 
-            SettingsGroup(title = "关于", icon = AppIconKind.Wiki) {
-                InfoRow(label = "App", value = "PersonalWiki")
-                InfoRow(label = "版本", value = "0.1.0")
-                InfoRow(label = "运行平台", value = platformName)
+            SettingsGroup(title = "存储", icon = AppIconKind.Source) {
+                InfoRow(label = "笔记与百科", value = "保存在本机")
                 Hairline()
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    TagPill(text = "Kotlin 2.4.21")
-                    TagPill(text = "Compose 1.12.2")
-                }
                 Text(
-                    text = "UI 与业务逻辑都在 composeApp/commonMain，各平台只保留宿主入口。",
+                    text = "数据只存储在这台设备上，卸载应用会一并删除。",
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.onSurfaceVariant
                 )
@@ -139,7 +139,6 @@ fun SettingsScreen(
 @Composable
 private fun BrandCard() {
     val scheme = MaterialTheme.colorScheme
-    val end = lerp(scheme.primary, scheme.tertiary, 0.5f)
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(Radius.card),
@@ -175,12 +174,6 @@ private fun BrandCard() {
                     color = scheme.onPrimaryContainer.copy(alpha = 0.8f)
                 )
             }
-            Spacer(modifier = Modifier.weight(1f))
-            AppBadge(
-                text = "v0.1.0",
-                container = end.copy(alpha = 0.18f),
-                content = scheme.onPrimaryContainer
-            )
         }
     }
 }
@@ -273,4 +266,51 @@ private fun ThemeMode.label(): String = when (this) {
     ThemeMode.System -> "跟随系统"
     ThemeMode.Light -> "浅色"
     ThemeMode.Dark -> "深色"
+}
+
+@Composable
+private fun AccountRow(
+    state: AccountState,
+    onSignIn: () -> Unit,
+    onSignOut: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    val signedIn = state is AccountState.SignedIn
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = when (state) {
+                    is AccountState.Unavailable -> "未接入"
+                    is AccountState.SignedOut -> "未登录"
+                    is AccountState.SigningIn -> "登录中…"
+                    is AccountState.SignedIn -> state.user.nickname.ifBlank { "已登录" }
+                    is AccountState.Failed -> "登录失败"
+                },
+                style = MaterialTheme.typography.titleMedium
+            )
+            Text(
+                text = if (state is AccountState.Unavailable) "其他平台暂未接入" else "华为账号",
+                style = MaterialTheme.typography.labelSmall,
+                color = scheme.onSurfaceVariant
+            )
+        }
+        if (state !is AccountState.Unavailable) {
+            Surface(
+                onClick = { if (signedIn) onSignOut() else onSignIn() },
+                shape = RoundedCornerShape(50),
+                color = if (signedIn) scheme.surfaceContainerHigh else scheme.primary,
+                contentColor = if (signedIn) scheme.onSurface else scheme.onPrimary
+            ) {
+                Text(
+                    text = if (signedIn) "退出" else "登录",
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
+            }
+        }
+    }
 }

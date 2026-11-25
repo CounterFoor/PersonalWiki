@@ -42,7 +42,9 @@ enum class AppIconKind {
     Close,
     Sparkle,
     Source,
-    Clock
+    Clock,
+    Share,
+    Account
 }
 
 @Composable
@@ -74,6 +76,8 @@ fun AppIcon(
             AppIconKind.Sparkle -> drawSparkle(tint, stroke)
             AppIconKind.Source -> drawSource(tint, stroke)
             AppIconKind.Clock -> drawClock(tint, stroke)
+            AppIconKind.Share -> drawShare(tint, stroke)
+            AppIconKind.Account -> drawAccount(tint, stroke)
         }
     }
 }
@@ -245,4 +249,31 @@ private fun DrawScope.drawClock(tint: Color, stroke: Stroke) {
     drawCircle(tint, radius = size.minDimension * 0.36f, center = at(0.5f, 0.5f), style = stroke)
     drawLine(tint, at(0.5f, 0.5f), at(0.5f, 0.30f), strokeWidth = stroke.width, cap = StrokeCap.Round)
     drawLine(tint, at(0.5f, 0.5f), at(0.66f, 0.60f), strokeWidth = stroke.width, cap = StrokeCap.Round)
+}
+
+/** 分享：三个节点 + 两条连线。 */
+private fun DrawScope.drawShare(tint: Color, stroke: Stroke) {
+    val r = size.minDimension * 0.11f
+    val left = at(0.26f, 0.5f)
+    val top = at(0.72f, 0.24f)
+    val bottom = at(0.72f, 0.76f)
+    drawLine(tint, left, top, stroke.width, stroke.cap)
+    drawLine(tint, left, bottom, stroke.width, stroke.cap)
+    listOf(left, top, bottom).forEach { center ->
+        drawCircle(tint, radius = r, center = center, style = stroke)
+    }
+}
+
+/** 账号：圆头 + 肩线。 */
+private fun DrawScope.drawAccount(tint: Color, stroke: Stroke) {
+    drawCircle(tint, radius = size.minDimension * 0.17f, center = at(0.5f, 0.33f), style = stroke)
+    drawArc(
+        color = tint,
+        startAngle = 200f,
+        sweepAngle = 140f,
+        useCenter = false,
+        topLeft = at(0.2f, 0.52f),
+        size = Size(size.width * 0.6f, size.height * 0.36f),
+        style = stroke
+    )
 }

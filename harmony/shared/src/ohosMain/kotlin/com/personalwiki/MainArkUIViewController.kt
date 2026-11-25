@@ -1,6 +1,8 @@
 package com.personalwiki
 
+import androidx.compose.runtime.remember
 import androidx.compose.ui.window.ComposeArkUIViewController
+import com.personalwiki.data.createOhosAppContainer
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.initMainHandler
 import kotlin.experimental.ExperimentalNativeApi
@@ -19,6 +21,6 @@ import platform.ArkTS.ArkTS_Napi_NativeModule.napi_value
 fun MainArkUIViewController(env: napi_env): napi_value {
     initMainHandler(env)
     return ComposeArkUIViewController(env) {
-        App()
+        App(remember { createOhosAppContainer() })
     }
 }
