@@ -12,8 +12,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 
 /**
@@ -44,7 +48,7 @@ fun MarkdownBody(
                 )
 
                 is MdBlock.Paragraph -> Text(
-                    text = stripInlineLinks(block.text),
+                    text = inlineMarkdown(block.text),
                     style = MaterialTheme.typography.bodyMedium
                 )
 
@@ -55,7 +59,7 @@ fun MarkdownBody(
                         modifier = Modifier.padding(end = 8.dp)
                     )
                     Text(
-                        text = stripInlineLinks(block.text),
+                        text = inlineMarkdown(block.text),
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
@@ -195,4 +199,31 @@ internal fun parseBlocks(body: String): List<MdBlock> {
         i++
     }
     return blocks
+}
+
+/**
+ * 行内 markdown → AnnotatedString：目前处理 **粗体** 与 `行内代码`。
+ *
+ * 之前段落只做了去链接的纯文本渲染，于是 `**…**` 会原样露出星号；
+ * 这里补上最小的行内样式。
+ */
+private val INLINE_STYLE = Regex("\\*\\*(.+?)\\*\\*|`([^`]+)`")
+
+private fun inlineMarkdown(raw: String): AnnotatedString = buildAnnotatedString {
+    var index = 0
+    for (match in INLINE_STYLE.findAll(raw)) {
+        append(stripInlineLinks(raw.substring(index, match.range.first)))
+        val bold = match.groups[1]
+        val code = match.groups[2]
+        when {
+            bold != null -> withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
+                append(stripInlineLinks(bold.value))
+            }
+            code != null -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) {
+                append(code.value)
+            }
+        }
+        index = match.range.last + 1
+    }
+    append(stripInlineLinks(raw.substring(index)))
 }
