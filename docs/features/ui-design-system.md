@@ -28,8 +28,8 @@
 
 | 文件 | 内容 |
 | --- | --- |
-| `composeApp/src/commonMain/kotlin/com/personalwiki/ui/theme/Dimens.kt` | `Spacing`（xs 4 / sm 8 / md 12 / lg 16 / xl 24 / xxl 32 / listBottom 112 / screenHorizontal 16）、`Radius`（sm 10 / md 14 / card 18 / hero 26）、`IconSize`（sm 16 / md 20 / lg 24 / hero 40） |
-| `.../ui/theme/Theme.kt` | `AppLightColors` / `AppDarkColors`（主色 `#4457C7`、辅色青绿 `#2F7C77`、强调橙 `#B4611E`，含 `surfaceContainerLow/Normal/High/Highest` 与 `outlineVariant`）、`AppTypography`（displaySmall 32sp Bold … labelSmall 11sp）、`AppShapes`(6/10/14/18/26dp)、`PersonalWikiTheme(darkTheme, content)` |
+| `composeApp/src/commonMain/kotlin/com/asd/plume/ui/theme/Dimens.kt` | `Spacing`（xs 4 / sm 8 / md 12 / lg 16 / xl 24 / xxl 32 / listBottom 112 / screenHorizontal 16）、`Radius`（sm 10 / md 14 / card 18 / hero 26）、`IconSize`（sm 16 / md 20 / lg 24 / hero 40） |
+| `.../ui/theme/Theme.kt` | `AppLightColors` / `AppDarkColors`（主色 `#4457C7`、辅色青绿 `#2F7C77`、强调橙 `#B4611E`，含 `surfaceContainerLow/Normal/High/Highest` 与 `outlineVariant`）、`AppTypography`（displaySmall 32sp Bold … labelSmall 11sp）、`AppShapes`(6/10/14/18/26dp)、`PlumeTheme(darkTheme, content)` |
 | `.../ui/components/AppIcons.kt` | `enum class AppIconKind { Notes, Wiki, Settings, Search, Plus, Graph, Lint, Back, Forward, Tag, Trash, Close, Sparkle, Source, Clock }` + `AppIcon(kind, modifier, size, tint)`；全部用 `Canvas` + `Stroke` 绘制，线宽按 `minDimension * 0.085f` 自适应 |
 | `.../ui/components/Common.kt` | `HeroHeader`、`StatPill`、`PillSearchField`、`TagPill`、`AppBadge`、`SectionHeader`、`EmptyState`、`IconAction`、`RoundIconAction`、`InfoRow`、`Hairline`、`MetricText` |
 | `.../ui/components/AppBottomBar.kt` | `AppBottomBar(selected, onSelect)`；`BottomBarItem` 用 `animateColorAsState` 把选中项背景渐变到 `primaryContainer`，选中时展开文字 |
@@ -46,12 +46,12 @@
 | `ui/wiki/WikiGraphScreen.kt` | Canvas 320dp：页面内环、源文件外环，边用 `quadraticTo` 弯曲（Citation bend 0.14 / CrossRef 0.24），节点半径按度数 4.5–8dp，`GraphSummary` 提供图例 |
 | `ui/wiki/WikiLintScreen.kt` | `HeroHeader` + `SectionHeader` + `FindingCard`（左侧 4dp 严重度色条 + 圆形图标底 + `AppBadge`） |
 | `App.kt` | 用 `AnimatedContent(targetState = navigator.current, ...)` 包住 `when (screen)`；新增可选参数 `startScreen: Screen = Screen.Notes` |
-| `composeApp/src/desktopMain/kotlin/com/personalwiki/main.kt` | 读环境变量 `PERSONALWIKI_START`（`wiki` / `graph` / `lint` / `settings` / `page`）直接打开对应屏幕，用于截图与视觉走查 |
+| `composeApp/src/desktopMain/kotlin/com/asd/plume/main.kt` | 读环境变量 `PERSONALWIKI_START`（`wiki` / `graph` / `lint` / `settings` / `page`）直接打开对应屏幕，用于截图与视觉走查 |
 
 ## 数据流
 
 无新增状态：所有屏幕仍然只依赖 `AppContainer` 暴露的 `FLow`（`observeNotes` / `observePages` / `observeSources` / `observeGraph`）与 `AppSettings.themeMode`；
-设计系统纯粹是「表现层映射」——颜色与排版由 `MaterialTheme` 提供给所有组件，主题切换时 `PersonalWikiTheme` 重建 ColorScheme/Typography/Shapes，界面即时换肤。
+设计系统纯粹是「表现层映射」——颜色与排版由 `MaterialTheme` 提供给所有组件，主题切换时 `PlumeTheme` 重建 ColorScheme/Typography/Shapes，界面即时换肤。
 
 ## 边界与未实现
 

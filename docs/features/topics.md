@@ -23,7 +23,7 @@
 
 | 文件 | 内容 |
 | --- | --- |
-| `composeApp/src/commonMain/kotlin/com/personalwiki/domain/Topic.kt` | `data class Topic(id, name, createdAt)`；`interface TopicRepository { observeTopics(); ensure(name); rename(id,name); delete(id) }` |
+| `composeApp/src/commonMain/kotlin/com/asd/plume/domain/Topic.kt` | `data class Topic(id, name, createdAt)`；`interface TopicRepository { observeTopics(); ensure(name); rename(id,name); delete(id) }` |
 | `domain/Note.kt` | 新增 `val topicId: String? = null`（`null` = 未分类） |
 | `wiki/WikiModels.kt` | `WikiPage` 新增 `val topicId: String? = null` |
 
@@ -33,7 +33,7 @@
 
 | 文件 | 说明 |
 | --- | --- |
-| `sqliteMain/sqldelight/com/personalwiki/db/Topic.sq` | `topic(id TEXT PK, name TEXT NOT NULL, created_at INTEGER NOT NULL)` + 唯一索引 `topic_name`；查询 `selectAll` / `selectByName` / `countAll` / `insertOrReplace` / `deleteById` |
+| `sqliteMain/sqldelight/com/asd/plume/db/Topic.sq` | `topic(id TEXT PK, name TEXT NOT NULL, created_at INTEGER NOT NULL)` + 唯一索引 `topic_name`；查询 `selectAll` / `selectByName` / `countAll` / `insertOrReplace` / `deleteById` |
 | `sqliteMain/sqldelight/.../Note.sq` | 新增 `topic_id TEXT` 列，`insertOrReplace` 带该列 |
 | `sqliteMain/sqldelight/.../Wiki.sq` | `wiki_page` 新增 `topic_id TEXT`，新增 `updatePageTopic: UPDATE wiki_page SET topic_id = ? WHERE path = ?` |
 | `sqliteMain/.../data/SqlDelightTopicRepository.kt` | `SqlDelightTopicRepository(driver)`，`init { seedIfEmpty(); topics.value = readAll() }`，写操作走 `Dispatchers.Default` |

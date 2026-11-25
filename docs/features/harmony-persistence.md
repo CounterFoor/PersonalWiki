@@ -18,7 +18,7 @@
 
 | 文件 | 内容 |
 | --- | --- |
-| `harmony/shared/src/ohosMain/kotlin/com/personalwiki/data/OhosStorage.kt` | `object OhosStorage`：`configure(dir)` 由 ArkTS 传入 `context.filesDir`；`read(name)` / `write(name, text)` 用 `fopen/fread/fwrite`（`platform.posix`）；`Records.encode/decode` 做记录编解码（字段分隔 `U+001E`、记录分隔 `U+001D`，写入前把这两个字符替换成空格） |
+| `harmony/shared/src/ohosMain/kotlin/com/asd/plume/data/OhosStorage.kt` | `object OhosStorage`：`configure(dir)` 由 ArkTS 传入 `context.filesDir`；`read(name)` / `write(name, text)` 用 `fopen/fread/fwrite`（`platform.posix`）；`Records.encode/decode` 做记录编解码（字段分隔 `U+001E`、记录分隔 `U+001D`，写入前把这两个字符替换成空格） |
 | `.../data/OhosRepositories.kt` | `FileNoteRepository`（`notes.rec`）、`FileTopicRepository`（`topics.rec`）、`FileWikiRepository`（`wiki-pages.rec`、`wiki-sources.rec`，启动时用 `WikiGraphBuilder` 重建引用图）；`createOhosAppContainer()` 把它们装进 `DefaultAppContainer` |
 | `harmonyApp/entry/src/main/ets/pages/Index.ets` | `nativeApi.setStorageDir(getContext(this).filesDir)`，在创建 Compose 控制器**之前**调用 |
 | `harmonyApp/entry/src/main/cpp/napi_init.cpp` | `SetStorageDir` 把 JS 字符串转 UTF-8 后调用 Kotlin 导出的 `pwSetStorageDir` |

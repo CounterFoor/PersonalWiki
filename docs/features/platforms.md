@@ -17,22 +17,22 @@
 
 ### Android
 
-- `androidApp/build.gradle.kts`：`com.android.application`（AGP 9 起不能与 KMP 插件同模块），`applicationId com.personalwiki`，仅依赖 `:composeApp`，无源码。
-- `composeApp/src/androidMain/kotlin/com/personalwiki/MainActivity.kt`：`enableEdgeToEdge()` + `setContent { App(DefaultAppContainer(createAndroidNoteRepository(applicationContext))) }`。
-- `androidApp/src/main/AndroidManifest.xml` 的 launcher Activity 指向共享模块里的 `com.personalwiki.MainActivity`。
+- `androidApp/build.gradle.kts`：`com.android.application`（AGP 9 起不能与 KMP 插件同模块），`applicationId com.asd.plume`，仅依赖 `:composeApp`，无源码。
+- `composeApp/src/androidMain/kotlin/com/asd/plume/MainActivity.kt`：`enableEdgeToEdge()` + `setContent { App(DefaultAppContainer(createAndroidNoteRepository(applicationContext))) }`。
+- `androidApp/src/main/AndroidManifest.xml` 的 launcher Activity 指向共享模块里的 `com.asd.plume.MainActivity`。
 
 ### iOS
 
-- `composeApp/src/iosMain/kotlin/com/personalwiki/MainViewController.kt`：`ComposeUIViewController { App(...) }`，仓库用 `createIosNoteRepository()`。
+- `composeApp/src/iosMain/kotlin/com/asd/plume/MainViewController.kt`：`ComposeUIViewController { App(...) }`，仓库用 `createIosNoteRepository()`。
 - `iosApp/iosApp.xcodeproj`：target `iosApp`，脚本阶段跑 `./gradlew :composeApp:embedAndSignAppleFrameworkForXcode`，
   `FRAMEWORK_SEARCH_PATHS` 指 `composeApp/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)`，`OTHER_LDFLAGS -framework ComposeApp`。
 - 只保留 `iosArm64` / `iosSimulatorArm64`（CMP 1.12.x 无 `iosX64` 产物）。
 
 ### Desktop
 
-- `composeApp/src/desktopMain/kotlin/com/personalwiki/main.kt`：`Window(title = "PersonalWiki", state = rememberWindowState(size = DpSize(480.dp, 820.dp)))`，
+- `composeApp/src/desktopMain/kotlin/com/asd/plume/main.kt`：`Window(title = "羽记", state = rememberWindowState(size = DpSize(480.dp, 820.dp)))`，
   仓库用 `createDesktopNoteRepository()`。
-- 分发配置在 `compose.desktop.application.nativeDistributions`（Dmg / Msi / Deb，packageName `PersonalWiki`）。
+- 分发配置在 `compose.desktop.application.nativeDistributions`（Dmg / Msi / Deb，packageName `Plume`）。
 
 ### HarmonyOS
 
@@ -69,4 +69,4 @@ gradlew.bat :shared:publishDebugBinariesToHarmonyApp
 
 - Android：`adb install` + `am start`，列表 / 设置（Android 16 API 36）/ 新建保存流程截图。
 - HarmonyOS：`hdc install entry-default-unsigned.hap` + `aa start`，笔记列表 / 百科列表 / 百科详情 / 设置 / 编辑页截图存 `docs/screenshots/harmony-*.jpeg`（与 2026-11-26 的界面重构版本一致）。
-- Desktop：`:composeApp:run` 起窗 + `PrintWindow` 截图；读 `~/.personalwiki/personalwiki.db` 确认落库。
+- Desktop：`:composeApp:run` 起窗 + `PrintWindow` 截图；读 `~/.plume/plume.db` 确认落库。

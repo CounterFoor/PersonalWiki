@@ -1,6 +1,6 @@
 # 总体架构
 
-PersonalWiki 是 Kotlin Multiplatform + Compose Multiplatform 的个人知识管理 App：一份 `commonMain` 代码同时驱动
+羽记（Plume）是 Kotlin Multiplatform + Compose Multiplatform 的个人知识管理 App：一份 `commonMain` 代码同时驱动
 Android、iOS、Desktop 与 HarmonyOS，各平台只保留宿主导入与驱动实现。
 
 > 本文只讲**总体架构**（分层、模块、数据层、构建矩阵）。
@@ -34,7 +34,7 @@ Android/iOS/Desktop 目前是空实现（`NoopShareService` / `UnavailableAccoun
 Share Kit / Account Kit，Kotlin 通过 `@CName` + napi 回调桥接，见
 [features/harmony-system-integration.md](features/harmony-system-integration.md)。
 
-**存储引擎按平台分开**：Android / iOS / Desktop 用 SQLDelight（同一份 `PersonalWikiDb` schema），
+**存储引擎按平台分开**：Android / iOS / Desktop 用 SQLDelight（同一份 `PlumeDb` schema），
 鸿蒙因为 SQLDelight 没有 ohos 产物，改用应用沙箱里的记录文件（`OhosStorage` + 四个 `File*Repository`），
 接口层完全一致，见 [features/harmony-persistence.md](features/harmony-persistence.md)。
 
@@ -47,7 +47,7 @@ Share Kit / Account Kit，Kotlin 通过 `@CName` + napi 回调桥接，见
 | --- | --- | --- |
 | `composeApp` | KMP 共享模块（UI + 业务 + 数据层） | Android AAR、iOS 静态 framework `ComposeApp`、JVM 库 |
 | `androidApp` | Android 应用壳（AGP 9 起 `com.android.application` 不能与 KMP 插件共存） | `androidApp-debug.apk` |
-| `iosApp` | Xcode 壳工程（SwiftUI + `ComposeView`） | `PersonalWiki.app` |
+| `iosApp` | Xcode 壳工程（SwiftUI + `ComposeView`） | `Plume.app` |
 | `harmony/shared` | 鸿蒙独立 Gradle 构建，`kotlin.srcDir` 指向 `composeApp/src/commonMain/kotlin` | `libkn.so`（ohosArm64 / ohosX64） |
 | `harmonyApp` | DevEco 工程：ArkTS 页面 + NAPI 桥 + CMake 链接 `libkn.so` | `entry-default-unsigned.hap` |
 
@@ -66,13 +66,13 @@ WikiRepository（interface，commonMain/wiki）
  └── SqlDelightWikiRepository    持久化实现：sqliteMain（wiki_page / wiki_source / wiki_edge）
 ```
 
-- **笔记 schema**：`composeApp/src/sqliteMain/sqldelight/com/personalwiki/db/Note.sq`，表 `note(id, title, content, updated_at, tags)`，
+- **笔记 schema**：`composeApp/src/sqliteMain/sqldelight/com/asd/plume/db/Note.sq`，表 `note(id, title, content, updated_at, tags)`，
   `tags` 以换行分隔存单列（标签本身不含换行），免去关联表。
 - **维基 schema**：同目录 `Wiki.sq`。参考实现 llmwiki 的 `documents` + `document_references` 在移动端拆成
   `wiki_page`（页面 markdown + frontmatter 摘要，`path` 主键）、`wiki_source`（源文件正文 + 批注文本，`filename` 唯一）、
   `wiki_edge`（`source_id, target_id, ref_type, page_no` 复合主键，由页面正文解析出的引用/跨链边）。
   边的生成是纯函数 `WikiGraphBuilder.build(pages, sources)`：**每次写入后全量重算再落库**，因此不存在增量维护导致的脏边。
-- **生成代码**：SQLDelight Gradle 插件把 `.sq` 编译成 `PersonalWikiDb` 接口，落在 **commonMain 的生成目录**（插件只支持顶层源集），
+- **生成代码**：SQLDelight Gradle 插件把 `.sq` 编译成 `PlumeDb` 接口，落在 **commonMain 的生成目录**（插件只支持顶层源集），
   所以 `commonMain` 依赖 `app.cash.sqldelight:runtime`；实现类仍在 `sqliteMain`，因此鸿蒙构建（只收 `src/commonMain/kotlin` 源文件）不受影响。
 - **为什么实现放 `sqliteMain`**：SQLDelight 没有 `ohos` 产物，一旦实现进 `commonMain`，鸿蒙构建会因缺依赖而失败；
   单独源集让 Android / iOS / Desktop 三方共享实现，鸿蒙继续用内存实现，边界清晰。
@@ -80,9 +80,9 @@ WikiRepository（interface，commonMain/wiki）
 
 | 平台 | 驱动 | 数据库位置 | 工厂 |
 | --- | --- | --- | --- |
-| Android | `AndroidSqliteDriver` | 应用私有目录 `personalwiki.db` | `createAndroidAppContainer(context)` |
+| Android | `AndroidSqliteDriver` | 应用私有目录 `plume.db` | `createAndroidAppContainer(context)` |
 | iOS | `NativeSqliteDriver` | 应用沙盒（Documents） | `createIosAppContainer()` |
-| Desktop | `JdbcSqliteDriver` | `~/.personalwiki/personalwiki.db` | `createDesktopAppContainer()` |
+| Desktop | `JdbcSqliteDriver` | `~/.plume/plume.db` | `createDesktopAppContainer()` |
 | HarmonyOS | 无（内存） | — | `InMemoryNoteRepository` / `InMemoryWikiRepository`（`AppContainer` 默认值） |
 
 - 三个平台的容器工厂各自只建**一个** `SqlDriver`，笔记仓库与维基仓库共用；`DefaultAppContainer(noteRepository, wikiRepository, settings)` 允许注入。
@@ -97,7 +97,7 @@ WikiRepository（interface，commonMain/wiki）
   平台入口（`MainActivity` / `MainViewController` / `main.kt`）传入带持久化的容器；`rememberAppContainer()` 默认给内存实现，供预览与鸿蒙使用。
 - `Navigator`：`sealed interface Screen { Notes / Settings / NoteEditor(noteId?) / Wiki / WikiPage(path) / WikiGraph / WikiLint }` +
   `mutableStateListOf` 返回栈，提供 `current / canGoBack / push / pop / switchTab`；`Screen.tab()` 把嵌套页归到所属 Tab，`App` 里用 `BackHandler` 接系统返回。
-- 主题：`AppSettings.themeMode`（`System / Light / Dark`）→ `PersonalWikiTheme(darkTheme)`，切换即时生效。
+- 主题：`AppSettings.themeMode`（`System / Light / Dark`）→ `PlumeTheme(darkTheme)`，切换即时生效。
 
 ## 5. 构建矩阵
 

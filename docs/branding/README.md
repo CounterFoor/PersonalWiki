@@ -1,0 +1,74 @@
+# 品牌：羽记 · Plume
+
+> 团队：**ASD**（Advanced Software Development）。包名与 Bundle ID 统一为 `com.asd.*`。
+
+## 一、命名
+
+| 语言 | 名称 | 说明 |
+| --- | --- | --- |
+| 中文 | **羽记** | 「羽」呼应 ASD 的翅膀 logo，「记」直白点出这是笔记；两个字，好读好记，输入法一次就能打出来 |
+| 英文 | **Plume** | 羽毛，同时也是「笔」的意思（quill / plume of a pen）；一个词、五个字母，没有生僻发音 |
+
+中文名负责「一眼知道是笔记」，英文名负责「品牌与气质」，两者共享同一个意象：**羽毛 = 翅膀 = 笔**。
+
+### 为什么是它
+
+候选清单与取舍：
+
+| 候选 | 优点 | 落选原因 |
+| --- | --- | --- |
+| 羽记 / Plume | 中文直白、英文一语双关（羽毛 + 笔）、与 ASD 翅膀天然贴合 | ——（采用） |
+| 墨翼 / Inkwing | 「墨」书写感强，「翼」贴 logo | 三字英文名偏长，中文「墨翼」略文气，不如「羽记」直白 |
+| 翎记 / Quill | quill 就是羽毛笔 | 「翎」字生僻，手写/输入都容易错 |
+| 纸鸢 / Kite | 会飞，轻 | 「纸鸢」= 风筝，与「记笔记」无直接联想 |
+| 一页 / Onepage | 极简 | 与多家同类产品重名，检索不友好 |
+
+命名规则（供后续子品牌参考）：中文两字以内、第二字尽量是「记 / 页 / 卷 / 笺」这类语义锚点；英文单词一个、不超过 7 个字母、能在 App Store 搜索里有辨识度。
+
+## 二、包名与标识
+
+| 项 | 值 |
+| --- | --- |
+| Kotlin 包 / namespace | `com.asd.plume` |
+| Android applicationId | `com.asd.plume` |
+| Android 壳模块 namespace | `com.asd.plume.android` |
+| iOS Bundle ID | `com.asd.plume` |
+| HarmonyOS bundleName | `com.asd.plume.app`（鸿蒙要求至少三段） |
+| 桌面主类 | `com.asd.plume.MainKt` |
+| SQLDelight 数据库类 / 包 | `PlumeDb` / `com.asd.plume.db` |
+| 主题 Composable | `PlumeTheme` |
+
+改动涉及 8 个 Kotlin 源集目录搬迁（`com/asd/plume` → `com/asd/plume`）、SQLDelight `.sq` 目录搬迁、Android/HarmonyOS/iOS 的清单与工程文件，脚本见 `.tools/rename.js`（一次性，未入库）。
+
+## 三、图标
+
+![应用图标](app-icon.png)
+
+设计：**一页纸 + 一对收拢的翅膀**，底色是深靛到青的斜向渐变（`#171E5C → #0684A8`），左上角带一点冷光晕，翅膀用半透明羽毛层叠出速度感，页面用白纸 + 紫色页眉条 + 深青正文线。
+
+- 语义：翅膀 = ASD 的 logo；纸页与线条 = 笔记；渐变与冷色 = 科技感。
+- 小尺寸可读性：48dp（mdpi）下仍能分辨「纸 + 左右翼」的剪影，羽毛层数在小尺寸下自然糊成面，不会变成噪点。
+- 生成方式：`.tools/make-icon.js`（纯 Node + zlib，自写 PNG 编码，4×4 超采样抗锯齿），一次产出：
+
+| 目标 | 文件 |
+| --- | --- |
+| 主图 / 商店素材 | `docs/branding/app-icon.png`（1024） |
+| Android 5 档密度 | `androidApp/src/main/res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher(_round).png` |
+| 鸿蒙分层图标 | `harmonyApp/{AppScope,entry}/resources/base/media/{background,foreground}.png` + `startIcon.png` |
+| 桌面窗口 | `composeApp/src/desktopMain/resources/icon.png`（256） |
+
+### 改色 / 改形状
+
+配色集中在脚本顶部的 `PALETTE`；翅膀是每侧 4 片 `feathers`（角度、长度、宽度、透明度、颜色），页面尺寸在 `sampleColor` 里。改完直接 `node .tools/make-icon.js` 全量重出。
+
+## 四、应用内品牌露出
+
+- 笔记页头图标题：**羽记**（副标题「笔记与百科放在一处：记录、引用、再连成网。」）
+- 设置页品牌卡：图标 + 羽记 + 「本地优先的个人知识库」
+- 桌面窗口标题、Android launcher label、鸿蒙应用名：羽记
+- 关于页不展示版本号等工程信息（按用户要求移除，见 `docs/features/settings-theme.md`）
+
+## 五、待办
+
+- iOS 侧 `CFBundleDisplayName` 已改为「羽记」，但 `.app` 产物名与 Xcode scheme 仍是 `PersonalWiki`/`Plume` 混合，第一次在 macOS 上打开工程时统一一次。
+- 应用商店素材（截图、宣传图）尚未制作，需要时按 `app-icon.png` 的配色扩一套。

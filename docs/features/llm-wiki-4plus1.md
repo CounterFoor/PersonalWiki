@@ -163,13 +163,13 @@ graph LR
 ```mermaid
 graph TB
   subgraph Phone["Android 设备 / 模拟器"]
-    A_APK[androidApp-debug.apk] --> A_DB[(app private dir<br/>personalwiki.db)]
+    A_APK[androidApp-debug.apk] --> A_DB[(app private dir<br/>plume.db)]
   end
   subgraph IPhone["iOS 设备 / 模拟器"]
-    I_APP[PersonalWiki.app<br/>ComposeApp.framework] --> I_DB[(沙盒 Documents<br/>personalwiki.db)]
+    I_APP[Plume.app<br/>ComposeApp.framework] --> I_DB[(沙盒 Documents<br/>plume.db)]
   end
   subgraph PC["Windows / macOS / Linux"]
-    D_APP[desktop JVM 进程] --> D_DB[(~/.personalwiki/personalwiki.db)]
+    D_APP[desktop JVM 进程] --> D_DB[(~/.plume/plume.db)]
   end
   subgraph HM["HarmonyOS 设备 / 模拟器"]
     H_HAP[entry-default-unsigned.hap<br/>libkn.so + libskikobridge.so] --> H_MEM[(内存仓库<br/>进程退出即丢)]
@@ -180,7 +180,7 @@ graph TB
 | --- | --- | --- | --- |
 | Android | Compose / Skia | `AndroidSqliteDriver`（私有目录） | `:androidApp:assembleDebug` |
 | iOS | Compose / Skia | `NativeSqliteDriver`（沙盒） | 需 macOS，未验证 |
-| Desktop | Skia / JVM | `JdbcSqliteDriver`（`~/.personalwiki`） | `:composeApp:run` + 截图 |
+| Desktop | Skia / JVM | `JdbcSqliteDriver`（`~/.plume`） | `:composeApp:run` + 截图 |
 | HarmonyOS | CPF-KMP-CMP fork（CMP 1.9.2） | 内存 | `harmony/` 编译 + DevEco 打包 + 模拟器运行 |
 
 Windows 开发机额外依赖：JDK 21、Android SDK（compileSdk 37）、DevEco Studio 26.0.1.290（鸿蒙）。

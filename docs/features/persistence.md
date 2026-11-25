@@ -14,11 +14,11 @@
 
 | 文件 | 职责 |
 | --- | --- |
-| `composeApp/src/sqliteMain/sqldelight/com/personalwiki/db/Note.sq` | 表定义 + `selectAll` / `selectById` / `countAll` / `insertOrReplace` / `deleteById` |
-| `.../sqliteMain/kotlin/com/personalwiki/data/SqlDelightNoteRepository.kt` | `NoteRepository` 实现：写库后重查全表推给 `StateFlow`；首启动灌示例 |
+| `composeApp/src/sqliteMain/sqldelight/com/asd/plume/db/Note.sq` | 表定义 + `selectAll` / `selectById` / `countAll` / `insertOrReplace` / `deleteById` |
+| `.../sqliteMain/kotlin/com/asd/plume/data/SqlDelightNoteRepository.kt` | `NoteRepository` 实现：写库后重查全表推给 `StateFlow`；首启动灌示例 |
 | `.../androidMain/.../data/AndroidNoteRepository.kt` | `createAndroidNoteRepository(context)` → `AndroidSqliteDriver` |
 | `.../iosMain/.../data/IosNoteRepository.kt` | `createIosNoteRepository()` → `NativeSqliteDriver` |
-| `.../desktopMain/.../data/DesktopNoteRepository.kt` | `createDesktopNoteRepository(file)` → `JdbcSqliteDriver`，默认 `~/.personalwiki/personalwiki.db` |
+| `.../desktopMain/.../data/DesktopNoteRepository.kt` | `createDesktopNoteRepository(file)` → `JdbcSqliteDriver`，默认 `~/.plume/plume.db` |
 
 ```kotlin
 class SqlDelightNoteRepository(driver: SqlDriver) : NoteRepository {
@@ -33,13 +33,13 @@ class SqlDelightNoteRepository(driver: SqlDriver) : NoteRepository {
 
 1. **实现放 `sqliteMain`，schema 生成落 `commonMain`**
    SQLDelight 没有 `ohos` 产物；鸿蒙构建只收 `composeApp/src/commonMain/kotlin` 源码，因此实现类必须离开 `commonMain`。
-   但插件的生成任务只认顶层源集，所以用 `sqldelight { databases { create("PersonalWikiDb") { srcDirs.setFrom("src/sqliteMain/sqldelight") } } }`
-   把 `.sq` 指过去，生成的 `PersonalWikiDb` 接口仍落 `commonMain` 生成目录 —— `sqliteMain` 通过 `dependsOn(commonMain)` 拿到它。
+   但插件的生成任务只认顶层源集，所以用 `sqldelight { databases { create("PlumeDb") { srcDirs.setFrom("src/sqliteMain/sqldelight") } } }`
+   把 `.sq` 指过去，生成的 `PlumeDb` 接口仍落 `commonMain` 生成目录 —— `sqliteMain` 通过 `dependsOn(commonMain)` 拿到它。
 2. **`tags` 存单列、换行分隔**（`private const val TAG_SEPARATOR = "\n"`）
    个人笔记标签量小，避免多一张关联表与联接查询；标签本身不含换行，故分隔安全。
 3. **Desktop 先判文件是否存在再建表**
    JDBC 打开连接时就会创建空文件，所以 `val isFreshDatabase = !databaseFile.exists()` 必须在构造驱动之前取；
-   仅新库执行 `PersonalWikiDb.Schema.create(driver)`，否则第二次启动 `CREATE TABLE` 会冲突。
+   仅新库执行 `PlumeDb.Schema.create(driver)`，否则第二次启动 `CREATE TABLE` 会冲突。
 
 ### 数据流
 
@@ -63,5 +63,5 @@ UI ── upsert/delete ──▶ SqlDelightNoteRepository ──SQL──▶ no
 
 - `:composeApp:desktopTest` → 14 个用例，其中 `SqlDelightNoteRepositoryTest` 4 个（首启动种子、upsert 置顶、更新不重复、删除）、
   `SqlDelightFilePersistenceTest` 1 个（同一库文件重建仓库实例后仍能读到 → 等价「重启不丢」）。
-- 实跑桌面 App 后直接读库确认：`~/.personalwiki/personalwiki.db` 16 KB，3 条示例按 `updated_at` 倒序落库。
+- 实跑桌面 App 后直接读库确认：`~/.plume/plume.db` 16 KB，3 条示例按 `updated_at` 倒序落库。
 - `:androidApp:assembleDebug` 打包通过（APK 11.8 MB）；`harmony: :shared:compileKotlinOhosArm64` 回归通过（共享源码未被污染）。

@@ -15,7 +15,7 @@
 
 | 文件 | 职责 |
 | --- | --- |
-| `composeApp/src/commonMain/kotlin/com/personalwiki/App.kt` | 根 Composable：读主题 → 建 `Navigator` → `BackHandler` → `when(screen)` 分发 |
+| `composeApp/src/commonMain/kotlin/com/asd/plume/App.kt` | 根 Composable：读主题 → 建 `Navigator` → `BackHandler` → `when(screen)` 分发 |
 | `.../navigation/Navigator.kt` | `Screen` 密封接口 + 返回栈实现 |
 | `.../di/AppContainer.kt` | 依赖装配：`noteRepository` + `settings` |
 | `.../ui/components/AppBottomBar.kt` | 底部 Tab（`NavigationBar`，图标用文字 "▤" / "⚙"，不引图标库） |
@@ -46,7 +46,7 @@ class Navigator(initial: Screen = Screen.Notes) {
 平台入口 (MainActivity / MainViewController / main.kt)
    └─ DefaultAppContainer(repository, AppSettings)
         └─ App(container)
-             ├─ AppSettings.themeMode (StateFlow) → PersonalWikiTheme(darkTheme)
+             ├─ AppSettings.themeMode (StateFlow) → PlumeTheme(darkTheme)
              └─ Navigator(Screen.Notes) → when(screen)
                    ├─ NotesListScreen(repository, onCreateNote, onOpenNote, onSelectTab)
                    ├─ NoteEditorScreen(repository, noteId, onDone)

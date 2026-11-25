@@ -6,7 +6,7 @@
 
 | 位置 | 内容 |
 | --- | --- |
-| `composeApp/src/commonMain/kotlin/com/personalwiki/platform/AccountService.kt` | `data class AccountUser(id, nickname)`；`sealed interface AccountState { Unavailable / SignedOut / SigningIn / SignedIn(user) / Failed(message) }`；`interface AccountService { state: StateFlow<AccountState>; signIn(); signOut() }`；`UnavailableAccountService` 供其他平台使用 |
+| `composeApp/src/commonMain/kotlin/com/asd/plume/platform/AccountService.kt` | `data class AccountUser(id, nickname)`；`sealed interface AccountState { Unavailable / SignedOut / SigningIn / SignedIn(user) / Failed(message) }`；`interface AccountService { state: StateFlow<AccountState>; signIn(); signOut() }`；`UnavailableAccountService` 供其他平台使用 |
 | `harmony/shared/src/ohosMain/.../platform/OhosServices.kt` | `OhosAccountService`：`signIn()` 调 `pwInvokeSignIn()`；`pwOnAccountResult(code, id, nickname, message)` 是 ArkTS 回传入口（`@CName`） |
 | `harmonyApp/entry/src/main/ets/pages/Index.ets` | `doSignIn()`：`new authentication.HuaweiIDProvider().createAuthorizationWithHuaweiIDRequest()` → `scopes = ['openid']` → `AuthenticationController.executeRequest()` → 成功调 `nativeApi.accountResult(1, openID, nickName, '')`，失败回传 `err.message` |
 | `ui/settings/SettingsScreen.kt` | 「账号」分组：显示 `未登录 / 登录中… / 已登录（昵称）/ 登录失败 / 未接入`，右侧是「登录 / 退出」胶囊按钮 |
@@ -23,7 +23,7 @@
 
 | 位置 | 内容 |
 | --- | --- |
-| `composeApp/src/commonMain/kotlin/com/personalwiki/platform/ShareService.kt` | `interface ShareService { fun share(title: String, text: String) }`；`NoopShareService` 供未接入平台使用 |
+| `composeApp/src/commonMain/kotlin/com/asd/plume/platform/ShareService.kt` | `interface ShareService { fun share(title: String, text: String) }`；`NoopShareService` 供未接入平台使用 |
 | `harmony/shared/src/ohosMain/.../platform/OhosServices.kt` | `OhosShareService.share()` 通过 `dlsym` 找到 C 侧 `pwInvokeShare` 并调用（Kotlin/Native 的外函数需要内部注解，直接 `dlsym` 更省事） |
 | `harmonyApp/entry/src/main/ets/pages/Index.ets` | `doShare(title, text)`：`new systemShare.SharedData({ utd: PLAIN_TEXT, content, title })` → `new systemShare.ShareController(data).show(context, {...})` |
 | `ui/wiki/WikiPageScreen.kt` | 顶栏「分享本页」：把标题 + 正文 + `#标签` 交给 `shareService` |
@@ -36,7 +36,7 @@
 
 | 位置 | 内容 |
 | --- | --- |
-| `composeApp/src/commonMain/kotlin/com/personalwiki/navigation/BackDispatcher.kt` | `object BackDispatcher { register(handler: (() -> Boolean)?); handle(): Boolean }`，由 `App.kt` 在 `DisposableEffect` 里注册「能 pop 就 pop 并返回 true」 |
+| `composeApp/src/commonMain/kotlin/com/asd/plume/navigation/BackDispatcher.kt` | `object BackDispatcher { register(handler: (() -> Boolean)?); handle(): Boolean }`，由 `App.kt` 在 `DisposableEffect` 里注册「能 pop 就 pop 并返回 true」 |
 | `harmony/shared/src/ohosMain/.../BackBridge.kt` | `@CName("pwHandleBack") fun pwHandleBack(): Int`，返回 1 表示 Compose 已消费 |
 | `harmonyApp/entry/src/main/cpp/napi_init.cpp` | `handleBack` 绑定到 `pwHandleBack` |
 | `harmonyApp/entry/src/main/ets/pages/Index.ets` | ArkUI 页面生命周期 **`onBackPress(): boolean`**（注意不是 `onBackPressed`，写错名字系统就不认，会直接退出）→ `nativeApi.handleBack()` |

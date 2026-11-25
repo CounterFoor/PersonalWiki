@@ -33,7 +33,7 @@
 
 ## 代码设计
 
-### 领域与规则（`composeApp/src/commonMain/kotlin/com/personalwiki/wiki/`）
+### 领域与规则（`composeApp/src/commonMain/kotlin/com/asd/plume/wiki/`）
 
 | 文件 | 关键类型 / 函数 | 职责 |
 | --- | --- | --- |

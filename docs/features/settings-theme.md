@@ -17,12 +17,12 @@
 | --- | --- |
 | `.../settings/AppSettings.kt` | `enum class ThemeMode { System, Light, Dark }` + `StateFlow<ThemeMode>` + `setThemeMode()` |
 | `.../ui/settings/SettingsScreen.kt` | 三个分区；私有 `SectionCard` / `InfoRow` |
-| `.../ui/theme/Theme.kt` | `PersonalWikiTheme(darkTheme, content)`，自定义蓝色系明暗两套 `ColorScheme` |
+| `.../ui/theme/Theme.kt` | `PlumeTheme(darkTheme, content)`，自定义蓝色系明暗两套 `ColorScheme` |
 | `.../platform/Platform.kt` | `expect val platformName: String`（各平台 actual） |
 | `.../App.kt` | 把 `themeMode` 映射成 `darkTheme` 布尔：`System → isSystemInDarkTheme()` |
 
 - **偏好不进 UI 层**：`AppSettings` 是普通类（只依赖 coroutines），Compose 侧用 `collectAsState` 订阅；将来换 DataStore 只改这个类。
-- **主题即时生效**：`PersonalWikiTheme` 包住整个 `App` 内容，`darkTheme` 变化触发重组，无需重建 Activity。
+- **主题即时生效**：`PlumeTheme` 包住整个 `App` 内容，`darkTheme` 变化触发重组，无需重建 Activity。
 - **平台名走 `expect/actual`** 而非运行时反射：Native 平台无反射成本，且返回值可精确到系统版本。
 
 ## 边界与未实现

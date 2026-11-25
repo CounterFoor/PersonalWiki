@@ -1,6 +1,9 @@
-# PersonalWiki
+# 羽记 · Plume
 
 移动端个人知识管理 App（Android / iOS / Desktop / HarmonyOS），使用 **Kotlin Multiplatform + Compose Multiplatform**，UI 与业务逻辑跨平台共享。
+
+> 团队 **ASD**（Advanced Software Development）。命名与图标见 [docs/branding/README.md](docs/branding/README.md)，
+> 包名统一为 `com.asd.plume`（鸿蒙 `com.asd.plume.app`）。
 
 ## 文档
 
@@ -10,6 +13,7 @@
   - [llm-wiki](docs/features/llm-wiki.md)：AI 维护的个人维基（移植自 [lucasastorian/llmwiki](https://github.com/lucasastorian/llmwiki)）
   - [llm-wiki 4+1 视图](docs/features/llm-wiki-4plus1.md)：逻辑 / 进程 / 开发 / 物理 / 场景
   - [设计系统](docs/features/ui-design-system.md)：设计令牌、Canvas 自绘图标、公共组件与界面重构
+- [docs/branding/](docs/branding/README.md)：命名（羽记 / Plume）、包名、应用图标与生成脚本
 
 ## 技术栈
 
@@ -37,10 +41,10 @@ AGP 9 起 `com.android.application` 不能与 `org.jetbrains.kotlin.multiplatfor
 因此 Android 入口被拆成独立的空壳模块：
 
 ```
-PersonalWiki/
+Plume/
 ├── composeApp/                     # KMP 共享模块（UI + 业务逻辑），产出 AAR / framework / JVM 库
 │   └── src/
-│       ├── commonMain/kotlin/com/personalwiki/
+│       ├── commonMain/kotlin/com/asd/plume/
 │       │   ├── App.kt              # 应用入口：主题 + 导航分发 + 返回键
 │       │   ├── di/                 # AppContainer：仓库 / 设置的装配点
 │       │   ├── navigation/         # Screen 与 Navigator（手写轻量路由）
@@ -59,14 +63,14 @@ PersonalWiki/
 │       ├── iosMain/                # MainViewController、actual 实现、NativeSqlite 仓库工厂
 │       ├── desktopMain/            # 桌面窗口入口、actual 实现、JdbcSqlite 仓库工厂
 │       ├── sqliteMain/             # SQLDelight 实现（schema + 笔记 / 维基仓库）
-│       │   ├── kotlin/com/personalwiki/data/SqlDelightNoteRepository.kt
-│       │   ├── kotlin/com/personalwiki/data/SqlDelightWikiRepository.kt
-│       │   ├── sqldelight/com/personalwiki/db/Note.sq
-│       │   └── sqldelight/com/personalwiki/db/Wiki.sq
+│       │   ├── kotlin/com/asd/plume/data/SqlDelightNoteRepository.kt
+│       │   ├── kotlin/com/asd/plume/data/SqlDelightWikiRepository.kt
+│       │   ├── sqldelight/com/asd/plume/db/Note.sq
+│       │   └── sqldelight/com/asd/plume/db/Wiki.sq
 │       └── commonTest/             # 共享单元测试
 ├── androidApp/                     # Android 应用壳（仅清单 + 打包配置，无业务代码）
-│   ├── build.gradle.kts            # applicationId com.personalwiki，依赖 :composeApp
-│   └── src/main/AndroidManifest.xml# launcher Activity 指向共享模块里的 com.personalwiki.MainActivity
+│   ├── build.gradle.kts            # applicationId com.asd.plume，依赖 :composeApp
+│   └── src/main/AndroidManifest.xml# launcher Activity 指向共享模块里的 com.asd.plume.MainActivity
 ├── iosApp/                         # Xcode 壳工程（SwiftUI + ComposeView）
 ├── harmony/                        # 鸿蒙独立 Gradle 构建（fork 版本，产出 libkn.so）
 │   ├── settings.gradle.kts         # 仓库指向 CPF fork 的 maven-public
@@ -103,7 +107,7 @@ gradlew.bat :androidApp:assembleDebug
 gradlew.bat :composeApp:run
 
 :: Desktop 视觉走查 / 截图：直接打开指定屏幕（笔记 / 百科 / 图谱 / 体检 / 设置 / 页面详情）
-set PERSONALWIKI_START=wiki
+set PLUME_START=wiki
 gradlew.bat :composeApp:run
 :: 取值：wiki | graph | lint | settings | page；不设则为笔记列表
 
@@ -113,7 +117,7 @@ gradlew.bat :composeApp:desktopTest
 :: Android 模拟器（本地 AVD 名 wiki）：启动 → 安装 → 拉起
 %ANDROID_HOME%\emulator\emulator.exe -avd wiki
 %ANDROID_HOME%\platform-tools\adb.exe install -r androidApp\build\outputs\apk\debug\androidApp-debug.apk
-%ANDROID_HOME%\platform-tools\adb.exe shell am start -n com.personalwiki/com.personalwiki.MainActivity
+%ANDROID_HOME%\platform-tools\adb.exe shell am start -n com.asd.plume/com.asd.plume.MainActivity
 
 :: 干净重建
 gradlew.bat clean :androidApp:assembleDebug
@@ -141,7 +145,7 @@ adb wait-for-device
 adb shell getprop sys.boot_completed   :: 返回 1 表示已就绪
 ```
 
-已验证：APK 安装后 `com.personalwiki/.MainActivity` 正常拉起，列表 / 新建 / 保存 / 设置 Tab 全流程无崩溃。
+已验证：APK 安装后 `com.asd.plume/.MainActivity` 正常拉起，列表 / 新建 / 保存 / 设置 Tab 全流程无崩溃。
 
 ## HarmonyOS（鸿蒙）
 
@@ -201,7 +205,7 @@ set PATH=D:\DevEcoStudio\DevEco Studio\tools\node;%PATH%
 - 产物：`harmonyApp\entry\build\default\outputs\default\entry-default-unsigned.hap`（67 MB，
   内含 `libs\{arm64-v8a,x86_64}\{libkn,libskikobridge,libentry,libc++_shared}.so`）。
 - 踩坑：`AppScope/app.json5` 的 `bundleName` 至少要三段（正则 `^(段\.){2,}段$`），
-  `com.personalwiki` 会报 `Schema validate failed`，已改成 **`com.personalwiki.app`**。
+  `com.asd.plume` 会报 `Schema validate failed`，已改成 **`com.asd.plume.app`**。
 - `compatibleSdkVersion` 仍是 `5.0.5(17)`：hvigor 用已装 SDK 26 的 native 头文件构建，HAP 声明 min API 17，
   可装到 API 24 的模拟器上。
 
@@ -217,7 +221,7 @@ set PATH=D:\DevEcoStudio\DevEco Studio\tools\node;%PATH%
 :: 装包 + 启动（hdc 来自 sdk\default\openharmony\toolchains）
 hdc.exe list targets                      :: 127.0.0.1:5555
 hdc.exe -t 127.0.0.1:5555 install harmonyApp\entry\build\default\outputs\default\entry-default-unsigned.hap
-hdc.exe -t 127.0.0.1:5555 shell "aa start -a EntryAbility -b com.personalwiki.app"
+hdc.exe -t 127.0.0.1:5555 shell "aa start -a EntryAbility -b com.asd.plume.app"
 ```
 
 运行结果（1280×2832）：笔记列表、百科列表（按话题分组 + 图谱/体检入口）、百科详情（含「分享本页」）、设置页（含华为账号分组）、
