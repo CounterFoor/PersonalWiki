@@ -51,3 +51,8 @@ harmonyApp/**/build/
 # 参考仓库（只读克隆，不参与构建）
 .refs/
 .tools/
+
+# DevEco / clangd 在打开工程时生成的本地文件
+harmonyApp/.clangd
+harmonyApp/.clang-tidy
+harmonyApp/.clang-format
