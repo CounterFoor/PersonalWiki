@@ -17,7 +17,7 @@
 		BBBBBBBBBBBBBBBB00000003 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		BBBBBBBBBBBBBBBB00000005 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		BBBBBBBBBBBBBBBB00000006 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		AAAAAAAAAAAAAAAA00000005 /* PersonalWiki.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PersonalWiki.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AAAAAAAAAAAAAAAA00000005 /* Plume.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Plume.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -42,7 +42,7 @@
 		AAAAAAAAAAAAAAAA00000003 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				AAAAAAAAAAAAAAAA00000005 /* PersonalWiki.app */,
+				AAAAAAAAAAAAAAAA00000005 /* Plume.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -75,8 +75,8 @@
 			dependencies = (
 			);
 			name = iosApp;
-			productName = PersonalWiki;
-			productReference = AAAAAAAAAAAAAAAA00000005 /* PersonalWiki.app */;
+			productName = Plume;
+			productReference = AAAAAAAAAAAAAAAA00000005 /* Plume.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -224,8 +224,8 @@
 					"-framework",
 					ComposeApp,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.personalwiki.PersonalWiki;
-				PRODUCT_NAME = PersonalWiki;
+				PRODUCT_BUNDLE_IDENTIFIER = com.asd.plume.Plume;
+				PRODUCT_NAME = Plume;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -258,8 +258,8 @@
 					"-framework",
 					ComposeApp,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.personalwiki.PersonalWiki;
-				PRODUCT_NAME = PersonalWiki;
+				PRODUCT_BUNDLE_IDENTIFIER = com.asd.plume.Plume;
+				PRODUCT_NAME = Plume;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";

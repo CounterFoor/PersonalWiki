@@ -1,6 +1,6 @@
 {
   "modelVersion": "6.0.0",
-  "description": "PersonalWiki HarmonyOS shell",
+  "description": "Plume HarmonyOS shell",
   "dependencies": {
     "@cpf-kmp-cmp/compose": "1.9.2-1.3.0"
   },

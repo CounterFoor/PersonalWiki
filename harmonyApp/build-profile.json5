@@ -3,7 +3,10 @@
     "products": [
       {
         "name": "default",
-        "signingConfig": "default",
+        // 签名配置在 bundleName 变更（com.personalwiki.app → com.asd.plume.app）后失效：
+        // .sign/sign-config.json5 里的 profile 与旧 bundleName 绑定。CLI 构建先出未签名 HAP（模拟器可装），
+        // 真机 / 分发时在 DevEco 里 Project Structure → Signing Configs 重新勾选自动签名即可。
+        // "signingConfig": "default",
         "compatibleSdkVersion": "5.0.5(17)",
         "runtimeOS": "HarmonyOS",
         "buildOption": {

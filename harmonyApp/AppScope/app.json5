@@ -1,6 +1,6 @@
 {
   "app": {
-    "bundleName": "com.personalwiki.app",
+    "bundleName": "com.asd.plume.app",
     "vendor": "personalwiki",
     "versionCode": 1000000,
     "versionName": "0.1.0",

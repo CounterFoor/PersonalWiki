@@ -5,12 +5,12 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="true"
-        android:label="PersonalWiki"
+        android:label="羽记"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <!-- 入口 Activity 由 :composeApp 的 androidMain 提供，避免应用壳里出现 Compose 代码 -->
         <activity
-            android:name="com.personalwiki.MainActivity"
+            android:name="com.asd.plume.MainActivity"
             android:exported="true"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
             android:windowSoftInputMode="adjustResize"

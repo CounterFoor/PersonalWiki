@@ -1,0 +1,137 @@
+package com.asd.plume
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.backhandler.BackHandler
+import com.asd.plume.di.AppContainer
+import com.asd.plume.di.rememberAppContainer
+import com.asd.plume.navigation.BackDispatcher
+import com.asd.plume.navigation.Navigator
+import com.asd.plume.navigation.Screen
+import com.asd.plume.settings.ThemeMode
+import com.asd.plume.ui.note.NoteEditorScreen
+import com.asd.plume.ui.notes.NotesListScreen
+import com.asd.plume.ui.settings.SettingsScreen
+import com.asd.plume.ui.theme.PlumeTheme
+import com.asd.plume.ui.wiki.WikiGraphScreen
+import com.asd.plume.ui.wiki.WikiLintScreen
+import com.asd.plume.ui.wiki.WikiListScreen
+import com.asd.plume.ui.wiki.WikiPageScreen
+
+/**
+ * 共享根 Composable：Android 的 MainActivity、iOS 的 MainViewController、
+ * Desktop 的 Window 都只调用这里的 [App]。
+ *
+ * [container] 可注入，测试里可以换成假仓库。
+ * [startScreen] 只用于预览与截图（桌面端通过 `PERSONALWIKI_START` 环境变量指定），
+ * 正常启动是笔记列表。
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun App(
+    container: AppContainer = rememberAppContainer(),
+    startScreen: Screen = Screen.Notes
+) {
+    val themeMode by container.settings.themeMode.collectAsState()
+    val darkTheme = when (themeMode) {
+        ThemeMode.System -> isSystemInDarkTheme()
+        ThemeMode.Light -> false
+        ThemeMode.Dark -> true
+    }
+
+    PlumeTheme(darkTheme = darkTheme) {
+        val navigator = remember(startScreen) { Navigator(startScreen) }
+
+        // 系统返回键/手势：非根页面时出栈，根页面交还系统（Android 上是退出 App）
+        BackHandler(enabled = navigator.canGoBack) { navigator.pop() }
+
+        // 鸿蒙的返回手势由 ArkTS 页面栈处理，必须显式告诉宿主「这次返回被 Compose 消费了」，
+        // 否则宿主会直接结束页面（表现为：在笔记里侧滑返回 → 回到桌面）。
+        DisposableEffect(navigator) {
+            BackDispatcher.register {
+                if (navigator.canGoBack) {
+                    navigator.pop()
+                    true
+                } else {
+                    false
+                }
+            }
+            onDispose { BackDispatcher.register(null) }
+        }
+
+        AnimatedContent(
+            targetState = navigator.current,
+            transitionSpec = {
+                // 进入：淡入 + 从右侧轻推；退出：淡出。时长很短，避免「拖沓」。
+                (fadeIn(tween(durationMillis = 200)) +
+                    slideInHorizontally(tween(durationMillis = 260)) { full -> full / 14 })
+                    .togetherWith(fadeOut(tween(durationMillis = 120)))
+            },
+            label = "screenTransition"
+        ) { screen ->
+            when (screen) {
+                Screen.Notes -> NotesListScreen(
+                    repository = container.noteRepository,
+                    topicRepository = container.topicRepository,
+                    onCreateNote = { navigator.push(Screen.NoteEditor(null)) },
+                    onOpenNote = { navigator.push(Screen.NoteEditor(it)) },
+                    onSelectTab = { navigator.switchTab(it) }
+                )
+
+                Screen.Wiki -> WikiListScreen(
+                    repository = container.wikiRepository,
+                    topicRepository = container.topicRepository,
+                    onOpenPage = { navigator.push(Screen.WikiPage(it)) },
+                    onOpenGraph = { navigator.push(Screen.WikiGraph) },
+                    onOpenLint = { navigator.push(Screen.WikiLint) },
+                    onSelectTab = { navigator.switchTab(it) }
+                )
+
+                is Screen.WikiPage -> WikiPageScreen(
+                    repository = container.wikiRepository,
+                    topicRepository = container.topicRepository,
+                    shareService = container.shareService,
+                    path = screen.path,
+                    onBack = { navigator.pop() },
+                    onOpenPage = { navigator.push(Screen.WikiPage(it)) }
+                )
+
+                Screen.WikiGraph -> WikiGraphScreen(
+                    repository = container.wikiRepository,
+                    onBack = { navigator.pop() },
+                    onOpenPage = { navigator.push(Screen.WikiPage(it)) }
+                )
+
+                Screen.WikiLint -> WikiLintScreen(
+                    repository = container.wikiRepository,
+                    onBack = { navigator.pop() },
+                    onOpenPage = { navigator.push(Screen.WikiPage(it)) }
+                )
+
+                Screen.Settings -> SettingsScreen(
+                    settings = container.settings,
+                    accountService = container.accountService,
+                    onSelectTab = { navigator.switchTab(it) }
+                )
+
+                is Screen.NoteEditor -> NoteEditorScreen(
+                    repository = container.noteRepository,
+                    topicRepository = container.topicRepository,
+                    noteId = screen.noteId,
+                    onDone = { navigator.pop() }
+                )
+            }
+        }
+    }
+}

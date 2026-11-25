@@ -17,7 +17,7 @@ kotlin {
     // AGP 9 起 `com.android.application` 不能再与 KMP 插件同一个模块使用，
     // 共享 UI 以 AAR 形式产出，由 :androidApp 组装 APK。
     android {
-        namespace = "com.personalwiki"
+        namespace = "com.asd.plume"
         compileSdk = libs.versions.android.compileSdk.get().toInt()
         minSdk = libs.versions.android.minSdk.get().toInt()
 
@@ -97,8 +97,8 @@ kotlin {
 // SQLDelight：.sq 放在 src/sqliteMain/sqldelight，生成代码挂到同名源集
 sqldelight {
     databases {
-        create("PersonalWikiDb") {
-            packageName.set("com.personalwiki.db")
+        create("PlumeDb") {
+            packageName.set("com.asd.plume.db")
             // .sq 放在 sqliteMain 下：SQLDelight 没有 ohos 产物，schema 不能进 commonMain
             srcDirs.setFrom("src/sqliteMain/sqldelight")
         }
@@ -107,11 +107,11 @@ sqldelight {
 
 compose.desktop {
     application {
-        mainClass = "com.personalwiki.MainKt"
+        mainClass = "com.asd.plume.MainKt"
 
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
-            packageName = "PersonalWiki"
+            packageName = "Plume"
             packageVersion = "1.0.0"
         }
     }

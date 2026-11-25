@@ -1,4 +1,4 @@
-rootProject.name = "PersonalWiki"
+rootProject.name = "Plume"
 
 pluginManagement {
     repositories {

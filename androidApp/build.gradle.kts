@@ -2,15 +2,15 @@ plugins {
     alias(libs.plugins.androidApplication)
 }
 
-// 纯 Android 应用壳：不含业务代码，只负责打包 com.personalwiki 共享模块。
+// 纯 Android 应用壳：不含业务代码，只负责打包 com.asd.plume 共享模块。
 // AGP 9 的 built-in Kotlin 支持 .kt，但这里刻意不放任何源码，
 // 让 Compose/共享逻辑全部留在 :composeApp 里。
 android {
-    namespace = "com.personalwiki.android"
+    namespace = "com.asd.plume.android"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
     defaultConfig {
-        applicationId = "com.personalwiki"
+        applicationId = "com.asd.plume"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1
