@@ -1,30 +1,51 @@
 package com.personalwiki.ui.wiki
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.personalwiki.ui.components.AppBadge
+import com.personalwiki.ui.components.AppIcon
+import com.personalwiki.ui.components.AppIconKind
+import com.personalwiki.ui.components.EmptyState
+import com.personalwiki.ui.components.HeroHeader
+import com.personalwiki.ui.components.IconAction
+import com.personalwiki.ui.components.SectionHeader
+import com.personalwiki.ui.theme.Radius
+import com.personalwiki.ui.theme.Spacing
 import com.personalwiki.wiki.LintFinding
 import com.personalwiki.wiki.LintSeverity
 import com.personalwiki.wiki.WikiLint
@@ -46,91 +67,150 @@ fun WikiLintScreen(
     val findings = remember(pages, graph) { repository.lint() }
     val errors = WikiLint.errors(findings)
     val warnings = WikiLint.warnings(findings)
+    val scheme = MaterialTheme.colorScheme
 
     Scaffold(
+        containerColor = scheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("体检") },
-                navigationIcon = { TextButton(onClick = onBack) { Text("返回") } }
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = scheme.background),
+                title = { Text("体检", style = MaterialTheme.typography.headlineSmall) },
+                navigationIcon = { IconAction(kind = AppIconKind.Back, onClick = onBack) }
             )
         }
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp),
-            contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(innerPadding),
+            contentPadding = PaddingValues(
+                start = Spacing.screenHorizontal,
+                end = Spacing.screenHorizontal,
+                top = Spacing.sm,
+                bottom = Spacing.xxl
+            ),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (errors.isEmpty()) {
-                            MaterialTheme.colorScheme.secondaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.errorContainer
-                        }
+                HeroHeader(
+                    title = if (errors.isEmpty()) "结构健康" else "需要修复",
+                    subtitle = "检查项：frontmatter、可视化、脚注解析、跨页链接、孤页、未引用源、过期页",
+                    stats = listOf(
+                        errors.size.toString() to "错误",
+                        warnings.size.toString() to "提醒"
                     )
-                ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = if (errors.isEmpty() && warnings.isEmpty()) "全部通过" else "${errors.size} 个错误 · ${warnings.size} 个提醒",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "检查项：frontmatter、可视化、脚注解析、跨页链接、孤页、未引用源、过期页",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
+                )
+            }
+
+            if (errors.isEmpty() && warnings.isEmpty()) {
+                item {
+                    EmptyState(
+                        icon = AppIconKind.Lint,
+                        title = "全部通过",
+                        message = "页面结构、引用与可视化都符合规范"
+                    )
                 }
             }
 
             if (errors.isNotEmpty()) {
-                item { SectionHeader("错误（必须修）", MaterialTheme.colorScheme.error) }
-                items(errors) { finding -> FindingCard(finding, onOpenPage) }
+                item { SectionHeader(title = "错误 · 必须修", count = errors.size) }
+                items(errors, key = { it.code + it.path }) { finding ->
+                    FindingCard(finding, onOpenPage)
+                }
             }
             if (warnings.isNotEmpty()) {
-                item { SectionHeader("提醒（维护债）", MaterialTheme.colorScheme.onSurfaceVariant) }
-                items(warnings) { finding -> FindingCard(finding, onOpenPage) }
+                item { SectionHeader(title = "提醒 · 维护债", count = warnings.size) }
+                items(warnings, key = { it.code + it.path }) { finding ->
+                    FindingCard(finding, onOpenPage)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun SectionHeader(text: String, color: Color) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelLarge,
-        color = color,
-        modifier = Modifier.padding(top = 8.dp)
-    )
-}
-
-@Composable
 private fun FindingCard(finding: LintFinding, onOpenPage: (String) -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
+    val scheme = MaterialTheme.colorScheme
+    val isError = finding.severity == LintSeverity.Error
+    val accent = if (isError) scheme.error else scheme.tertiary
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(Radius.card),
+        color = scheme.surface
+    ) {
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+                .height(androidx.compose.foundation.layout.IntrinsicSize.Min)
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(
+                modifier = Modifier
+                    .width(4.dp)
+                    .fillMaxHeight()
+                    .background(accent.copy(alpha = 0.75f))
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(Spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .background(lerp(accent, scheme.surface, 0.82f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AppIcon(
+                            kind = if (isError) AppIconKind.Close else AppIconKind.Lint,
+                            size = 12.dp,
+                            tint = accent
+                        )
+                    }
+                    AppBadge(
+                        text = if (isError) "ERROR" else "WARN",
+                        container = lerp(accent, scheme.surface, 0.84f),
+                        content = accent
+                    )
+                    Text(
+                        text = finding.code,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 Text(
-                    text = if (finding.severity == LintSeverity.Error) "ERROR" else "WARN",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (finding.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                    text = finding.message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurface
                 )
-                Text(finding.code, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-            }
-            Text(finding.message, style = MaterialTheme.typography.bodyMedium)
-            if (finding.path.isNotBlank()) {
-                TextButton(onClick = { onOpenPage(finding.path) }) {
-                    Text(finding.path, style = MaterialTheme.typography.labelSmall)
+                if (finding.path.isNotBlank()) {
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable { onOpenPage(finding.path) }
+                            .padding(horizontal = Spacing.xs, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        AppIcon(
+                            kind = AppIconKind.Source,
+                            size = 12.dp,
+                            tint = scheme.primary
+                        )
+                        Text(
+                            text = finding.path,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = scheme.primary,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                 }
             }
         }

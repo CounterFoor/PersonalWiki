@@ -4,34 +4,45 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.personalwiki.ui.components.AppBadge
+import com.personalwiki.ui.components.AppIcon
+import com.personalwiki.ui.components.AppIconKind
+import com.personalwiki.ui.components.IconAction
+import com.personalwiki.ui.components.TagPill
+import com.personalwiki.ui.theme.Radius
+import com.personalwiki.ui.theme.Spacing
+import com.personalwiki.wiki.PageKind
 import com.personalwiki.wiki.ReferenceType
 import com.personalwiki.wiki.SourceKind
 import com.personalwiki.wiki.WikiMarkdown
 import com.personalwiki.wiki.WikiRepository
 
 /**
- * 维基页阅读视图：正文 + 脚注引用 + 相关页面 + 反链。
+ * 维基页阅读视图：头卡（类型/日期/描述/标签）+ 正文 + 引用来源 + 相关页面 + 反链。
  *
  * 「反链」与「引用」都直接读引用图，因此编辑正文后无需额外维护索引。
  */
@@ -47,19 +58,28 @@ fun WikiPageScreen(
     val graph by repository.observeGraph().collectAsState()
     val page = pages.firstOrNull { it.path == path }
     val parsed = remember(page) { page?.let { WikiMarkdown.parse(it.path, it.body) } }
+    val scheme = MaterialTheme.colorScheme
 
     Scaffold(
+        containerColor = scheme.background,
         topBar = {
             TopAppBar(
-                title = { Text(page?.title ?: "页面", maxLines = 1) },
-                navigationIcon = { TextButton(onClick = onBack) { Text("返回") } }
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = scheme.background),
+                title = {
+                    Text(
+                        text = page?.kind?.label ?: "页面",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = scheme.onSurfaceVariant
+                    )
+                },
+                navigationIcon = { IconAction(kind = AppIconKind.Back, onClick = onBack) }
             )
         }
     ) { innerPadding ->
         if (page == null) {
             Text(
                 text = "找不到页面「$path」",
-                modifier = Modifier.padding(innerPadding).padding(16.dp)
+                modifier = Modifier.padding(innerPadding).padding(Spacing.xl)
             )
             return@Scaffold
         }
@@ -69,48 +89,73 @@ fun WikiPageScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = Spacing.screenHorizontal),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(page.kind.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                Text(page.date, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(page.path, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (page.description.isNotBlank()) {
-                Text(
-                    text = page.description,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            PageHeadCard(page)
+
             if (page.tags.isNotEmpty()) {
-                Text(
-                    text = page.tags.joinToString(" ") { "#$it" },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    page.tags.forEach { tag -> TagPill(text = "#$tag") }
+                }
             }
 
-            MarkdownBody(body = page.body, modifier = Modifier.fillMaxWidth())
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(Radius.card),
+                color = scheme.surface
+            ) {
+                Column(modifier = Modifier.padding(Spacing.lg)) {
+                    MarkdownBody(body = page.body, modifier = Modifier.fillMaxWidth())
+                }
+            }
 
             val citations = parsed?.citations.orEmpty()
             if (citations.isNotEmpty()) {
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                SectionTitle("引用来源")
-                citations.forEach { citation ->
-                    Text(
-                        text = "[${citation.marker}] ${citation.filename}" +
-                            (citation.page?.let { " · p.$it" } ?: "") +
-                            (citation.note?.let { " · $it" } ?: ""),
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                SectionTitle(icon = AppIconKind.Source, text = "引用来源", count = citations.size)
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    citations.forEach { citation ->
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(Radius.md),
+                            color = scheme.surfaceContainerLow
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(
+                                    horizontal = Spacing.md,
+                                    vertical = Spacing.sm
+                                ),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                            ) {
+                                AppBadge(
+                                    text = "[${citation.marker}]",
+                                    container = scheme.tertiaryContainer,
+                                    content = scheme.onTertiaryContainer
+                                )
+                                Text(
+                                    text = citation.filename,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                citation.page?.let {
+                                    Text(
+                                        text = "p.$it",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = scheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
             val links = parsed?.links.orEmpty()
             if (links.isNotEmpty()) {
-                SectionTitle("相关页面")
+                SectionTitle(icon = AppIconKind.Forward, text = "相关页面", count = links.size)
                 links.forEach { link ->
                     val target = pages.firstOrNull {
                         it.path == link || it.path == "$link.md" || it.path.removeSuffix(".md") == link
@@ -118,6 +163,7 @@ fun WikiPageScreen(
                     LinkRow(
                         title = target?.title ?: link,
                         subtitle = target?.description.orEmpty().ifBlank { link },
+                        badge = "页面",
                         onClick = target?.let { { onOpenPage(it.path) } }
                     )
                 }
@@ -125,11 +171,12 @@ fun WikiPageScreen(
 
             val backlinks = graph.backlinks(page.path).mapNotNull { edge -> graph.node(edge.sourceId) }
             if (backlinks.isNotEmpty()) {
-                SectionTitle("被引用")
+                SectionTitle(icon = AppIconKind.Graph, text = "被引用", count = backlinks.size)
                 backlinks.distinctBy { it.id }.forEach { node ->
                     LinkRow(
                         title = node.title,
                         subtitle = if (node.sourceKind == SourceKind.Wiki) node.path else "源文件",
+                        badge = if (node.sourceKind == SourceKind.Wiki) "页面" else "源",
                         onClick = if (node.sourceKind == SourceKind.Wiki) {
                             { onOpenPage(node.path) }
                         } else {
@@ -141,52 +188,148 @@ fun WikiPageScreen(
 
             val citingSources = graph.forwardLinks(page.path).filter { it.type == ReferenceType.Citation }
             if (citingSources.isNotEmpty()) {
-                SectionTitle("本页引用的源")
+                SectionTitle(icon = AppIconKind.Source, text = "本页引用的源", count = citingSources.size)
                 citingSources.forEach { edge ->
                     Text(
                         text = "${edge.targetId.removePrefix("src:")} · 第 ${edge.page ?: 1} 页",
-                        style = MaterialTheme.typography.bodySmall
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant
                     )
                 }
             }
 
-            Text(
-                text = " ",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(bottom = 24.dp)
-            )
+            Spacer(modifier = Modifier.padding(bottom = Spacing.xxl))
         }
     }
 }
 
 @Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(top = 10.dp)
-    )
-}
-
-@Composable
-private fun LinkRow(title: String, subtitle: String, onClick: (() -> Unit)?) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+private fun PageHeadCard(page: com.personalwiki.wiki.WikiPage) {
+    val scheme = MaterialTheme.colorScheme
+    val container = when (page.kind) {
+        PageKind.Entity -> scheme.tertiaryContainer
+        PageKind.Comparison -> scheme.secondaryContainer
+        else -> scheme.primaryContainer
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(Radius.card),
+        color = container
     ) {
-        Column(modifier = Modifier.padding(10.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-            if (subtitle.isNotBlank()) {
+        Column(
+            modifier = Modifier.padding(Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+            ) {
+                AppBadge(
+                    text = page.kind.label,
+                    container = scheme.surface.copy(alpha = 0.55f),
+                    content = scheme.onSurface
+                )
                 Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = page.date,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant
+                )
+                Text(
+                    text = page.path,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant.copy(alpha = 0.8f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Text(
+                text = page.title,
+                style = MaterialTheme.typography.headlineMedium,
+                color = scheme.onSurface
+            )
+            if (page.description.isNotBlank()) {
+                Text(
+                    text = page.description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurface.copy(alpha = 0.8f)
                 )
             }
         }
     }
 }
 
+@Composable
+private fun SectionTitle(icon: AppIconKind, text: String, count: Int) {
+    Row(
+        modifier = Modifier.padding(top = Spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+    ) {
+        AppIcon(kind = icon, size = 14.dp, tint = MaterialTheme.colorScheme.primary)
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Text(
+            text = count.toString(),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun LinkRow(
+    title: String,
+    subtitle: String,
+    badge: String,
+    onClick: (() -> Unit)?
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Radius.md))
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
+        shape = RoundedCornerShape(Radius.md),
+        color = scheme.surfaceContainerLow
+    ) {
+        Row(
+            modifier = Modifier.padding(Spacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (subtitle.isNotBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            AppBadge(
+                text = badge,
+                container = scheme.surfaceContainerHighest,
+                content = scheme.onSurfaceVariant
+            )
+            if (onClick != null) {
+                AppIcon(
+                    kind = AppIconKind.Forward,
+                    size = 12.dp,
+                    tint = scheme.onSurfaceVariant.copy(alpha = 0.6f)
+                )
+            }
+        }
+    }
+}

@@ -1,5 +1,11 @@
 package com.personalwiki
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -26,10 +32,15 @@ import com.personalwiki.ui.wiki.WikiPageScreen
  * Desktop 的 Window 都只调用这里的 [App]。
  *
  * [container] 可注入，测试里可以换成假仓库。
+ * [startScreen] 只用于预览与截图（桌面端通过 `PERSONALWIKI_START` 环境变量指定），
+ * 正常启动是笔记列表。
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun App(container: AppContainer = rememberAppContainer()) {
+fun App(
+    container: AppContainer = rememberAppContainer(),
+    startScreen: Screen = Screen.Notes
+) {
     val themeMode by container.settings.themeMode.collectAsState()
     val darkTheme = when (themeMode) {
         ThemeMode.System -> isSystemInDarkTheme()
@@ -38,56 +49,67 @@ fun App(container: AppContainer = rememberAppContainer()) {
     }
 
     PersonalWikiTheme(darkTheme = darkTheme) {
-        val navigator = remember { Navigator(Screen.Notes) }
+        val navigator = remember(startScreen) { Navigator(startScreen) }
 
         // 系统返回键/手势：非根页面时出栈，根页面交还系统（Android 上是退出 App）
         BackHandler(enabled = navigator.canGoBack) { navigator.pop() }
 
-        when (val screen = navigator.current) {
-            Screen.Notes -> NotesListScreen(
-                repository = container.noteRepository,
-                onCreateNote = { navigator.push(Screen.NoteEditor(null)) },
-                onOpenNote = { navigator.push(Screen.NoteEditor(it)) },
-                onSelectTab = { navigator.switchTab(it) }
-            )
+        AnimatedContent(
+            targetState = navigator.current,
+            transitionSpec = {
+                // 进入：淡入 + 从右侧轻推；退出：淡出。时长很短，避免「拖沓」。
+                (fadeIn(tween(durationMillis = 200)) +
+                    slideInHorizontally(tween(durationMillis = 260)) { full -> full / 14 })
+                    .togetherWith(fadeOut(tween(durationMillis = 120)))
+            },
+            label = "screenTransition"
+        ) { screen ->
+            when (screen) {
+                Screen.Notes -> NotesListScreen(
+                    repository = container.noteRepository,
+                    onCreateNote = { navigator.push(Screen.NoteEditor(null)) },
+                    onOpenNote = { navigator.push(Screen.NoteEditor(it)) },
+                    onSelectTab = { navigator.switchTab(it) }
+                )
 
-            Screen.Wiki -> WikiListScreen(
-                repository = container.wikiRepository,
-                onOpenPage = { navigator.push(Screen.WikiPage(it)) },
-                onOpenGraph = { navigator.push(Screen.WikiGraph) },
-                onOpenLint = { navigator.push(Screen.WikiLint) },
-                onSelectTab = { navigator.switchTab(it) }
-            )
+                Screen.Wiki -> WikiListScreen(
+                    repository = container.wikiRepository,
+                    onOpenPage = { navigator.push(Screen.WikiPage(it)) },
+                    onOpenGraph = { navigator.push(Screen.WikiGraph) },
+                    onOpenLint = { navigator.push(Screen.WikiLint) },
+                    onSelectTab = { navigator.switchTab(it) }
+                )
 
-            is Screen.WikiPage -> WikiPageScreen(
-                repository = container.wikiRepository,
-                path = screen.path,
-                onBack = { navigator.pop() },
-                onOpenPage = { navigator.push(Screen.WikiPage(it)) }
-            )
+                is Screen.WikiPage -> WikiPageScreen(
+                    repository = container.wikiRepository,
+                    path = screen.path,
+                    onBack = { navigator.pop() },
+                    onOpenPage = { navigator.push(Screen.WikiPage(it)) }
+                )
 
-            Screen.WikiGraph -> WikiGraphScreen(
-                repository = container.wikiRepository,
-                onBack = { navigator.pop() },
-                onOpenPage = { navigator.push(Screen.WikiPage(it)) }
-            )
+                Screen.WikiGraph -> WikiGraphScreen(
+                    repository = container.wikiRepository,
+                    onBack = { navigator.pop() },
+                    onOpenPage = { navigator.push(Screen.WikiPage(it)) }
+                )
 
-            Screen.WikiLint -> WikiLintScreen(
-                repository = container.wikiRepository,
-                onBack = { navigator.pop() },
-                onOpenPage = { navigator.push(Screen.WikiPage(it)) }
-            )
+                Screen.WikiLint -> WikiLintScreen(
+                    repository = container.wikiRepository,
+                    onBack = { navigator.pop() },
+                    onOpenPage = { navigator.push(Screen.WikiPage(it)) }
+                )
 
-            Screen.Settings -> SettingsScreen(
-                settings = container.settings,
-                onSelectTab = { navigator.switchTab(it) }
-            )
+                Screen.Settings -> SettingsScreen(
+                    settings = container.settings,
+                    onSelectTab = { navigator.switchTab(it) }
+                )
 
-            is Screen.NoteEditor -> NoteEditorScreen(
-                repository = container.noteRepository,
-                noteId = screen.noteId,
-                onDone = { navigator.pop() }
-            )
+                is Screen.NoteEditor -> NoteEditorScreen(
+                    repository = container.noteRepository,
+                    noteId = screen.noteId,
+                    onDone = { navigator.pop() }
+                )
+            }
         }
     }
 }
