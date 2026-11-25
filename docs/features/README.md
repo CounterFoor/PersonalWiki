@@ -13,6 +13,9 @@
 | [llm-wiki.md](llm-wiki.md) | AI 维护的个人维基（llmwiki 移植）：页面规范、脚注/跨链解析、引用图、lint、搜索 | ✅（鸿蒙内存 ⏳） |
 | [llm-wiki-4plus1.md](llm-wiki-4plus1.md) | 维基特性的 4+1 视图：逻辑 / 进程 / 开发 / 物理 / 场景 | ✅ |
 | [ui-design-system.md](ui-design-system.md) | 设计令牌、自绘图标、公共组件、八个屏幕的视觉重构与动效 | ✅ |
+| [topics.md](topics.md) | 话题体系：笔记/百科按话题归类、新建话题、筛选与分组 | ✅ |
+| [harmony-persistence.md](harmony-persistence.md) | 鸿蒙端沙箱文件持久化（OhosStorage + 四个文件仓储） | ✅ |
+| [harmony-system-integration.md](harmony-system-integration.md) | 华为账号（Account Kit）、系统分享（Share Kit）、返回键桥接、按钮对比度修复 | ✅ / 分享待真机 |
 
 ## 平台矩阵
 
@@ -21,14 +24,18 @@
 | 共享 UI（commonMain） | ✅ | ✅ | ✅ | ✅ |
 | 设计系统（主题令牌 / 自绘图标 / 公共组件） | ✅ | ✅ | ✅ | ✅ |
 | 启动验证 | ✅ 模拟器 | 🧪 未验证 | ✅ Windows | ✅ 模拟器 |
-| 本地持久化 | ✅ SQLDelight | ✅ 代码就绪 | ✅ SQLDelight | ⏳ 内存 |
-| 百科（llm-wiki） | ✅ | ✅ 代码就绪 | ✅ | ✅ 内存仓库 |
+| 本地持久化 | ✅ SQLDelight | ✅ 代码就绪 | ✅ SQLDelight | ✅ 沙箱文件 |
+| 百科（llm-wiki） | ✅ | ✅ 代码就绪 | ✅ | ✅ 文件仓库 |
+| 话题归类 | ✅ | ✅ 代码就绪 | ✅ | ✅ |
+| 华为账号 | — | — | — | ✅（待 AGC 配置） |
+| 系统分享 | — | — | — | ⏳ 待真机 |
+| 侧滑返回回上层 | ✅ | ✅ | ✅ | ✅ |
 | 打包产物 | APK | framework + Xcode 壳 | JVM 运行 | HAP（未签名可装） |
 | 测试 | ✅ 单元测试 | — | ✅ 单元测试 | — |
 
 ## 后续路线
 
-1. 鸿蒙持久化（自建 ohos SQLite 绑定 / 过渡用 JSON 落盘）。
+1. 鸿蒙数据加密与导出（当前是明文文件；后续可接系统关系型数据库或 SQLCipher）。
 2. 标签体系与双链（`[[note]]` 语法 + 反链面板）。
 3. Markdown 渲染与编辑预览。
 4. 全文搜索（SQLite FTS）、导出与备份。

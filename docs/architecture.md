@@ -18,7 +18,8 @@ Android、iOS、Desktop 与 HarmonyOS，各平台只保留宿主导入与驱动�
 │ domain/      Note、NoteRepository 接口（纯 Kotlin，无平台）  │
 │ wiki/        维基层：markdown/脚注/跨链解析、引用图、lint、搜索 │
 │ data/        仓库实现 + 示例数据                            │
-│ platform/    expect：platformName / nowMillis               │
+│ platform/    expect：platformName / nowMillis；ShareService / AccountService 能力接口 │
+│ domain/      Note、Topic、NoteRepository、TopicRepository 接口 │
 │ settings/    AppSettings：主题模式等偏好（StateFlow）        │
 └──────────────────────────────────────────────────────────┘
 ```
@@ -27,6 +28,15 @@ Android、iOS、Desktop 与 HarmonyOS，各平台只保留宿主导入与驱动�
 与 `ui/components`（`HeroHeader`、`PillSearchField`、`TagPill`、`AppBadge`、`EmptyState`、`AppIcon` 等）。
 屏幕只消费令牌与组件，不写死颜色/字号；图标用 `Canvas` 手绘（CMP 1.12.2 无 `material-icons-extended`）。
 详见 [features/ui-design-system.md](features/ui-design-system.md)。
+
+**平台能力层**（`platform/`）把「系统分享」「账号」这类平台专属能力收成接口：`ShareService` / `AccountService`。
+Android/iOS/Desktop 目前是空实现（`NoopShareService` / `UnavailableAccountService`），鸿蒙由 ArkTS 侧调用
+Share Kit / Account Kit，Kotlin 通过 `@CName` + napi 回调桥接，见
+[features/harmony-system-integration.md](features/harmony-system-integration.md)。
+
+**存储引擎按平台分开**：Android / iOS / Desktop 用 SQLDelight（同一份 `PersonalWikiDb` schema），
+鸿蒙因为 SQLDelight 没有 ohos 产物，改用应用沙箱里的记录文件（`OhosStorage` + 四个 `File*Repository`），
+接口层完全一致，见 [features/harmony-persistence.md](features/harmony-persistence.md)。
 
 依赖方向自上而下，`domain` 不依赖任何平台类型；`platform` 的 `expect` 由 `androidMain` / `iosMain` / `desktopMain` /
 `ohosMain`（鸿蒙独立构建内）各自 `actual`。

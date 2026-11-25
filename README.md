@@ -220,12 +220,15 @@ hdc.exe -t 127.0.0.1:5555 install harmonyApp\entry\build\default\outputs\default
 hdc.exe -t 127.0.0.1:5555 shell "aa start -a EntryAbility -b com.personalwiki.app"
 ```
 
-运行结果（1280×2832）：笔记列表、设置页（运行平台显示 **HarmonyOS**）、新建笔记、保存后回到列表
-均正常，截图见 `docs/screenshots/harmony-*.jpeg`。模拟器镜像对未签名 HAP 不做校验，所以**签名不是本地跑通的前置条件**；
+运行结果（1280×2832）：笔记列表、百科列表（按话题分组 + 图谱/体检入口）、百科详情（含「分享本页」）、设置页（含华为账号分组）、
+笔记编辑（话题胶囊 + 字数）均正常，截图见 `docs/screenshots/harmony-*.jpeg`。模拟器镜像对未签名 HAP 不做校验，所以**签名不是本地跑通的前置条件**；
 上真机 / 分发仍需在 DevEco 登录华为账号后走 *Automatically generate signature*。
 
-已知限制：模拟器首次聚焦输入框会拉起「小艺输入法」设置向导，`uitest uiInput` 的点击会被该系统窗口吞掉，
-自动化只能注入单个字符（本次验证即用标题 `H` 走通保存流程）；手工在 DevEco 模拟器里用键盘输入不受影响。
+已知限制：
+
+- 模拟器首次聚焦输入框会拉起「小艺输入法」设置向导，`uitest uiInput` 的点击可能被该系统窗口吞掉，自动化偶尔只能注入单个字符；手工键盘输入不受影响。
+- 系统分享面板在模拟器上不弹出（缺少分享服务），分享链路已打通，需真机验证；见 [docs/features/harmony-system-integration.md](docs/features/harmony-system-integration.md)。
+- 华为账号登录需要 AGC 配置 `client_id` 与证书指纹，未配置时点「登录」会显示「登录失败」，这是刻意的失败态而不是伪造登录。
 
 > 说明：本项目未在 `harmonyApp` 内保留签名文件；`build-profile.json5` 的 `signingConfigs` 由 DevEco 自动生成，属本机私有配置。
 > 渲染后端默认 `fusion-renderer`（对接鸿蒙 Render Service），可在 `harmony/gradle.properties` 用 `rendererBackend=skia` 切回 Skia 自渲染。
@@ -244,12 +247,16 @@ hdc.exe -t 127.0.0.1:5555 shell "aa start -a EntryAbility -b com.personalwiki.ap
 - ✅ 鸿蒙脚手架：`harmony/` 独立构建（共享 `commonMain`）+ `harmonyApp/` DevEco 工程；
   `compileKotlinOhosArm64` / `linkDebugSharedOhosArm64` / `publishDebugBinariesToHarmonyApp` 全部通过
 - ✅ 鸿蒙打包与运行：hvigor `assembleHap` 产出 67 MB HAP（arm64-v8a + x86_64），在 HarmonyOS 6.1.1(24) 模拟器上安装并启动，
-  笔记列表 / 设置（运行平台 HarmonyOS）/ 新建 / 保存全流程通过，截图见 `docs/screenshots/harmony-*.jpeg`
+  笔记列表 / 百科列表与详情 / 设置 / 编辑保存全流程通过，截图见 `docs/screenshots/harmony-*.jpeg`
 - ⏳ 鸿蒙签名与真机：模拟器对未签名 HAP 不校验；上真机/分发需在 DevEco 登录华为账号后自动生成签名
 - ✅ 数据层：SQLDelight 2.4.1 替换内存仓库，Android / iOS / Desktop 共用 `Note.sq` / `Wiki.sq` schema，
   驱动与库文件位置见 [docs/architecture.md](docs/architecture.md#3-数据层)；`sqliteMain` 独立源集，鸿蒙构建不受影响
-- ⏳ 鸿蒙持久化：SQLDelight 无 ohos 产物，鸿蒙侧仍用 `InMemoryNoteRepository` / `InMemoryWikiRepository`，重启即丢失
-- ⏳ 后续：全文搜索、标签体系、Markdown 渲染、云同步
+- ✅ 鸿蒙持久化：SQLDelight 无 ohos 产物，改为应用沙箱记录文件（`OhosStorage` + 四个 `File*Repository`），重启不丢；
+  见 [docs/features/harmony-persistence.md](docs/features/harmony-persistence.md)
+- ✅ 话题体系：笔记与百科页都可归入话题，支持新建话题、按话题筛选与分组；见 [docs/features/topics.md](docs/features/topics.md)
+- ✅ 系统能力（鸿蒙）：系统分享（Share Kit）入口、华为账号（Account Kit）登录态、侧滑返回回上层；
+  见 [docs/features/harmony-system-integration.md](docs/features/harmony-system-integration.md)
+- ⏳ 后续：全文搜索、标签体系、Markdown 编辑预览、云同步
 - ⏳ iOS：工程与 framework 配置已就绪，需在 macOS + Xcode 上首次验证
 
 ## 版本与镜像说明
