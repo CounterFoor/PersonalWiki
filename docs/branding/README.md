@@ -61,6 +61,20 @@
 
 配色集中在脚本顶部的 `PALETTE`；翅膀是每侧 4 片 `feathers`（角度、长度、宽度、透明度、颜色），页面尺寸在 `sampleColor` 里。改完直接 `node .tools/make-icon.js` 全量重出。
 
+### 备选方案（2026-11-26 追加）
+
+除正式图标外，另出两版备选，均为同一套生成器（`.tools/make-icon-variants.js`）产出，1024 / 192 / 48 三档：
+
+| 方案 | 预览 | 设计语汇 | 适合 |
+| --- | --- | --- | --- |
+| **A · 羽翼纸页**（当前正式） | [app-icon.png](app-icon.png) | 一页纸 + 收拢的羽毛，深靛→青渐变 | 温和、稳重，最贴「笔记」 |
+| **B · 电路翅膀** | [alternatives/app-icon-B.png](alternatives/app-icon-B.png) | 深空底 + 极淡电路网格；页面为细描边，两侧三条阶梯走线带辉光与端点节点 | 最强的科技感，适合强调「知识网络」 |
+| **C · 纸飞机** | [alternatives/app-icon-C.png](alternatives/app-icon-C.png) | 浅蓝底 + 三面折纸飞机 + 左下小页 + 速度虚线 | 轻快、年轻，商店列表里辨识度高 |
+
+三者在 48dp 下的并排对比：[alternatives/compare-48.png](alternatives/compare-48.png)（左＝A，中＝B，右＝C）。
+
+切换正式图标：把 `docs/branding/alternatives/app-icon-<X>.png` 覆盖 `docs/branding/app-icon.png`，再按上表重出各平台尺寸（或直接把对应脚本的 `sampleX` 设为默认渲染器）。
+
 ## 四、应用内品牌露出
 
 - 笔记页头图标题：**羽记**（副标题「笔记与百科放在一处：记录、引用、再连成网。」）
