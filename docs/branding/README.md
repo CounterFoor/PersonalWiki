@@ -70,8 +70,15 @@
 | **A · 羽翼纸页**（当前正式） | [app-icon.png](app-icon.png) | 一页纸 + 收拢的羽毛，深靛→青渐变 | 温和、稳重，最贴「笔记」 |
 | **B · 电路翅膀** | [alternatives/app-icon-B.png](alternatives/app-icon-B.png) | 深空底 + 极淡电路网格；页面为细描边，两侧三条阶梯走线带辉光与端点节点 | 最强的科技感，适合强调「知识网络」 |
 | **C · 纸飞机** | [alternatives/app-icon-C.png](alternatives/app-icon-C.png) | 浅蓝底 + 三面折纸飞机 + 左下小页 + 速度虚线 | 轻快、年轻，商店列表里辨识度高 |
+| **D · 字母徽标 ASD** | [alternatives/app-icon-D.png](alternatives/app-icon-D.png) | 左侧「D」是翅膀的简笔画（竖背＝翅根、大弧＝翼面），碗里一条「S」曲线；右侧「A」是三笔画的字母，内部留白＋一条浅折痕暗示折纸；两者共用同一套圆头笔画 | 团队感最强，把 ASD 三个字母都收进图形里 |
 
 三者在 48dp 下的并排对比：[alternatives/compare-48.png](alternatives/compare-48.png)（左＝A，中＝B，右＝C）。
+
+### D 方案的构成说明
+
+- **D 即翅膀**：竖线是翅根，半圆是翼面轮廓——只用一个字母的笔画就把「翅膀」画出来；碗里的青色 **S** 是第二笔。
+- **A 即纸飞机**：三条圆头笔画构成 A 的两条腿和横梁；内部填白像一张折起来的纸，apex 到横梁中点的一条浅色折痕暗示纸飞机的中缝。
+- 字母顺序读作 **D(S) A**：S 嵌在 D 的碗里，A 立在右侧，合起来即 **ASD**；底色沿用 C 的浅蓝，保持「纸」的质感。
 
 切换正式图标：把 `docs/branding/alternatives/app-icon-<X>.png` 覆盖 `docs/branding/app-icon.png`，再按上表重出各平台尺寸（或直接把对应脚本的 `sampleX` 设为默认渲染器）。
 
