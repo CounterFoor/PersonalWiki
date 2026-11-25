@@ -113,5 +113,5 @@ markdown 文本 ──WikiMarkdown.parse──▶ WikiPage
   - `wiki/WikiLintTest`（6）示例无 error、缺字段/悬空/无可视化/日期格式；
   - `wiki/WikiSearchTest`（6）页面+源命中、scope 过滤、仅批注命中、片段含关键词；
   - `data/SqlDelightWikiRepositoryTest`（4）灌入示例、写页后边生效、删页后边消失且 lint 报 error、搜索命中。
-- 端到端：桌面 `:composeApp:run` 截图见 `docs/screenshots/desktop-wiki-list.png`、`desktop-wiki-page.png`、`desktop-wiki-graph.png`、`desktop-wiki-lint.png`。
+- 端到端：桌面 `:composeApp:run` 截图见 `docs/screenshots/desktop-wiki-list.png`、`desktop-wiki-page.png`、`desktop-wiki-graph.png`、`desktop-wiki-lint.png`（2026-11-26 界面重构后的版本）。
 - 回归：`:androidApp:assembleDebug`、`harmony/` 的 `:shared:compileKotlinOhosArm64`。

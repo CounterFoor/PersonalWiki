@@ -11,6 +11,8 @@ Android、iOS、Desktop 与 HarmonyOS，各平台只保留宿主导入与驱动�
 ```
 ┌──────────────────────────────────────────────────────────┐
 │ ui/          Compose 界面：notes / note 编辑 / settings / wiki  │
+│   theme/     设计令牌：颜色 / 字体 / 圆角 / 间距            │
+│   components/ 公共组件与 Canvas 自绘图标                    │
 │ navigation/  Screen 密封接口 + Navigator（手写返回栈）      │
 │ di/          AppContainer：仓库与设置的唯一装配点           │
 │ domain/      Note、NoteRepository 接口（纯 Kotlin，无平台）  │
@@ -20,6 +22,11 @@ Android、iOS、Desktop 与 HarmonyOS，各平台只保留宿主导入与驱动�
 │ settings/    AppSettings：主题模式等偏好（StateFlow）        │
 └──────────────────────────────────────────────────────────┘
 ```
+
+**UI 表现层**有两套东西：`ui/theme`（`AppLightColors` / `AppDarkColors`、`AppTypography`、`AppShapes`、间距与圆角令牌）
+与 `ui/components`（`HeroHeader`、`PillSearchField`、`TagPill`、`AppBadge`、`EmptyState`、`AppIcon` 等）。
+屏幕只消费令牌与组件，不写死颜色/字号；图标用 `Canvas` 手绘（CMP 1.12.2 无 `material-icons-extended`）。
+详见 [features/ui-design-system.md](features/ui-design-system.md)。
 
 依赖方向自上而下，`domain` 不依赖任何平台类型；`platform` 的 `expect` 由 `androidMain` / `iosMain` / `desktopMain` /
 `ohosMain`（鸿蒙独立构建内）各自 `actual`。

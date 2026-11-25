@@ -68,5 +68,5 @@ gradlew.bat :shared:publishDebugBinariesToHarmonyApp
 ## 验证方式
 
 - Android：`adb install` + `am start`，列表 / 设置（Android 16 API 36）/ 新建保存流程截图。
-- HarmonyOS：`hdc install entry-default-unsigned.hap` + `aa start`，列表 / 设置（HarmonyOS）/ 新建保存截图，存 `docs/screenshots/harmony-*.jpeg`。
+- HarmonyOS：`hdc install entry-default-unsigned.hap` + `aa start`，列表 / 设置（HarmonyOS）/ 新建保存截图，存 `docs/screenshots/harmony-*.jpeg`（这批截图早于 2026-11-26 的界面重构，仅证明鸿蒙可运行；新版外观见 `docs/screenshots/desktop-*.png`）。
 - Desktop：`:composeApp:run` 起窗 + `PrintWindow` 截图；读 `~/.personalwiki/personalwiki.db` 确认落库。

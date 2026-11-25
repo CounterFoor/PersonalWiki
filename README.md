@@ -9,6 +9,7 @@
   - 框架与导航 · 笔记 · 持久化 · 设置与主题 · 平台接入
   - [llm-wiki](docs/features/llm-wiki.md)：AI 维护的个人维基（移植自 [lucasastorian/llmwiki](https://github.com/lucasastorian/llmwiki)）
   - [llm-wiki 4+1 视图](docs/features/llm-wiki-4plus1.md)：逻辑 / 进程 / 开发 / 物理 / 场景
+  - [设计系统](docs/features/ui-design-system.md)：设计令牌、Canvas 自绘图标、公共组件与界面重构
 
 ## 技术栈
 
@@ -100,6 +101,11 @@ gradlew.bat :androidApp:assembleDebug
 
 :: Desktop：本机直接运行（480x820 窗口）
 gradlew.bat :composeApp:run
+
+:: Desktop 视觉走查 / 截图：直接打开指定屏幕（笔记 / 百科 / 图谱 / 体检 / 设置 / 页面详情）
+set PERSONALWIKI_START=wiki
+gradlew.bat :composeApp:run
+:: 取值：wiki | graph | lint | settings | page；不设则为笔记列表
 
 :: 共享单元测试（JVM 目标，验证 commonTest）
 gradlew.bat :composeApp:desktopTest
@@ -227,6 +233,9 @@ hdc.exe -t 127.0.0.1:5555 shell "aa start -a EntryAbility -b com.personalwiki.ap
 ## 当前实现状态
 
 - ✅ 应用框架：`AppContainer` 依赖装配、`Screen`/`Navigator` 手写导航（含返回栈与系统返回键）、底部三个 Tab（笔记 / 百科 / 设置）
+- ✅ 设计系统：集中式设计令牌（颜色 / 字体 / 圆角 / 间距）+ `Canvas` 自绘图标（不依赖 material-icons）+ 公共组件
+  （渐变头图、统计徽章、胶囊搜索、标签胶囊、空态、分段控件）；八个屏幕全部按新视觉重构，页面切换有淡入位移转场，
+  见 [docs/features/ui-design-system.md](docs/features/ui-design-system.md)；截图 `docs/screenshots/desktop-*.png`
 - ✅ 笔记列表、搜索过滤、新建 / 编辑 / 删除、相对时间显示
 - ✅ 百科（llm-wiki 移植）：页面规范 lint、脚注与跨链解析成引用图、分块搜索（页面 / 源 / 批注）、页面详情（引用来源 / 相关页面 / 被引用）、
   图谱视图、体检视图；设计见 [docs/features/llm-wiki.md](docs/features/llm-wiki.md)

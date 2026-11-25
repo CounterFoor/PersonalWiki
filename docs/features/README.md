@@ -12,12 +12,14 @@
 | [platforms.md](platforms.md) | Android / iOS / Desktop / HarmonyOS 接入与打包 | ✅（iOS 🧪） |
 | [llm-wiki.md](llm-wiki.md) | AI 维护的个人维基（llmwiki 移植）：页面规范、脚注/跨链解析、引用图、lint、搜索 | ✅（鸿蒙内存 ⏳） |
 | [llm-wiki-4plus1.md](llm-wiki-4plus1.md) | 维基特性的 4+1 视图：逻辑 / 进程 / 开发 / 物理 / 场景 | ✅ |
+| [ui-design-system.md](ui-design-system.md) | 设计令牌、自绘图标、公共组件、八个屏幕的视觉重构与动效 | ✅ |
 
 ## 平台矩阵
 
 | 能力 | Android | iOS | Desktop | HarmonyOS |
 | --- | --- | --- | --- | --- |
 | 共享 UI（commonMain） | ✅ | ✅ | ✅ | ✅ |
+| 设计系统（主题令牌 / 自绘图标 / 公共组件） | ✅ | ✅ | ✅ | ✅ |
 | 启动验证 | ✅ 模拟器 | 🧪 未验证 | ✅ Windows | ✅ 模拟器 |
 | 本地持久化 | ✅ SQLDelight | ✅ 代码就绪 | ✅ SQLDelight | ⏳ 内存 |
 | 百科（llm-wiki） | ✅ | ✅ 代码就绪 | ✅ | ✅ 内存仓库 |
