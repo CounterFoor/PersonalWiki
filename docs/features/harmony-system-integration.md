@@ -54,7 +54,8 @@
 | 返回键 | 编辑页 → Back → 回列表（不再退出）✅ |
 | 按钮对比度 | 鸿蒙实机/模拟器上「图谱 / 体检」为浅色胶囊 + 白字，清晰可读 ✅ |
 | 账号 | 点「登录」→ 系统 Account Kit 调用 → 回传失败信息，UI 显示「登录失败」✅（待 AGC 配置后为真实登录） |
-| 分享 | 传参链路已通（Kotlin → C++ → ArkTS），模拟器上系统分享面板未弹出（缺少分享服务），需真机验证 ⏳ |
+| 分享 | 模拟器上系统分享面板正常弹出，含「华为分享 / 复制 / 打印 / 添加至中转站」✅ |
+| 系统栏配色 | 浅色/深色主题下状态栏与底部手势条底色均与页面一致、图标明暗正确 ✅ |
 
 ## 桥接架构（为什么是这个形状）
 
@@ -76,3 +77,50 @@ ArkTS (Index.ets)
 ```
 
 选它而不是 akinterop（KSP + `@KNExport`）的原因：本项目只需要 5 个函数，akinterop 要额外引入 KSP、gradle 插件和 ArkTS 侧的 `arkts-ffi-converter`，维护面远大于收益。
+
+## 系统栏与安全区（状态栏 / 底部手势条）
+
+**问题**：重构后鸿蒙上出现「状态栏、底部手势条那条带子的颜色和页面不一致」——浅色主题下是白色、深色主题下仍是浅色。
+
+**根因**（两层）：
+
+1. Compose 侧没有处理 `WindowInsets`：7 个 `Scaffold` 都用默认 `contentWindowInsets`，根节点也没有背景 Box，系统栏那条带子由宿主窗口绘制（默认浅色），不跟随主题。
+2. 宿主与 Kotlin 的桥断了：Kotlin 用 `dlsym(RTLD_DEFAULT, "pwInvokeSystemBar")` 找 napi 模块里的符号，但 napi 模块（libentry.so）是运行时 dlopen 的，符号默认不进全局作用域 → 找不到，主题变化传不到 ArkTS。
+
+**修复**：
+
+- Compose：`App.kt` 根节点外包 `Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))`，任何未被内容覆盖的区域都是主题色；新增 `platform/SystemBars`（expect/actual）把「当前是否深色」通知平台。
+- 鸿蒙 ArkTS：`EntryAbility` 设 `setWindowLayoutFullScreen(true)`；`Index.ets` 的 `applySystemBar(dark)` 用 `window.setWindowSystemBarProperties` 把状态栏/导航栏底色设为 `#F7F8FC`（浅）/ `#0F1218`（深），图标色同步。
+- 桥接改成「**C++ 反向注册函数指针**」：`Init` 时调用 Kotlin 的 `pwRegisterBridge(&BridgeShare, &BridgeSignIn, &BridgeSystemBar)`，Kotlin 直接调这些指针；C++ 内部用 `napi_create_threadsafe_function` 把调用切回 JS 线程（Compose 的 UI 线程直接 `napi_call_function` 会静默失败）。
+- 底栏：`AppBottomBar` 内容加 `windowInsetsPadding(WindowInsets.navigationBars)`，底色仍铺满，文字不再被手势条压住。
+
+**教训**：跨 .so 的 Kotlin → C++ 调用不要依赖 dlsym；要么反向注册函数指针，要么显式导出符号。napi 调用还必须回到 JS 线程。
+
+## 接入清单：Share Kit 与 Push Kit
+
+### Share Kit（系统分享，已接入）
+
+| 项 | 是否需要 |
+| --- | --- |
+| module.json5 `requestPermissions` | **不需要**（`systemShare` 由系统面板代理，纯文本/图片分享无自定义权限） |
+| AGC「开放能力」开通 | **不需要**（AppGallery Connect 不必勾选 Share Kit） |
+| 签名 / 真机 | 需要（模拟器也能弹面板，但目标应用少） |
+| 代码 | `import { systemShare } from '@kit.ShareKit'` + `SharedData` / `ShareController.show` |
+
+当前实现：百科详情页「分享本页」→ 分享标题 + 正文纯文本。
+
+### Push Kit（推送，尚未接入）
+
+按华为官方「开发准备 → 开通推送服务与接入准备 → 获取 Push Token」整理：
+
+| 类别 | 需要做的事 |
+| --- | --- |
+| AGC | ① 登录 AppGallery Connect → 开发与服务 → 选择项目/应用；② 「增长 > 推送服务 > 立即开通」（项目级，一次即可）；③ 设置**数据处理位置**（非 Wearable 设备固定中国境内） |
+| 签名 / 能力 | DevEco「项目结构 → 签名配置」登录 AGC → 勾选「自动生成签名文件 + 关联已注册应用」→ 页底「开通开放能力」里勾选 **Push Kit** 并确认（该能力写入签名 Profile）。HarmonyOS NEXT Developer Beta2 起**无需**再配置公钥指纹与 Client ID |
+| 端侧权限 | `ohos.permission.INTERNET`（上报 Token / 拉配置需要）；通知授权：`notificationManager.requestEnableNotification()` 运行时申请 |
+| 场景化权益（可选） | 通知消息**自分类权益**（未申请时默认「资讯营销类」，每天仅 2 或 5 条）、语音播报、应用内通话权益；消息回执可在 AGC 开关 |
+| 接收消息 | 需要消息接收 Ability（PushMessageAbility），并在 `module.json5` 的 abilities.skills 里加 `action.ohos.push.listener` |
+| Token | `pushService.getToken()`（仅在 AGC 开通后返回），启动时取并上报到自己的服务端；变化用 `pushService.on('tokenUpdate')` |
+| 服务端 | 用 AGC 的 Client ID / Secret 换 access token，调 Push API 下发 |
+
+> Push Kit 对 Token 有权益校验：**没在 AGC 开通推送服务时 `getToken()` 拿不到 Token**，这是最常见的「本地调通但收不到推送」原因。

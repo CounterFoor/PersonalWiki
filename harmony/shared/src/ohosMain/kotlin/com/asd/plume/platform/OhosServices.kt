@@ -52,9 +52,8 @@ private val signInBridge: CPointer<CFunction<() -> Int>>?
 class OhosShareService : ShareService {
     @OptIn(ExperimentalForeignApi::class)
     override fun share(title: String, text: String) {
-        val bridge = shareBridge ?: return
         memScoped {
-            bridge(title.cstr.getPointer(memScope), text.cstr.getPointer(memScope))
+            invokeShareSink(title.cstr.getPointer(memScope), text.cstr.getPointer(memScope))
         }
     }
 }
@@ -73,8 +72,8 @@ class OhosAccountService : AccountService {
 
     override fun signIn() {
         mutableState.value = AccountState.SigningIn
-        val started = signInBridge?.invoke() ?: 0
-        if (started == 0) {
+        val started = invokeSignInSink()
+        if (!started) {
             mutableState.value = AccountState.Failed("当前环境没有系统账号面板")
         }
     }

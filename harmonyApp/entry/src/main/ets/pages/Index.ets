@@ -3,8 +3,9 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { systemShare } from '@kit.ShareKit';
 import { uniformTypeDescriptor as utd } from '@kit.ArkData';
 import { authentication } from '@kit.AccountKit';
-import { common } from '@kit.AbilityKit';
+import { common, ConfigurationConstant } from '@kit.AbilityKit';
 import { BusinessError } from '@kit.BasicServicesKit';
+import { window } from '@kit.ArkUI';
 import nativeApi from 'libentry.so';
 
 const DOMAIN = 0x0000;
@@ -35,6 +36,13 @@ struct Index {
       if (nativeApi.setAccountHandler) {
         nativeApi.setAccountHandler(() => this.doSignIn());
       }
+      // 系统栏（状态栏 / 底部手势条）图标明暗跟随应用主题：
+      // 底色由 Compose 根背景铺到屏幕边缘，这里只负责图标颜色。
+      hilog.info(DOMAIN, 'Theme', 'setSystemBarHandler present=%{public}s', String(!!nativeApi.setSystemBarHandler));
+      if (nativeApi.setSystemBarHandler) {
+        nativeApi.setSystemBarHandler((dark: boolean) => this.applySystemBar(dark));
+      }
+      this.applySystemBar(this.isSystemDark());
       const state = this.controller ? 'created' : 'not_created';
       hilog.info(DOMAIN, 'Compose', 'controller init state: %{public}s', state);
       if (!this.controller) {
@@ -43,6 +51,44 @@ struct Index {
     } catch (e) {
       hilog.error(DOMAIN, 'Compose', 'Exception creating controller: %{public}s', JSON.stringify(e));
       this.errorMessage = 'Exception creating controller: ' + JSON.stringify(e);
+    }
+  }
+
+  /** 系统当前是否深色（用于系统栏图标明暗）。 */
+  private isSystemDark(): boolean {
+    try {
+      const ctx = getContext(this) as common.UIAbilityContext;
+      const mode = ctx.config.colorMode;
+      return mode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  /**
+   * 系统栏外观：底色保持透明，图标颜色跟随主题。
+   * 这样状态栏与底部手势条那条带子的颜色 = Compose 根背景 = 页面底色。
+   */
+  private applySystemBar(dark: boolean): void {
+    hilog.info(DOMAIN, 'Theme', 'applySystemBar dark=%{public}s', String(dark));
+    try {
+      window.getLastWindow(getContext(this)).then((win: window.Window) => {
+        hilog.info(DOMAIN, 'Theme', 'got window, applying colors');
+        win.setWindowSystemBarProperties({
+          statusBarColor: dark ? '#0F1218' : '#F7F8FC',
+          navigationBarColor: dark ? '#0F1218' : '#F7F8FC',
+          statusBarContentColor: dark ? '#FFFFFF' : '#000000',
+          navigationBarContentColor: dark ? '#FFFFFF' : '#000000'
+        }).then(() => {
+          hilog.info(DOMAIN, 'Theme', 'system bar properties applied');
+        }).catch((err: BusinessError) => {
+          hilog.warn(DOMAIN, 'Theme', 'setWindowSystemBarProperties failed: %{public}s', JSON.stringify(err));
+        });
+      }).catch((err: BusinessError) => {
+        hilog.warn(DOMAIN, 'Theme', 'getLastWindow failed: %{public}s', JSON.stringify(err));
+      });
+    } catch (err) {
+      hilog.warn(DOMAIN, 'Theme', 'applySystemBar exception: %{public}s', JSON.stringify(err));
     }
   }
 

@@ -10,6 +10,8 @@
 #include "hilog/log.h"
 #include <rawfile/raw_file_manager.h>
 #include <dlfcn.h>
+#include <cstring>
+#include <cstdint>
 
 // Avoid a compile failure when the project side does not define LOG_DOMAIN
 #ifndef LOG_DOMAIN
@@ -19,8 +21,55 @@
 extern "C" int pwHandleBack();
 
 static napi_env g_env = nullptr;
-static napi_ref g_share_cb = nullptr;
-static napi_ref g_account_cb = nullptr;
+
+// Compose 的 UI 线程不是 ArkTS 的 JS 线程，napi 函数必须通过 threadsafe function 回到 JS 线程，
+// 直接在别的线程 napi_call_function 会静默失败（曾经表现为「点分享没反应」）。
+struct SharePayload {
+    char* title;
+    char* text;
+};
+
+static void ShareCallJs(napi_env env, napi_value js_cb, void* /*context*/, void* data) {
+    if (env == nullptr || js_cb == nullptr) {
+        return;
+    }
+    auto* payload = static_cast<SharePayload*>(data);
+    napi_value argv[2];
+    napi_create_string_utf8(env, payload == nullptr || payload->title == nullptr ? "" : payload->title,
+                            NAPI_AUTO_LENGTH, &argv[0]);
+    napi_create_string_utf8(env, payload == nullptr || payload->text == nullptr ? "" : payload->text,
+                            NAPI_AUTO_LENGTH, &argv[1]);
+    napi_value result = nullptr;
+    napi_call_function(env, nullptr, js_cb, 2, argv, &result);
+    if (payload != nullptr) {
+        delete[] payload->title;
+        delete[] payload->text;
+        delete payload;
+    }
+}
+
+static void AccountCallJs(napi_env env, napi_value js_cb, void* /*context*/, void* /*data*/) {
+    if (env == nullptr || js_cb == nullptr) {
+        return;
+    }
+    napi_value result = nullptr;
+    napi_call_function(env, nullptr, js_cb, 0, nullptr, &result);
+}
+
+static void SystemBarCallJs(napi_env env, napi_value js_cb, void* /*context*/, void* data) {
+    if (env == nullptr || js_cb == nullptr) {
+        return;
+    }
+    bool dark = reinterpret_cast<intptr_t>(data) != 0;
+    napi_value argv[1];
+    napi_get_boolean(env, dark, &argv[0]);
+    napi_value result = nullptr;
+    napi_call_function(env, nullptr, js_cb, 1, argv, &result);
+}
+
+static napi_threadsafe_function g_share_tsfn = nullptr;
+static napi_threadsafe_function g_account_tsfn = nullptr;
+static napi_threadsafe_function g_system_bar_tsfn = nullptr;
 
 static napi_value HandleBack(napi_env env, napi_callback_info info) {
     napi_value result;
@@ -45,6 +94,15 @@ static napi_value SetStorageDir(napi_env env, napi_callback_info info) {
     return nullptr;
 }
 
+/// 把 ArkTS 传入的 JS 函数包成 threadsafe function：Compose 的 UI 线程可以直接触发它。
+static napi_threadsafe_function MakeTsfn(napi_env env, napi_value fn, napi_threadsafe_function_call_js cb) {
+    napi_threadsafe_function tsfn = nullptr;
+    napi_value name = nullptr;
+    napi_create_string_utf8(env, "plume-bridge", NAPI_AUTO_LENGTH, &name);
+    napi_create_threadsafe_function(env, fn, nullptr, name, 0, 1, nullptr, nullptr, nullptr, cb, &tsfn);
+    return tsfn;
+}
+
 /// ArkTS 注册「分享」回调：把标题与正文交给系统分享面板。
 static napi_value SetShareHandler(napi_env env, napi_callback_info info) {
     size_t argc = 1;
@@ -54,11 +112,11 @@ static napi_value SetShareHandler(napi_env env, napi_callback_info info) {
         napi_valuetype type = napi_undefined;
         napi_typeof(env, args[0], &type);
         if (type == napi_function) {
-            if (g_share_cb != nullptr) {
-                napi_delete_reference(env, g_share_cb);
-                g_share_cb = nullptr;
+            if (g_share_tsfn != nullptr) {
+                napi_release_threadsafe_function(g_share_tsfn, napi_tsfn_release);
+                g_share_tsfn = nullptr;
             }
-            napi_create_reference(env, args[0], 1, &g_share_cb);
+            g_share_tsfn = MakeTsfn(env, args[0], ShareCallJs);
         }
     }
     return nullptr;
@@ -73,46 +131,94 @@ static napi_value SetAccountHandler(napi_env env, napi_callback_info info) {
         napi_valuetype type = napi_undefined;
         napi_typeof(env, args[0], &type);
         if (type == napi_function) {
-            if (g_account_cb != nullptr) {
-                napi_delete_reference(env, g_account_cb);
-                g_account_cb = nullptr;
+            if (g_account_tsfn != nullptr) {
+                napi_release_threadsafe_function(g_account_tsfn, napi_tsfn_release);
+                g_account_tsfn = nullptr;
             }
-            napi_create_reference(env, args[0], 1, &g_account_cb);
+            g_account_tsfn = MakeTsfn(env, args[0], AccountCallJs);
         }
     }
     return nullptr;
 }
 
+/// ArkTS 注册「系统栏外观」回调：由它设置状态栏 / 导航栏底色与图标明暗。
+static napi_value SetSystemBarHandler(napi_env env, napi_callback_info info) {
+    size_t argc = 1;
+    napi_value args[1] = {nullptr};
+    napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    if (argc >= 1) {
+        napi_valuetype type = napi_undefined;
+        napi_typeof(env, args[0], &type);
+        if (type == napi_function) {
+            if (g_system_bar_tsfn != nullptr) {
+                napi_release_threadsafe_function(g_system_bar_tsfn, napi_tsfn_release);
+                g_system_bar_tsfn = nullptr;
+            }
+            g_system_bar_tsfn = MakeTsfn(env, args[0], SystemBarCallJs);
+        }
+    }
+    return nullptr;
+}
+
+// ---- 反向注册：把 C 函数指针交给 Kotlin（见 OhosBridge.kt）----
+extern "C" void pwRegisterBridge(void* share, void* signIn, void* systemBar);
+
+static void BridgeShare(char* title, char* text) {
+    if (g_share_tsfn == nullptr) {
+        return;
+    }
+    auto* payload = new SharePayload{strdup(title == nullptr ? "" : title), strdup(text == nullptr ? "" : text)};
+    if (napi_call_threadsafe_function(g_share_tsfn, payload, napi_tsfn_nonblocking) != napi_ok) {
+        delete[] payload->title;
+        delete[] payload->text;
+        delete payload;
+    }
+}
+
+static void BridgeSignIn() {
+    if (g_account_tsfn != nullptr) {
+        napi_call_threadsafe_function(g_account_tsfn, nullptr, napi_tsfn_nonblocking);
+    }
+}
+
+static void BridgeSystemBar(int dark) {
+    if (g_system_bar_tsfn != nullptr) {
+        void* data = reinterpret_cast<void*>(static_cast<intptr_t>(dark));
+        napi_call_threadsafe_function(g_system_bar_tsfn, data, napi_tsfn_nonblocking);
+    }
+}
+
 extern "C" int pwInvokeShare(char* title, char* text) {
-    if (g_env == nullptr || g_share_cb == nullptr) {
+    if (g_share_tsfn == nullptr) {
         return 0;
     }
-    napi_value fn = nullptr;
-    if (napi_get_reference_value(g_env, g_share_cb, &fn) != napi_ok || fn == nullptr) {
+    auto* payload = new SharePayload{strdup(title == nullptr ? "" : title), strdup(text == nullptr ? "" : text)};
+    napi_status status = napi_call_threadsafe_function(g_share_tsfn, payload, napi_tsfn_nonblocking);
+    if (status != napi_ok) {
+        delete[] payload->title;
+        delete[] payload->text;
+        delete payload;
         return 0;
     }
-    napi_value argv[2];
-    napi_create_string_utf8(g_env, title == nullptr ? "" : title, NAPI_AUTO_LENGTH, &argv[0]);
-    napi_create_string_utf8(g_env, text == nullptr ? "" : text, NAPI_AUTO_LENGTH, &argv[1]);
-    napi_value result = nullptr;
-    napi_status status = napi_call_function(g_env, nullptr, fn, 2, argv, &result);
-    return status == napi_ok ? 1 : 0;
+    return 1;
 }
 
 extern "C" int pwInvokeSignIn() {
-    if (g_env == nullptr || g_account_cb == nullptr) {
+    if (g_account_tsfn == nullptr) {
         return 0;
     }
-    napi_value fn = nullptr;
-    if (napi_get_reference_value(g_env, g_account_cb, &fn) != napi_ok || fn == nullptr) {
-        return 0;
-    }
-    napi_value result = nullptr;
-    napi_status status = napi_call_function(g_env, nullptr, fn, 0, nullptr, &result);
-    return status == napi_ok ? 1 : 0;
+    return napi_call_threadsafe_function(g_account_tsfn, nullptr, napi_tsfn_nonblocking) == napi_ok ? 1 : 0;
 }
 
-/// ArkTS 把登录结果回传给 Kotlin：accountResult(code, id, nickname, message)。
+/// Kotlin 通过 dlsym 调这里：dark=1 深色主题（白图标 + 深底色），0 浅色主题。
+extern "C" int pwInvokeSystemBar(int dark) {
+    if (g_system_bar_tsfn == nullptr) {
+        return 0;
+    }
+    void* data = reinterpret_cast<void*>(static_cast<intptr_t>(dark));
+    return napi_call_threadsafe_function(g_system_bar_tsfn, data, napi_tsfn_nonblocking) == napi_ok ? 1 : 0;
+}
+
 static napi_value AccountResult(napi_env env, napi_callback_info info) {
     size_t argc = 4;
     napi_value args[4] = {nullptr, nullptr, nullptr, nullptr};
@@ -155,6 +261,9 @@ EXTERN_C_START
 static napi_value Init(napi_env env, napi_value exports) {
     g_env = env;
     androidx_compose_ui_arkui_init(env, exports);
+    // 把桥函数交给 Kotlin：Kotlin 不再 dlsym（napi 模块符号默认不进全局作用域）。
+    pwRegisterBridge(reinterpret_cast<void*>(&BridgeShare), reinterpret_cast<void*>(&BridgeSignIn),
+                     reinterpret_cast<void*>(&BridgeSystemBar));
     napi_property_descriptor desc[] = {
         {"MainArkUIViewController", nullptr, MainArkUIViewController, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"handleBack", nullptr, HandleBack, nullptr, nullptr, nullptr, napi_default, nullptr},
@@ -162,6 +271,7 @@ static napi_value Init(napi_env env, napi_value exports) {
         {"setShareHandler", nullptr, SetShareHandler, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"setAccountHandler", nullptr, SetAccountHandler, nullptr, nullptr, nullptr, napi_default, nullptr},
         {"accountResult", nullptr, AccountResult, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"setSystemBarHandler", nullptr, SetSystemBarHandler, nullptr, nullptr, nullptr, napi_default, nullptr},
     };
     napi_define_properties(env, exports, sizeof(desc) / sizeof(desc[0]), desc);
     return exports;

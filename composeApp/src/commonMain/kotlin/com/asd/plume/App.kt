@@ -6,7 +6,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -19,6 +24,7 @@ import com.asd.plume.di.rememberAppContainer
 import com.asd.plume.navigation.BackDispatcher
 import com.asd.plume.navigation.Navigator
 import com.asd.plume.navigation.Screen
+import com.asd.plume.platform.SystemBarsEffect
 import com.asd.plume.settings.ThemeMode
 import com.asd.plume.ui.note.NoteEditorScreen
 import com.asd.plume.ui.notes.NotesListScreen
@@ -51,6 +57,9 @@ fun App(
     }
 
     PlumeTheme(darkTheme = darkTheme) {
+        // 系统栏（状态栏 / 底部手势条）那条带子由这里铺底：
+        // 窗口设为透明，Compose 的根背景一直画到屏幕边缘，浅深主题都不会出现「白边 / 黑边」。
+        SystemBarsEffect(darkTheme = darkTheme)
         val navigator = remember(startScreen) { Navigator(startScreen) }
 
         // 系统返回键/手势：非根页面时出栈，根页面交还系统（Android 上是退出 App）
@@ -70,6 +79,11 @@ fun App(
             onDispose { BackDispatcher.register(null) }
         }
 
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+        ) {
         AnimatedContent(
             targetState = navigator.current,
             transitionSpec = {
@@ -132,6 +146,7 @@ fun App(
                     onDone = { navigator.pop() }
                 )
             }
+        }
         }
     }
 }
