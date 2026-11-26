@@ -44,22 +44,22 @@
 
 ![应用图标](app-icon.png)
 
-设计：**一页纸 + 一对收拢的翅膀**，底色是深靛到青的斜向渐变（`#171E5C → #0684A8`），左上角带一点冷光晕，翅膀用半透明羽毛层叠出速度感，页面用白纸 + 紫色页眉条 + 深青正文线。
+设计：**折纸飞机 + 一张小页纸 + 两道速度虚线**，底色是浅蓝到淡青的竖向渐变（`#E9F0FF → #CEE0FF`），斜向一条柔光带。
 
-- 语义：翅膀 = ASD 的 logo；纸页与线条 = 笔记；渐变与冷色 = 科技感。
-- 小尺寸可读性：48dp（mdpi）下仍能分辨「纸 + 左右翼」的剪影，羽毛层数在小尺寸下自然糊成面，不会变成噪点。
+- 语义：纸飞机 = 把笔记「送出去」、也是 ASD 翅膀的轻盈版；左下小页 = 笔记本体；虚线 = 动势；浅蓝纸感 = 克制、不打扰。
+- 小尺寸可读性：≤72px 时自动省略小页与虚线，只保留纸飞机剪影，48dp（mdpi）下仍是一眼能认出的「飞机」。
 - 生成方式：`.tools/make-icon.js`（纯 Node + zlib，自写 PNG 编码，4×4 超采样抗锯齿），一次产出：
 
 | 目标 | 文件 |
 | --- | --- |
-| 主图 / 商店素材 | `docs/branding/app-icon.png`（1024） |
+| 主图 / 商店素材 | `docs/branding/app-icon.png`（1024）与 `app-icon-48.png` |
 | Android 5 档密度 | `androidApp/src/main/res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher(_round).png` |
 | 鸿蒙分层图标 | `harmonyApp/{AppScope,entry}/resources/base/media/{background,foreground}.png` + `startIcon.png` |
 | 桌面窗口 | `composeApp/src/desktopMain/resources/icon.png`（256） |
 
 ### 改色 / 改形状
 
-配色集中在脚本顶部的 `PALETTE`；翅膀是每侧 4 片 `feathers`（角度、长度、宽度、透明度、颜色），页面尺寸在 `sampleColor` 里。改完直接 `node .tools/make-icon.js` 全量重出。
+配色集中在脚本顶部的 `C` 调色板（`bgTop/bgBottom/planeMain/planeLight/planeDark/paper`）；纸飞机三个面的顶点、小页纸位置与虚线在 `markAt` 里，背景光带在 `bgAt` 里。改完直接 `node .tools/make-icon.js` 全量重出。
 
 ### 备选方案（2026-11-26 追加）
 
@@ -67,9 +67,9 @@
 
 | 方案 | 预览 | 设计语汇 | 适合 |
 | --- | --- | --- | --- |
-| **A · 羽翼纸页**（当前正式） | [app-icon.png](app-icon.png) | 一页纸 + 收拢的羽毛，深靛→青渐变 | 温和、稳重，最贴「笔记」 |
+| **A · 羽翼纸页** | [alternatives/app-icon-A.png](alternatives/app-icon-A.png) | 一页纸 + 收拢的羽毛，深靛→青渐变 | 温和、稳重，最贴「笔记」 |
 | **B · 电路翅膀** | [alternatives/app-icon-B.png](alternatives/app-icon-B.png) | 深空底 + 极淡电路网格；页面为细描边，两侧三条阶梯走线带辉光与端点节点 | 最强的科技感，适合强调「知识网络」 |
-| **C · 纸飞机** | [alternatives/app-icon-C.png](alternatives/app-icon-C.png) | 浅蓝底 + 三面折纸飞机 + 左下小页 + 速度虚线 | 轻快、年轻，商店列表里辨识度高 |
+| **C · 纸飞机**（当前正式） | [app-icon.png](app-icon.png) | 浅蓝底 + 三面折纸飞机 + 左下小页 + 速度虚线 | 轻快、年轻，商店列表里辨识度高 |
 | **D · 字母徽标 ASD** | [alternatives/app-icon-D.png](alternatives/app-icon-D.png) | 左侧「D」是翅膀的简笔画（竖背＝翅根、大弧＝翼面），碗里一条「S」曲线；右侧「A」是三笔画的字母，内部留白＋一条浅折痕暗示折纸；两者共用同一套圆头笔画 | 团队感最强，把 ASD 三个字母都收进图形里 |
 
 三者在 48dp 下的并排对比：[alternatives/compare-48.png](alternatives/compare-48.png)（左＝A，中＝B，右＝C）。
