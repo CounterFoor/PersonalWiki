@@ -231,7 +231,7 @@ hdc.exe -t 127.0.0.1:5555 shell "aa start -a EntryAbility -b com.asd.plume.app"
 已知限制：
 
 - 模拟器首次聚焦输入框会拉起「小艺输入法」设置向导，`uitest uiInput` 的点击可能被该系统窗口吞掉，自动化偶尔只能注入单个字符；手工键盘输入不受影响。
-- 系统分享面板在模拟器上不弹出（缺少分享服务），分享链路已打通，需真机验证；见 [docs/features/harmony-system-integration.md](docs/features/harmony-system-integration.md)。
+- 系统分享面板已在模拟器验证可用（含华为分享 / 复制 / 打印 / 添加至中转站）；账号登录需要 AGC 配置后才能成功；见 [docs/features/harmony-system-integration.md](docs/features/harmony-system-integration.md)。
 - 华为账号登录需要 AGC 配置 `client_id` 与证书指纹，未配置时点「登录」会显示「登录失败」，这是刻意的失败态而不是伪造登录。
 
 > 说明：本项目未在 `harmonyApp` 内保留签名文件；`build-profile.json5` 的 `signingConfigs` 由 DevEco 自动生成，属本机私有配置。
@@ -258,7 +258,7 @@ hdc.exe -t 127.0.0.1:5555 shell "aa start -a EntryAbility -b com.asd.plume.app"
 - ✅ 鸿蒙持久化：SQLDelight 无 ohos 产物，改为应用沙箱记录文件（`OhosStorage` + 四个 `File*Repository`），重启不丢；
   见 [docs/features/harmony-persistence.md](docs/features/harmony-persistence.md)
 - ✅ 话题体系：笔记与百科页都可归入话题，支持新建话题、按话题筛选与分组；见 [docs/features/topics.md](docs/features/topics.md)
-- ✅ 系统能力（鸿蒙）：系统分享（Share Kit）入口、华为账号（Account Kit）登录态、侧滑返回回上层；
+- ✅ 系统能力（鸿蒙）：系统分享（Share Kit，面板已验证）、华为账号（Account Kit）登录态、侧滑返回回上层、系统栏配色跟随主题；
   见 [docs/features/harmony-system-integration.md](docs/features/harmony-system-integration.md)
 - ⏳ 后续：全文搜索、标签体系、Markdown 编辑预览、云同步
 - ⏳ iOS：工程与 framework 配置已就绪，需在 macOS + Xcode 上首次验证
