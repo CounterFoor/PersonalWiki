@@ -5,41 +5,47 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.asd.plume.domain.TopicRepository
 import com.asd.plume.navigation.Screen
 import com.asd.plume.ui.components.AppBadge
 import com.asd.plume.ui.components.AppBottomBar
 import com.asd.plume.ui.components.AppIcon
 import com.asd.plume.ui.components.AppIconKind
+import com.asd.plume.ui.components.ChipRow
 import com.asd.plume.ui.components.EmptyState
 import com.asd.plume.ui.components.Hairline
 import com.asd.plume.ui.components.IconAction
@@ -47,15 +53,16 @@ import com.asd.plume.ui.components.PillSearchField
 import com.asd.plume.ui.components.SectionHeader
 import com.asd.plume.ui.components.StatPill
 import com.asd.plume.ui.components.TagPill
+import com.asd.plume.ui.components.TopicChip
 import com.asd.plume.ui.theme.IconSize
 import com.asd.plume.ui.theme.Radius
 import com.asd.plume.ui.theme.Spacing
 import com.asd.plume.wiki.PageKind
-import com.asd.plume.domain.TopicRepository
 import com.asd.plume.wiki.SearchHit
 import com.asd.plume.wiki.SourceKind
 import com.asd.plume.wiki.WikiPage
 import com.asd.plume.wiki.WikiRepository
+import kotlinx.coroutines.launch
 
 /**
  * 百科首页：渐变头图（页数/节点/边）+ 胶囊搜索 + 总览枢纽卡 + 分类列表。
@@ -69,12 +76,18 @@ fun WikiListScreen(
     onOpenPage: (String) -> Unit,
     onOpenGraph: () -> Unit,
     onOpenLint: () -> Unit,
+    onOpenOrbit: (String?) -> Unit,
     onSelectTab: (Screen) -> Unit
 ) {
     val pages by repository.observePages().collectAsState()
     val topics by topicRepository.observeTopics().collectAsState(initial = emptyList())
     val graph by repository.observeGraph().collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
+    var selectedTopicId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedTag by rememberSaveable { mutableStateOf<String?>(null) }
+    var showNewNetwork by remember { mutableStateOf(false) }
+    var newNetworkName by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
 
     val hits = remember(query, pages, graph) {
         if (query.isBlank()) emptyList() else repository.search(query)
@@ -104,7 +117,8 @@ fun WikiListScreen(
                     sourceCount = sourceCount,
                     edgeCount = graph.edges.size,
                     onOpenGraph = onOpenGraph,
-                    onOpenLint = onOpenLint
+                    onOpenLint = onOpenLint,
+                    onOpenOrbit = { onOpenOrbit(selectedTopicId) }
                 )
             }
             item(key = "search") {
@@ -137,25 +151,90 @@ fun WikiListScreen(
                 item(key = "hub") { HubCard(page, onOpenPage) }
             }
 
-            // 按话题分组：每个话题一节，未归属页面的放「未分类」一节
-            val body = pages.filter { it.kind != PageKind.Overview }
-            val grouped = buildList {
-                topics.forEach { topic ->
-                    val group = body.filter { it.topicId == topic.id }
-                    if (group.isNotEmpty()) add(topic.name to group)
+            // 知识网络：一个网络 = 一个图谱空间（点右上角 3D 进入沉浸式视图）
+            item(key = "networks") {
+                ChipRow {
+                    item {
+                        TopicChip(
+                            text = "全部网络",
+                            selected = selectedTopicId == null,
+                            onClick = { selectedTopicId = null; selectedTag = null }
+                        )
+                    }
+                    topics.forEach { topic ->
+                        item(key = topic.id) {
+                            TopicChip(
+                                text = topic.name,
+                                selected = selectedTopicId == topic.id,
+                                onClick = {
+                                    selectedTopicId = if (selectedTopicId == topic.id) null else topic.id
+                                    selectedTag = null
+                                }
+                            )
+                        }
+                    }
+                    item {
+                        TopicChip(
+                            text = "+ 新建网络",
+                            selected = false,
+                            onClick = { showNewNetwork = true }
+                        )
+                    }
                 }
-                val unclassified = body.filter { page -> topics.none { it.id == page.topicId } }
-                if (unclassified.isNotEmpty()) add("未分类" to unclassified)
             }
-            for ((label, group) in grouped) {
-                item(key = "header-$label") {
-                    SectionHeader(
-                        title = label,
-                        count = group.size,
-                        modifier = Modifier.padding(top = Spacing.xs)
+
+            // 标签：文档的归类方式，一份文档可以有多个标签
+            val allTags = pages.flatMap { it.tags }.distinct().sorted()
+            if (allTags.isNotEmpty()) {
+                item(key = "tags") {
+                    ChipRow {
+                        item {
+                            TopicChip(
+                                text = "全部标签",
+                                selected = selectedTag == null,
+                                onClick = { selectedTag = null }
+                            )
+                        }
+                        allTags.forEach { tag ->
+                            item(key = "tag-$tag") {
+                                TopicChip(
+                                    text = "#$tag",
+                                    selected = selectedTag == tag,
+                                    onClick = { selectedTag = if (selectedTag == tag) null else tag }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            val body = pages
+                .filter { it.kind != PageKind.Overview }
+                .filter { page -> selectedTopicId == null || page.topicId == selectedTopicId }
+                .filter { page -> selectedTag == null || selectedTag in page.tags }
+                .sortedByDescending { it.updatedAt }
+
+            item(key = "header") {
+                val networkName = topics.firstOrNull { it.id == selectedTopicId }?.name
+                SectionHeader(
+                    title = buildString {
+                        append(networkName ?: "全部文档")
+                        if (selectedTag != null) append(" · #").append(selectedTag)
+                    },
+                    count = body.size,
+                    modifier = Modifier.padding(top = Spacing.xs)
+                )
+            }
+            if (body.isEmpty()) {
+                item(key = "body-empty") {
+                    EmptyState(
+                        icon = AppIconKind.Search,
+                        title = "这个范围还没有文档",
+                        message = "换个知识网络或标签看看"
                     )
                 }
-                items(group, key = { it.path }) { page -> PageCard(page, onOpenPage) }
+            } else {
+                items(body, key = { it.path }) { page -> PageCard(page, onOpenPage) }
             }
 
             item(key = "sources") {
@@ -168,6 +247,40 @@ fun WikiListScreen(
             }
         }
     }
+
+    if (showNewNetwork) {
+        AlertDialog(
+            onDismissRequest = { showNewNetwork = false; newNetworkName = "" },
+            title = { Text("新建知识网络") },
+            text = {
+                OutlinedTextField(
+                    value = newNetworkName,
+                    onValueChange = { newNetworkName = it },
+                    singleLine = true,
+                    label = { Text("网络名") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = newNetworkName.isNotBlank(),
+                    onClick = {
+                        val name = newNetworkName.trim()
+                        showNewNetwork = false
+                        newNetworkName = ""
+                        scope.launch {
+                            val created = topicRepository.ensure(name)
+                            selectedTopicId = created.id
+                            selectedTag = null
+                        }
+                    }
+                ) { Text("创建") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNewNetwork = false; newNetworkName = "" }) { Text("取消") }
+            }
+        )
+    }
 }
 
 @Composable
@@ -176,7 +289,8 @@ private fun WikiHero(
     sourceCount: Int,
     edgeCount: Int,
     onOpenGraph: () -> Unit,
-    onOpenLint: () -> Unit
+    onOpenLint: () -> Unit,
+    onOpenOrbit: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
     val brush = Brush.linearGradient(
@@ -198,6 +312,13 @@ private fun WikiHero(
                 color = scheme.onSecondary
             )
             Spacer(modifier = Modifier.weight(1f))
+            IconAction(
+                kind = AppIconKind.Sparkle,
+                label = "3D",
+                onClick = onOpenOrbit,
+                tint = scheme.onSecondary,
+                container = scheme.onSecondary.copy(alpha = 0.18f)
+            )
             IconAction(
                 kind = AppIconKind.Graph,
                 label = "图谱",
@@ -369,6 +490,14 @@ private fun PageCard(page: WikiPage, onOpenPage: (String) -> Unit) {
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                }
+                if (page.tags.isNotEmpty()) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        page.tags.take(3).forEach { tag -> TagPill(text = "#$tag") }
+                    }
                 }
             }
             AppIcon(

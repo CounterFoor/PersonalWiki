@@ -24,7 +24,7 @@ fun main() = application {
 }
 
 /**
- * 桌面端预览/截图入口：`PLUME_START=wiki|graph|lint|settings|page` 可直接打开对应屏幕。
+ * 桌面端预览/截图入口：`PLUME_START=wiki|graph|lint|settings|page|orbit` 可直接打开对应屏幕。
  * 不设置时是正常的笔记列表。
  */
 private fun desktopStartScreen(): Screen =
@@ -34,5 +34,6 @@ private fun desktopStartScreen(): Screen =
         "lint" -> Screen.WikiLint
         "settings" -> Screen.Settings
         "page" -> Screen.WikiPage("overview.md")
+        "orbit" -> Screen.WikiOrbit(null)
         else -> Screen.Notes
     }

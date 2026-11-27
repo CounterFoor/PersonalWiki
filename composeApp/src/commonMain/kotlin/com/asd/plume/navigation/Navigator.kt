@@ -16,12 +16,15 @@ sealed interface Screen {
 
     data object WikiGraph : Screen
     data object WikiLint : Screen
+
+    /** 知识网络 3D 沉浸式视图；[topicId] 为 null 表示全部网络。 */
+    data class WikiOrbit(val topicId: String?) : Screen
 }
 
 /** 页面所属的顶层 tab：嵌套页面仍高亮自己的 tab。 */
 fun Screen.tab(): Screen = when (this) {
     Screen.Notes, is Screen.NoteEditor -> Screen.Notes
-    Screen.Wiki, is Screen.WikiPage, Screen.WikiGraph, Screen.WikiLint -> Screen.Wiki
+    Screen.Wiki, is Screen.WikiPage, Screen.WikiGraph, Screen.WikiLint, is Screen.WikiOrbit -> Screen.Wiki
     Screen.Settings -> Screen.Settings
 }
 

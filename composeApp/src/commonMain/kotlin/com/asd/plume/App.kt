@@ -33,6 +33,7 @@ import com.asd.plume.ui.theme.PlumeTheme
 import com.asd.plume.ui.wiki.WikiGraphScreen
 import com.asd.plume.ui.wiki.WikiLintScreen
 import com.asd.plume.ui.wiki.WikiListScreen
+import com.asd.plume.ui.wiki.WikiOrbitScreen
 import com.asd.plume.ui.wiki.WikiPageScreen
 
 /**
@@ -55,6 +56,8 @@ fun App(
         ThemeMode.Light -> false
         ThemeMode.Dark -> true
     }
+
+    val topics by container.topicRepository.observeTopics().collectAsState(initial = emptyList())
 
     PlumeTheme(darkTheme = darkTheme) {
         // 系统栏（状态栏 / 底部手势条）那条带子由这里铺底：
@@ -97,7 +100,6 @@ fun App(
             when (screen) {
                 Screen.Notes -> NotesListScreen(
                     repository = container.noteRepository,
-                    topicRepository = container.topicRepository,
                     onCreateNote = { navigator.push(Screen.NoteEditor(null)) },
                     onOpenNote = { navigator.push(Screen.NoteEditor(it)) },
                     onSelectTab = { navigator.switchTab(it) }
@@ -109,6 +111,7 @@ fun App(
                     onOpenPage = { navigator.push(Screen.WikiPage(it)) },
                     onOpenGraph = { navigator.push(Screen.WikiGraph) },
                     onOpenLint = { navigator.push(Screen.WikiLint) },
+                    onOpenOrbit = { navigator.push(Screen.WikiOrbit(it)) },
                     onSelectTab = { navigator.switchTab(it) }
                 )
 
@@ -127,6 +130,14 @@ fun App(
                     onOpenPage = { navigator.push(Screen.WikiPage(it)) }
                 )
 
+                is Screen.WikiOrbit -> WikiOrbitScreen(
+                    repository = container.wikiRepository,
+                    topics = topics,
+                    topicId = screen.topicId,
+                    onBack = { navigator.pop() },
+                    onOpenPage = { navigator.push(Screen.WikiPage(it)) }
+                )
+
                 Screen.WikiLint -> WikiLintScreen(
                     repository = container.wikiRepository,
                     onBack = { navigator.pop() },
@@ -141,7 +152,6 @@ fun App(
 
                 is Screen.NoteEditor -> NoteEditorScreen(
                     repository = container.noteRepository,
-                    topicRepository = container.topicRepository,
                     noteId = screen.noteId,
                     onDone = { navigator.pop() }
                 )
