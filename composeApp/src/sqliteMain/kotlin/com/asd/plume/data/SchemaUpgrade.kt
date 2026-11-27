@@ -20,6 +20,7 @@ internal object SchemaUpgrade {
         CREATE TABLE IF NOT EXISTS topic (
             id TEXT NOT NULL PRIMARY KEY,
             name TEXT NOT NULL,
+            description TEXT NOT NULL DEFAULT '',
             created_at INTEGER NOT NULL
         )
         """.trimIndent(),
@@ -65,6 +66,7 @@ internal object SchemaUpgrade {
         createStatements.forEach { driver.execute(null, it, 0) }
         addColumnIfMissing(driver, table = "note", column = "topic_id", type = "TEXT")
         addColumnIfMissing(driver, table = "wiki_page", column = "topic_id", type = "TEXT")
+        addColumnIfMissing(driver, table = "topic", column = "description", type = "TEXT NOT NULL DEFAULT ''")
     }
 
     private fun addColumnIfMissing(driver: SqlDriver, table: String, column: String, type: String) {

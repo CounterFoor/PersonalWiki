@@ -24,12 +24,13 @@ class SqlDelightTopicRepository(driver: SqlDriver) : TopicRepository {
 
     override fun observeTopics(): Flow<List<Topic>> = topics.asStateFlow()
 
-    override suspend fun ensure(name: String): Topic = withContext(Dispatchers.Default) {
+    override suspend fun ensure(name: String, description: String): Topic = withContext(Dispatchers.Default) {
         val trimmed = name.trim()
-        require(trimmed.isNotEmpty()) { "话题名不能为空" }
+        require(trimmed.isNotEmpty()) { "知识网络名不能为空" }
         queries.selectByName(trimmed).executeAsOneOrNull()?.toDomain()?.let { return@withContext it }
-        val topic = Topic(id = "topic-${nowMillis()}", name = trimmed, createdAt = nowMillis())
-        queries.insertOrReplace(topic.id, topic.name, topic.createdAt)
+        val now = nowMillis()
+        val topic = Topic(id = "topic-$now", name = trimmed, description = description.trim(), createdAt = now)
+        queries.insertOrReplace(topic.id, topic.name, topic.description, topic.createdAt)
         topics.value = readAll()
         topic
     }
@@ -38,7 +39,7 @@ class SqlDelightTopicRepository(driver: SqlDriver) : TopicRepository {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return@withContext
         val existing = readAll().firstOrNull { it.id == id } ?: return@withContext
-        queries.insertOrReplace(existing.id, trimmed, existing.createdAt)
+        queries.insertOrReplace(existing.id, trimmed, existing.description, existing.createdAt)
         topics.value = readAll()
     }
 
@@ -51,8 +52,9 @@ class SqlDelightTopicRepository(driver: SqlDriver) : TopicRepository {
 
     private fun seedIfEmpty() {
         if (queries.countAll().executeAsOne() > 0L) return
-        SampleTopics.forEach { queries.insertOrReplace(it.id, it.name, it.createdAt) }
+        SampleTopics.forEach { queries.insertOrReplace(it.id, it.name, it.description, it.createdAt) }
     }
 }
 
-private fun com.asd.plume.db.Topic.toDomain(): Topic = Topic(id = id, name = name, createdAt = created_at)
+private fun com.asd.plume.db.Topic.toDomain(): Topic =
+    Topic(id = id, name = name, description = description, createdAt = created_at)

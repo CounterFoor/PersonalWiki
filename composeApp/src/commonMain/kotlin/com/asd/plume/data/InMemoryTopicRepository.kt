@@ -17,11 +17,17 @@ class InMemoryTopicRepository(
 
     override fun observeTopics(): Flow<List<Topic>> = topics.asStateFlow()
 
-    override suspend fun ensure(name: String): Topic {
+    override suspend fun ensure(name: String, description: String): Topic {
         val trimmed = name.trim()
-        require(trimmed.isNotEmpty()) { "话题名不能为空" }
+        require(trimmed.isNotEmpty()) { "知识网络名不能为空" }
         topics.value.firstOrNull { it.name.equals(trimmed, ignoreCase = true) }?.let { return it }
-        val topic = Topic(id = "topic-${nowMillis()}", name = trimmed, createdAt = nowMillis())
+        val now = nowMillis()
+        val topic = Topic(
+            id = "topic-$now",
+            name = trimmed,
+            description = description.trim(),
+            createdAt = now
+        )
         topics.update { (it + topic).sortedBy { item -> item.name } }
         return topic
     }
@@ -37,9 +43,9 @@ class InMemoryTopicRepository(
     }
 }
 
-/** 首次启动的默认话题，避免用户面对空列表。 */
+/** 首次启动的默认知识网络，避免用户面对空列表。 */
 val SampleTopics: List<Topic> = listOf(
-    Topic(id = "topic-method", name = "方法", createdAt = 1_760_000_000_000L),
-    Topic(id = "topic-practice", name = "实践", createdAt = 1_760_000_000_000L),
-    Topic(id = "topic-reading", name = "阅读", createdAt = 1_760_000_000_000L)
+    Topic(id = "topic-method", name = "学习方法论", description = "把信息变成可复用知识的方法", createdAt = 1_760_000_000_000L),
+    Topic(id = "topic-practice", name = "日常实践", description = "每周回顾与行动落地", createdAt = 1_760_000_000_000L),
+    Topic(id = "topic-reading", name = "阅读笔记", description = "读过的书与文章", createdAt = 1_760_000_000_000L)
 )

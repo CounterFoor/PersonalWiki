@@ -10,7 +10,6 @@ data class Note(
     val title: String,
     val content: String,
     val updatedAt: Long,
-    val tags: List<String> = emptyList(),
-    /** 所属话题 id；null 表示未分类。 */
-    val topicId: String? = null
+    /** 文档标签：一条笔记可以挂多个标签，用于检索与分类。 */
+    val tags: List<String> = emptyList()
 )

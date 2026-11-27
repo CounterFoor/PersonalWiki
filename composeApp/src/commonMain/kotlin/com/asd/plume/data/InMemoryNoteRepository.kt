@@ -42,23 +42,20 @@ val SampleNotes: List<Note> = listOf(
         content = "所有输入先进收件箱：读到的、想到的、别人发来的。\n" +
             "当天不分类也没关系，但每周要清空一次，否则收件箱会变成第二个回收站。",
         updatedAt = sampleBaseTime,
-        tags = listOf("方法"),
-        topicId = "topic-method"
+        tags = listOf("方法")
     ),
     Note(
         id = "permanent-note",
         title = "写一条永久笔记的标准",
         content = "脱离上下文也能读懂；用自己的话写完整句子；至少连到一条已有笔记。",
         updatedAt = sampleBaseTime - 3_600_000,
-        tags = listOf("笔记法", "方法"),
-        topicId = "topic-method"
+        tags = listOf("笔记法", "方法")
     ),
     Note(
         id = "weekly-review",
         title = "本周回顾的三个问题",
         content = "哪条笔记真的被用到了？哪条素材该归档？下周只推进一个项目。",
         updatedAt = sampleBaseTime - 86_400_000,
-        tags = listOf("实践"),
-        topicId = "topic-practice"
+        tags = listOf("实践")
     )
 )

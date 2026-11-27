@@ -56,7 +56,6 @@ import kotlinx.coroutines.launch
 @Composable
 fun NoteEditorScreen(
     repository: NoteRepository,
-    topicRepository: TopicRepository,
     noteId: String?,
     onDone: () -> Unit
 ) {
@@ -65,11 +64,7 @@ fun NoteEditorScreen(
 
     var title by remember(noteId) { mutableStateOf("") }
     var content by remember(noteId) { mutableStateOf("") }
-    var tags by remember(noteId) { mutableStateOf(emptyList<String>()) }
-    var topicId by remember(noteId) { mutableStateOf<String?>(null) }
-    val topics by topicRepository.observeTopics().collectAsState(initial = emptyList())
-    var showNewTopic by remember { mutableStateOf(false) }
-    var newTopicName by remember { mutableStateOf("") }
+    var tagsText by remember(noteId) { mutableStateOf("") }
     var loaded by remember(noteId) { mutableStateOf(noteId == null) }
 
     LaunchedEffect(noteId) {
@@ -77,8 +72,7 @@ fun NoteEditorScreen(
             repository.get(noteId)?.let { note ->
                 title = note.title
                 content = note.content
-                tags = note.tags
-                topicId = note.topicId
+                tagsText = note.tags.joinToString(", ")
             }
             loaded = true
         }
@@ -93,8 +87,7 @@ fun NoteEditorScreen(
                     title = title.trim(),
                     content = content.trim(),
                     updatedAt = timestamp,
-                    tags = tags,
-                    topicId = topicId
+                    tags = parseTags(tagsText)
                 )
             )
             onDone()
@@ -110,39 +103,6 @@ fun NoteEditorScreen(
     }
 
     val canSave = loaded && title.isNotBlank()
-
-    if (showNewTopic) {
-        AlertDialog(
-            onDismissRequest = { showNewTopic = false; newTopicName = "" },
-            title = { Text("新建话题") },
-            text = {
-                OutlinedTextField(
-                    value = newTopicName,
-                    onValueChange = { newTopicName = it },
-                    singleLine = true,
-                    label = { Text("话题名") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = newTopicName.isNotBlank(),
-                    onClick = {
-                        val name = newTopicName.trim()
-                        showNewTopic = false
-                        newTopicName = ""
-                        scope.launch {
-                            val created = topicRepository.ensure(name)
-                            topicId = created.id
-                        }
-                    }
-                ) { Text("创建") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showNewTopic = false; newTopicName = "" }) { Text("取消") }
-            }
-        )
-    }
 
     Scaffold(
         containerColor = scheme.background,
@@ -210,29 +170,33 @@ fun NoteEditorScreen(
             }
 
 
-            ChipRow {
-                item {
-                    TopicChip(
-                        text = "未分类",
-                        selected = topicId == null,
-                        onClick = { topicId = null }
+            // 标签：一条文档可以有多个标签，用逗号分隔输入
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+            ) {
+                AppIcon(
+                    kind = AppIconKind.Tag,
+                    size = 14.dp,
+                    tint = scheme.onSurfaceVariant.copy(alpha = 0.7f)
+                )
+                Box(modifier = Modifier.weight(1f)) {
+                    BasicTextField(
+                        value = tagsText,
+                        onValueChange = { tagsText = it },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurfaceVariant),
+                        cursorBrush = SolidColor(scheme.primary),
+                        modifier = Modifier.fillMaxWidth()
                     )
-                }
-                topics.forEach { topic ->
-                    item(key = topic.id) {
-                        TopicChip(
-                            text = topic.name,
-                            selected = topicId == topic.id,
-                            onClick = { topicId = if (topicId == topic.id) null else topic.id }
+                    if (tagsText.isBlank()) {
+                        Text(
+                            text = "标签，用逗号分隔（例如 方法, 笔记法）",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = scheme.onSurfaceVariant.copy(alpha = 0.45f)
                         )
                     }
-                }
-                item {
-                    TopicChip(
-                        text = "+ 新建话题",
-                        selected = false,
-                        onClick = { showNewTopic = true }
-                    )
                 }
             }
 
@@ -318,3 +282,10 @@ private fun EditorFooter(charCount: Int, updatedLabel: String) {
         }
     }
 }
+
+/** 把「方法, 笔记法」这样的输入解析成标签列表。 */
+private fun parseTags(raw: String): List<String> =
+    raw.split(',', '，')
+        .map { it.trim().removePrefix("#") }
+        .filter { it.isNotEmpty() }
+        .distinct()

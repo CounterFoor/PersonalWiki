@@ -126,17 +126,36 @@ fun WikiPageScreen(
         ) {
             PageHeadCard(page)
 
+            // 标签：一份文档可以有多个标签，是比知识网络更细的归类
             if (page.tags.isNotEmpty()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AppIcon(
+                        kind = AppIconKind.Tag,
+                        size = 13.dp,
+                        tint = scheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    )
                     page.tags.forEach { tag -> TagPill(text = "#$tag") }
                 }
             }
 
-            // 话题归属：点击即写入本地元数据（不进入 markdown 正文）
+            // 所属知识网络：一个网络 = 一个图谱空间，点击即写入本地元数据（不进入 markdown 正文）
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "知识网络",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant
+                )
+            }
             ChipRow {
                 item {
                     TopicChip(
-                        text = "未分类",
+                        text = "未归属",
                         selected = page.topicId == null,
                         onClick = { scope.launch { repository.setPageTopic(page.path, null) } }
                     )

@@ -1,7 +1,9 @@
--- 话题表：笔记与百科页面共用的顶层分类。
+-- 知识网络表：一个知识网络 = 一个独立的图谱空间（3D 视图里的那个立方体）。
+-- 文档的归类靠文档自己的多个标签（tag），不靠这张表。
 CREATE TABLE topic (
     id TEXT NOT NULL PRIMARY KEY,
     name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
     created_at INTEGER NOT NULL
 );
 
@@ -17,7 +19,7 @@ countAll:
 SELECT COUNT(*) FROM topic;
 
 insertOrReplace:
-INSERT OR REPLACE INTO topic(id, name, created_at) VALUES (?, ?, ?);
+INSERT OR REPLACE INTO topic(id, name, description, created_at) VALUES (?, ?, ?, ?);
 
 deleteById:
 DELETE FROM topic WHERE id = ?;

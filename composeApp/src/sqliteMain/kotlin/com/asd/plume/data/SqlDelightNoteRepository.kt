@@ -48,7 +48,7 @@ class SqlDelightNoteRepository(driver: SqlDriver) : NoteRepository {
                 content = note.content,
                 updated_at = note.updatedAt,
                 tags = note.tags.joinToString(TAG_SEPARATOR),
-                topic_id = note.topicId
+                topic_id = null
             )
             notes.value = readAll()
         }
@@ -73,7 +73,7 @@ class SqlDelightNoteRepository(driver: SqlDriver) : NoteRepository {
                 content = note.content,
                 updated_at = note.updatedAt,
                 tags = note.tags.joinToString(TAG_SEPARATOR),
-                topic_id = note.topicId
+                topic_id = null
             )
         }
     }
@@ -84,6 +84,5 @@ private fun NoteRow.toDomain(): Note = Note(
     title = title,
     content = content,
     updatedAt = updated_at,
-    tags = tags.split(TAG_SEPARATOR).filter { it.isNotBlank() },
-    topicId = topic_id
+    tags = tags.split(TAG_SEPARATOR).filter { it.isNotBlank() }
 )

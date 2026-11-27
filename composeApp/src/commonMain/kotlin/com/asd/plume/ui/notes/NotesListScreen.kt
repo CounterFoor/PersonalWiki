@@ -64,29 +64,29 @@ import kotlinx.coroutines.launch
 @Composable
 fun NotesListScreen(
     repository: NoteRepository,
-    topicRepository: TopicRepository,
     onCreateNote: () -> Unit,
     onOpenNote: (String) -> Unit,
     onSelectTab: (Screen) -> Unit
 ) {
     val notes by repository.observeNotes().collectAsState(initial = emptyList())
-    val topics by topicRepository.observeTopics().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var query by rememberSaveable { mutableStateOf("") }
-    var selectedTopicId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedTag by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val visibleNotes = remember(notes, query, selectedTopicId) {
+    // 标签是文档的归类方式：每条笔记可以有多个标签，列表按标签筛选。
+    val allTags = remember(notes) { notes.flatMap { it.tags }.distinct().sorted() }
+    val visibleNotes = remember(notes, query, selectedTag) {
         notes.filter { note ->
-            val topicOk = selectedTopicId == null || note.topicId == selectedTopicId
+            val tagOk = selectedTag == null || selectedTag in note.tags
             val queryOk = query.isBlank() ||
                 note.title.contains(query, ignoreCase = true) ||
                 note.content.contains(query, ignoreCase = true) ||
                 note.tags.any { it.contains(query, ignoreCase = true) }
-            topicOk && queryOk
+            tagOk && queryOk
         }
     }
     val now = remember(notes) { nowMillis() }
-    val tagCount = remember(notes) { notes.flatMap { it.tags }.toSet().size }
+    val tagCount = allTags.size
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -123,24 +123,24 @@ fun NotesListScreen(
                     placeholder = "搜索标题、正文或标签"
                 )
             }
-            item(key = "topics") {
-                ChipRow {
-                    item {
-                        TopicChip(
-                            text = "全部",
-                            selected = selectedTopicId == null,
-                            onClick = { selectedTopicId = null }
-                        )
-                    }
-                    topics.forEach { topic ->
-                        item(key = topic.id) {
+            if (allTags.isNotEmpty()) {
+                item(key = "tags") {
+                    ChipRow {
+                        item {
                             TopicChip(
-                                text = topic.name,
-                                selected = selectedTopicId == topic.id,
-                                onClick = {
-                                    selectedTopicId = if (selectedTopicId == topic.id) null else topic.id
-                                }
+                                text = "全部",
+                                selected = selectedTag == null,
+                                onClick = { selectedTag = null }
                             )
+                        }
+                        allTags.forEach { tag ->
+                            item(key = tag) {
+                                TopicChip(
+                                    text = "#$tag",
+                                    selected = selectedTag == tag,
+                                    onClick = { selectedTag = if (selectedTag == tag) null else tag }
+                                )
+                            }
                         }
                     }
                 }
@@ -172,7 +172,6 @@ fun NotesListScreen(
                 items(visibleNotes, key = { it.id }) { note ->
                     NoteCard(
                         note = note,
-                        topicName = topics.firstOrNull { it.id == note.topicId }?.name,
                         now = now,
                         onOpen = { onOpenNote(note.id) },
                         onDelete = { scope.launch { repository.delete(note.id) } }
@@ -208,7 +207,7 @@ private fun CreateNoteFab(onClick: () -> Unit) {
 @Composable
 private fun NoteCard(
     note: Note,
-    topicName: String?,
+
     now: Long,
     onOpen: () -> Unit,
     onDelete: () -> Unit
@@ -267,14 +266,7 @@ private fun NoteCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
                 ) {
-                    if (topicName != null) {
-                        TagPill(
-                            text = topicName,
-                            container = scheme.secondaryContainer,
-                            content = scheme.onSecondaryContainer
-                        )
-                    }
-                    note.tags.take(3 - if (topicName != null) 1 else 0).forEach { tag -> TagPill(text = "#$tag") }
+                    note.tags.take(3).forEach { tag -> TagPill(text = "#$tag") }
                     Spacer(modifier = Modifier.weight(1f))
                     AppIcon(
                         kind = AppIconKind.Clock,

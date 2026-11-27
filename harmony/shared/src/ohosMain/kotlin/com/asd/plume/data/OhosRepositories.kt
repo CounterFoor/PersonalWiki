@@ -76,7 +76,7 @@ class FileNoteRepository(
     private fun persist() {
         val rows = notes.value.map { note ->
             listOf(note.id, note.title, note.content, note.updatedAt.toString(),
-                note.tags.joinToString(","), note.topicId.orEmpty())
+                note.tags.joinToString(","))
         }
         OhosStorage.write(NOTES_FILE, Records.encode(rows))
     }
@@ -97,8 +97,7 @@ class FileNoteRepository(
                 title = row[1],
                 content = row[2],
                 updatedAt = row[3].toLongOrNull() ?: 0L,
-                tags = row[4].split(",").filter { it.isNotBlank() },
-                topicId = row.getOrNull(5)?.takeIf { it.isNotBlank() }
+                tags = row[4].split(",").filter { it.isNotBlank() }
             )
         }.sortedByDescending { it.updatedAt }
     }
@@ -106,7 +105,7 @@ class FileNoteRepository(
     private fun notesSeed(initial: List<Note>) {
         val rows = initial.map { note ->
             listOf(note.id, note.title, note.content, note.updatedAt.toString(),
-                note.tags.joinToString(","), note.topicId.orEmpty())
+                note.tags.joinToString(","))
         }
         OhosStorage.write(NOTES_FILE, Records.encode(rows))
     }
@@ -120,12 +119,12 @@ class FileTopicRepository : TopicRepository {
 
     override fun observeTopics(): Flow<List<Topic>> = topics.asStateFlow()
 
-    override suspend fun ensure(name: String): Topic = withContext(Dispatchers.Default) {
+    override suspend fun ensure(name: String, description: String): Topic = withContext(Dispatchers.Default) {
         val trimmed = name.trim()
-        require(trimmed.isNotEmpty()) { "话题名不能为空" }
+        require(trimmed.isNotEmpty()) { "知识网络名不能为空" }
         topics.value.firstOrNull { it.name.equals(trimmed, ignoreCase = true) }?.let { return@withContext it }
         val created = nowMillis()
-        val topic = Topic(id = "topic-$created", name = trimmed, createdAt = created)
+        val topic = Topic(id = "topic-$created", name = trimmed, description = description.trim(), createdAt = created)
         topics.update { (it + topic).sortedBy { item -> item.name } }
         persist()
         topic
@@ -144,7 +143,7 @@ class FileTopicRepository : TopicRepository {
     }
 
     private fun persist() {
-        val rows = topics.value.map { listOf(it.id, it.name, it.createdAt.toString()) }
+        val rows = topics.value.map { listOf(it.id, it.name, it.description, it.createdAt.toString()) }
         OhosStorage.write(TOPICS_FILE, Records.encode(rows))
     }
 
@@ -154,16 +153,19 @@ class FileTopicRepository : TopicRepository {
             val seed = SampleTopics
             OhosStorage.write(
                 TOPICS_FILE,
-                Records.encode(seed.map { listOf(it.id, it.name, it.createdAt.toString()) })
+                Records.encode(seed.map { listOf(it.id, it.name, it.description, it.createdAt.toString()) })
             )
             return seed
         }
         return rows.mapNotNull { row ->
             if (row.size < 3) return@mapNotNull null
+            // 旧记录是 3 列（id/name/createdAt），新记录是 4 列（多了 description）
+            val hasDescription = row.size >= 4
             Topic(
                 id = row[0],
                 name = row[1],
-                createdAt = row[2].toLongOrNull() ?: 0L
+                description = if (hasDescription) row[2] else "",
+                createdAt = (if (hasDescription) row[3] else row[2]).toLongOrNull() ?: 0L
             )
         }.sortedBy { it.name }
     }
