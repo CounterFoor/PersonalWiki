@@ -1,21 +1,22 @@
-# 话题（Topic）体系
+# 知识网络（Topic）与文档标签（Tag）
 
-> 需求来源：用户反馈第 8 条——「支持百科根据话题进行区分，并在笔记里可以设置为已有的话题，并且支持创建话题」。
+> 需求来源：用户反馈第 8 条与后续规格纠正——「我之前所述的 topic，是指一个知识网络对应一个 topic，一份文档应该对应多个 tag，你应该将文档对应的 tag 理解成 topic，这是规格错误需要修改」。
 
 ## 目标
 
-- 用一层轻量的「话题」把笔记与百科页归拢成主题簇，而不是只靠标签。
-- 话题是**本地元数据**，不写进 markdown 正文，也不改变已有页面的引用语义（引用图仍由脚注与跨页链接决定）。
-- 允许用户在笔记里选已有话题、在笔记里新建话题、在百科页给页面改归属。
+- **Topic = 知识网络**：一个独立的图谱空间，用来隔离互不相干的知识域（例如「学习方法论」「产品设计」）。
+- **Tag = 文档标签**：一份文档（百科页或笔记）可以挂多个标签，标签是检索与聚合的主手段。
+- 两者分工明确：网络决定「在哪个图里」，标签决定「是什么内容」。
 
 ## 用户可见行为
 
 | 位置 | 行为 |
 | --- | --- |
-| 笔记列表 | 搜索框下方出现话题筛选行：`全部` + 各话题；点击即过滤；卡片上话题胶囊排在标签之前 |
-| 笔记编辑 | 标题下方一行话题胶囊：`未分类` / 各话题 / `+ 新建话题`；点 `+ 新建话题` 弹对话框输入名字，创建后自动选中 |
-| 百科列表 | 按话题分组（`实践`、`方法`…），没有话题的页面归到 `未分类`；总览页始终作为枢纽卡单独展示 |
-| 百科详情 | 标签行下方同样有话题胶囊，点击即写入该页归属，再点一次取消回「未分类」 |
+| 笔记列表 | 搜索框下方是**标签**筛选行（`全部` + `#标签`）；卡片最多显示 3 个标签胶囊 |
+| 笔记编辑 | 正文上方一行标签输入（Tag 图标 + 文本框），逗号分隔多个标签，保存时去重去 `#` |
+| 百科列表 | 两行筛选：第一行**知识网络**（`全部网络` + 各网络 + `+ 新建网络`），第二行**标签**（`全部标签` + `#标签`）；按「网络 ∩ 标签」过滤后按更新时间倒序；卡片显示日期、路径与最多 3 个标签 |
+| 百科详情 | 标签行下方是知识网络选择行（`未归属` + 各网络），点击写入归属，再点一次取消 |
+| 知识网络页 | 顶栏「3D」按钮进入沉浸式立方体视图（见 `wiki-orbit-3d.md`） |
 
 ## 代码设计
 
@@ -23,60 +24,57 @@
 
 | 文件 | 内容 |
 | --- | --- |
-| `composeApp/src/commonMain/kotlin/com/asd/plume/domain/Topic.kt` | `data class Topic(id, name, createdAt)`；`interface TopicRepository { observeTopics(); ensure(name); rename(id,name); delete(id) }` |
-| `domain/Note.kt` | 新增 `val topicId: String? = null`（`null` = 未分类） |
-| `wiki/WikiModels.kt` | `WikiPage` 新增 `val topicId: String? = null` |
+| `composeApp/src/commonMain/kotlin/com/asd/plume/domain/Topic.kt` | `data class Topic(id, name, description: String = "", createdAt: Long = 0L)`；`interface TopicRepository { observeTopics(); suspend fun ensure(name, description = ""): Topic; suspend fun rename(id, name); suspend fun delete(id) }` |
+| `domain/Note.kt` | `data class Note(id, title, content, updatedAt, tags: List<String>)`——**没有 topicId**，笔记只靠标签归类 |
+| `wiki/WikiModels.kt` | `WikiPage` 保留 `topicId: String?`（所属知识网络，`null` = 未归属）与 `tags: List<String>`（frontmatter 的 `tags`） |
 
-`ensure(name)` 的语义是「按名字取或创建」：忽略大小写去重，返回已有或新建的 `Topic`，这样 UI 不需要先查再插。
+`ensure(name, description)` 是「按名字取或创建」：忽略大小写去重，返回已有或新建的网络。
 
 ### 存储层
 
 | 文件 | 说明 |
 | --- | --- |
-| `sqliteMain/sqldelight/com/asd/plume/db/Topic.sq` | `topic(id TEXT PK, name TEXT NOT NULL, created_at INTEGER NOT NULL)` + 唯一索引 `topic_name`；查询 `selectAll` / `selectByName` / `countAll` / `insertOrReplace` / `deleteById` |
-| `sqliteMain/sqldelight/.../Note.sq` | 新增 `topic_id TEXT` 列，`insertOrReplace` 带该列 |
-| `sqliteMain/sqldelight/.../Wiki.sq` | `wiki_page` 新增 `topic_id TEXT`，新增 `updatePageTopic: UPDATE wiki_page SET topic_id = ? WHERE path = ?` |
-| `sqliteMain/.../data/SqlDelightTopicRepository.kt` | `SqlDelightTopicRepository(driver)`，`init { seedIfEmpty(); topics.value = readAll() }`，写操作走 `Dispatchers.Default` |
-| `sqliteMain/.../data/SchemaUpgrade.kt` | 老库升级：`CREATE TABLE IF NOT EXISTS topic(...)` + 用 `PRAGMA table_info` 判断后 `ALTER TABLE note/wiki_page ADD COLUMN topic_id TEXT`。**`Schema.create` 只在首启执行，旧库不会自动补列**，所以三端容器都要调 `SchemaUpgrade.ensure(driver)` |
-| `harmony/shared/src/ohosMain/.../data/OhosRepositories.kt` | 鸿蒙侧 `FileTopicRepository` 读写 `topics.rec`（见 `harmony-persistence.md`） |
+| `sqliteMain/sqldelight/com/asd/plume/db/Topic.sq` | `topic(id TEXT PK, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL)` + 唯一索引 `topic_name` |
+| `sqliteMain/sqldelight/.../Wiki.sq` | `wiki_page.topic_id` 继续承载「所属知识网络」；`updatePageTopic` 写入归属 |
+| `sqliteMain/sqldelight/.../Note.sq` | 保留历史 `topic_id` 列但**不再使用**（写入 `null`），避免老库迁移破坏 |
+| `sqliteMain/.../data/SqlDelightTopicRepository.kt` | 读写 `description`；`init { seedIfEmpty(); reload() }` |
+| `sqliteMain/.../data/SchemaUpgrade.kt` | 幂等补表补列：`topic.description` 经 `PRAGMA table_info` 判断后 `ALTER TABLE`；`note.topic_id` / `wiki_page.topic_id` 保持兼容 |
+| `harmony/shared/src/ohosMain/.../data/OhosRepositories.kt` | 鸿蒙记录文件同步 4 列 topic；读取兼容旧 3 列（`hasDescription = row.size >= 4`） |
 
-### UI 层
+### 表现层
 
-| 文件 | 说明 |
+| 文件 | 变化 |
 | --- | --- |
-| `ui/components/Common.kt` | `TopicChip(text, selected, onClick, modifier, leading)`（选中态切 `primary`，未选中 `surfaceContainerHigh`，圆角 50）；`ChipRow { }`（`LazyRow` + `spacedBy(8.dp)`，供各屏复用） |
-| `ui/notes/NotesListScreen.kt` | 收集 `topics`，`selectedTopicId` 用 `rememberSaveable` 记住；过滤条件 `topicOk && queryOk`；`NoteCard` 显示话题胶囊 |
-| `ui/note/NoteEditorScreen.kt` | 话题行 + `AlertDialog` 新建话题（`topicRepository.ensure(name)` 后选中返回的 id） |
-| `ui/wiki/WikiListScreen.kt` | `buildList { topics.forEach { … }; 未归属 → "未分类" }` 生成分组 |
-| `ui/wiki/WikiPageScreen.kt` | 话题胶囊调用 `repository.setPageTopic(path, topicId)` |
-| `ui/wiki/WikiRepository.kt` | 接口新增 `suspend fun setPageTopic(path: String, topicId: String?)` |
+| `ui/notes/NotesListScreen.kt` | 标签筛选（`selectedTag`），卡片展示标签；不再接收 `topicRepository` |
+| `ui/note/NoteEditorScreen.kt` | 标签输入行 + `parseTags(raw)`（中英文逗号切分、去 `#`、去空、去重） |
+| `ui/wiki/WikiListScreen.kt` | 网络 chips + 标签 chips 两级筛选；`+ 新建网络` 对话框；`PageCard` 展示标签；`onOpenOrbit` 进入 3D |
+| `ui/wiki/WikiPageScreen.kt` | 「知识网络」选择行 |
+| `ui/wiki/WikiOrbitScreen.kt` | 3D 沉浸式视图（见 `wiki-orbit-3d.md`） |
 
 ## 数据流
 
 ```
-用户点话题胶囊
-      │
-      ▼
-NoteEditorScreen / WikiPageScreen
-      │  topicRepository.ensure(name)  ── 新建
-      │  repository.setPageTopic(path, id)
-      ▼
-SqlDelightTopicRepository / SqlDelightWikiRepository
-      │  topic 表 / wiki_page.topic_id
-      ▼
-StateFlow<List<Topic>> / StateFlow<List<WikiPage>>
-      ▼
-列表按话题分组、卡片显示话题胶囊
+WikiPage.topicId ─┐
+                  ├─→ 百科列表：网络筛选 → 标签筛选 → 按 updatedAt 倒序
+WikiPage.tags  ───┘
+
+Note.tags ────────→ 笔记列表：标签筛选项 = 所有笔记 tags 的并集去重
+
+TopicRepository.observeTopics() ─→ 网络 chips / 新建网络 / 详情页归属 / 3D 标题
 ```
 
 ## 边界与未实现
 
-- 话题暂不支持重命名/删除的 UI（仓储层已有 `rename`/`delete`，接口留好）。
-- 删除话题不会清空引用了它的话题 id；当前实现会表现为「未分类」，因为分组时找不到匹配的 `Topic`。
-- 话题不参与引用图，也不影响 lint / 搜索排序。
+- 标签没有独立管理页（重命名/合并需逐篇改），也没有标签颜色。
+- 页面可在详情页随时换网络或回到「未归属」；网络本身没有独立开关。
+- 笔记与百科页的标签**尚未互相引用**（同名 `#方法` 不构成跨类型关系）。
+- 鸿蒙端记录文件是「全量覆盖写」，网络/标签数量上千时需要换成增量写。
 
 ## 验证方式
 
-- `:composeApp:desktopTest`：`SqlDelightWikiRepositoryTest` 覆盖页面写入与删除后的边变化；话题列经 `SchemaUpgrade` 在旧库上补齐。
-- 桌面实跑：新建话题 → 笔记归属 → 列表分组切换。
-- 鸿蒙实跑（模拟器）：笔记列表出现 `全部/实践/方法/阅读`，编辑页可切话题，重启应用后归属仍在（写入 `topics.rec` / `notes.rec`）。
+| 项 | 方式 |
+| --- | --- |
+| 语义正确性 | `:composeApp:desktopTest` 46 例（仓储、检索、lint、graph 均按「网络 + 标签」模型工作） |
+| 三端编译 | `:androidApp:assembleDebug`、`harmony/:shared:compileKotlinOhosArm64` |
+| 交互 | 桌面 `PLUME_START=wiki` 与 `PLUME_START=orbit` 截图 |
+| 迁移 | 老库（缺 `topic.description`）启动后自动补列，数据不丢 |

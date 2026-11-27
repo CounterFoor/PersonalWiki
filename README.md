@@ -224,7 +224,7 @@ hdc.exe -t 127.0.0.1:5555 install harmonyApp\entry\build\default\outputs\default
 hdc.exe -t 127.0.0.1:5555 shell "aa start -a EntryAbility -b com.asd.plume.app"
 ```
 
-运行结果（1280×2832）：笔记列表、百科列表（按话题分组 + 图谱/体检入口）、百科详情（含「分享本页」）、设置页（含华为账号分组）、
+运行结果（1280×2832）：笔记列表、百科列表（按知识网络与标签筛选 + 3D/图谱/体检入口）、百科详情（含「分享本页」）、设置页（含华为账号分组）、
 笔记编辑（话题胶囊 + 字数）均正常，截图见 `docs/screenshots/harmony-*.jpeg`。模拟器镜像对未签名 HAP 不做校验，所以**签名不是本地跑通的前置条件**；
 上真机 / 分发仍需在 DevEco 登录华为账号后走 *Automatically generate signature*。
 
@@ -257,7 +257,11 @@ hdc.exe -t 127.0.0.1:5555 shell "aa start -a EntryAbility -b com.asd.plume.app"
   驱动与库文件位置见 [docs/architecture.md](docs/architecture.md#3-数据层)；`sqliteMain` 独立源集，鸿蒙构建不受影响
 - ✅ 鸿蒙持久化：SQLDelight 无 ohos 产物，改为应用沙箱记录文件（`OhosStorage` + 四个 `File*Repository`），重启不丢；
   见 [docs/features/harmony-persistence.md](docs/features/harmony-persistence.md)
-- ✅ 话题体系：笔记与百科页都可归入话题，支持新建话题、按话题筛选与分组；见 [docs/features/topics.md](docs/features/topics.md)
+- ✅ 知识网络与标签：`Topic` 表示一个知识网络（一个图谱空间），文档（百科页 / 笔记）用多个 `tag` 归类；
+  百科列表支持「网络 ∩ 标签」两级筛选与新建网络，笔记列表按标签筛选；见 [docs/features/topics.md](docs/features/topics.md)
+- ✅ 3D 沉浸视图：知识网络进入可旋转的立方体视图（26 个壳点布点、引用边、点节点直达文档、空闲自转），
+  Compose Canvas 手写透视管线，三端共用；见 [docs/features/wiki-orbit-3d.md](docs/features/wiki-orbit-3d.md)，
+  截图 `docs/screenshots/desktop-wiki-orbit.png`
 - ✅ 系统能力（鸿蒙）：系统分享（Share Kit，面板已验证）、华为账号（Account Kit）登录态、侧滑返回回上层、系统栏配色跟随主题；
   见 [docs/features/harmony-system-integration.md](docs/features/harmony-system-integration.md)
 - ⏳ 后续：全文搜索、标签体系、Markdown 编辑预览、云同步
