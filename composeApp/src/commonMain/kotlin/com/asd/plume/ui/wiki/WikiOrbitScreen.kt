@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -130,6 +131,9 @@ fun WikiOrbitScreen(
                 }
             }
             val byPath = remember(projected) { projected.associateBy { it.node.path } }
+            // 点击命中：projected 每帧都在变（自转），key 用 Unit，通过 rememberUpdatedState 读最新值，
+            // 否则 pointerInput 会被反复重建，点击永远无法完成。
+            val latestProjected = rememberUpdatedState(projected)
 
             Canvas(
                 modifier = Modifier
@@ -145,13 +149,14 @@ fun WikiOrbitScreen(
                             pitch = (pitch + drag.y * 0.006f).coerceIn(-1.1f, 1.1f)
                         }
                     }
-                    .pointerInput(projected) {
+                    .pointerInput(Unit) {
                         detectTapGestures { tap ->
                             val threshold = 44.dp.toPx()
-                            projected
-                                .minByOrNull { (it.center - tap).getDistance() }
-                                ?.takeIf { (it.center - tap).getDistance() <= threshold }
-                                ?.let { onOpenPage(it.node.path) }
+                            val nodes = latestProjected.value
+                            val hit = nodes.minByOrNull { (it.center - tap).getDistance() }
+                            if (hit != null && (hit.center - tap).getDistance() <= threshold) {
+                                onOpenPage(hit.node.path)
+                            }
                         }
                     }
             ) {
