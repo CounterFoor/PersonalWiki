@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,12 +18,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,11 +39,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.asd.plume.domain.Topic
 import com.asd.plume.domain.TopicRepository
 import com.asd.plume.navigation.Screen
 import com.asd.plume.ui.components.AppBadge
@@ -87,6 +94,7 @@ fun WikiListScreen(
     var selectedTag by rememberSaveable { mutableStateOf<String?>(null) }
     var showNewNetwork by remember { mutableStateOf(false) }
     var newNetworkName by remember { mutableStateOf("") }
+    var showNetworkPicker by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     val hits = remember(query, pages, graph) {
@@ -94,6 +102,32 @@ fun WikiListScreen(
     }
     val overview = pages.firstOrNull { it.kind == PageKind.Overview }
     val sourceCount = graph.nodes.count { it.sourceKind == SourceKind.Source }
+
+    // 知识网络展示与筛选：第一行只放「最近使用」的 3 个网络 + 全量入口，
+    // 网络一多时靠底部抽屉（搜索 + 全量列表）来找，避免横向 chips 滑不动。
+    val docPages = remember(pages) { pages.filter { it.kind != PageKind.Overview } }
+    val pagesPerNetwork = remember(docPages) { docPages.groupingBy { it.topicId }.eachCount() }
+    val unassignedCount = pagesPerNetwork[null] ?: 0
+    val recentTopics = remember(topics, docPages) { recentNetworks(topics, docPages, limit = 3) }
+    val selectedTopic = topics.firstOrNull { it.id == selectedTopicId }
+    val selectedIsUnassigned = selectedTopicId == UnassignedNetworkId
+    val selectedIsRecent = selectedTopic != null && recentTopics.any { it.id == selectedTopic.id }
+    // 全量入口的文案跟着当前选中态走：选中不在最近列表里的网络时，入口直接显示它的名字。
+    val pickerEntryText = when {
+        selectedIsUnassigned -> "未归属"
+        selectedTopic != null && !selectedIsRecent -> selectedTopic.name
+        else -> "全部网络"
+    }
+    val pickerEntrySelected = selectedIsUnassigned || (selectedTopic != null && !selectedIsRecent)
+
+    // 切换网络时清空标签（与改造前一致）；标签切换则保留网络。
+    val selectNetwork: (String?) -> Unit = { id ->
+        selectedTopicId = id
+        selectedTag = null
+        if (id != null && id != UnassignedNetworkId) {
+            scope.launch { topicRepository.markUsed(id) }
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -118,7 +152,14 @@ fun WikiListScreen(
                     edgeCount = graph.edges.size,
                     onOpenGraph = onOpenGraph,
                     onOpenLint = onOpenLint,
-                    onOpenOrbit = { onOpenOrbit(selectedTopicId) }
+                    onOpenOrbit = {
+                        // 「未归属」不是真正的网络，进 3D 时按「全部网络」处理
+                        val topicForOrbit = selectedTopicId.takeIf { it != UnassignedNetworkId }
+                        if (topicForOrbit != null) {
+                            scope.launch { topicRepository.markUsed(topicForOrbit) }
+                        }
+                        onOpenOrbit(topicForOrbit)
+                    }
                 )
             }
             item(key = "search") {
@@ -151,74 +192,55 @@ fun WikiListScreen(
                 item(key = "hub") { HubCard(page, onOpenPage) }
             }
 
-            // 知识网络：一个网络 = 一个图谱空间（点右上角 3D 进入沉浸式视图）
+            // 知识网络：一行只放「最近使用」的 3 个 + 全量入口；
+            // 网络再多也从入口进底部抽屉搜索/选择，不再需要横向滑动硬找。
             item(key = "networks") {
-                ChipRow {
-                    item {
-                        TopicChip(
-                            text = "全部网络",
-                            selected = selectedTopicId == null,
-                            onClick = { selectedTopicId = null; selectedTag = null }
-                        )
-                    }
-                    topics.forEach { topic ->
-                        item(key = topic.id) {
-                            TopicChip(
-                                text = topic.name,
-                                selected = selectedTopicId == topic.id,
-                                onClick = {
-                                    selectedTopicId = if (selectedTopicId == topic.id) null else topic.id
-                                    selectedTag = null
-                                }
-                            )
-                        }
-                    }
-                    item {
-                        TopicChip(
-                            text = "+ 新建网络",
-                            selected = false,
-                            onClick = { showNewNetwork = true }
-                        )
-                    }
-                }
+                NetworkFilterRow(
+                    recentTopics = recentTopics,
+                    selectedTopicId = selectedTopicId,
+                    entryText = pickerEntryText,
+                    entrySelected = pickerEntrySelected,
+                    onPickRecent = { topic ->
+                        selectNetwork(if (selectedTopicId == topic.id) null else topic.id)
+                    },
+                    onOpenPicker = { showNetworkPicker = true }
+                )
             }
 
             // 标签：文档的归类方式，一份文档可以有多个标签
             val allTags = pages.flatMap { it.tags }.distinct().sorted()
             if (allTags.isNotEmpty()) {
                 item(key = "tags") {
-                    ChipRow {
-                        item {
-                            TopicChip(
-                                text = "全部标签",
-                                selected = selectedTag == null,
-                                onClick = { selectedTag = null }
-                            )
-                        }
-                        allTags.forEach { tag ->
-                            item(key = "tag-$tag") {
-                                TopicChip(
-                                    text = "#$tag",
-                                    selected = selectedTag == tag,
-                                    onClick = { selectedTag = if (selectedTag == tag) null else tag }
-                                )
-                            }
-                        }
-                    }
+                    TagFilterRow(
+                        allTags = allTags,
+                        selectedTag = selectedTag,
+                        onSelectTag = { tag -> selectedTag = if (selectedTag == tag) null else tag },
+                        onClearTag = { selectedTag = null }
+                    )
                 }
             }
 
-            val body = pages
-                .filter { it.kind != PageKind.Overview }
-                .filter { page -> selectedTopicId == null || page.topicId == selectedTopicId }
+            val body = docPages
+                .filter { page ->
+                    when {
+                        selectedTopicId == null -> true
+                        selectedIsUnassigned -> page.topicId == null
+                        else -> page.topicId == selectedTopicId
+                    }
+                }
                 .filter { page -> selectedTag == null || selectedTag in page.tags }
                 .sortedByDescending { it.updatedAt }
 
             item(key = "header") {
-                val networkName = topics.firstOrNull { it.id == selectedTopicId }?.name
                 SectionHeader(
                     title = buildString {
-                        append(networkName ?: "全部文档")
+                        append(
+                            when {
+                                selectedIsUnassigned -> "未归属文档"
+                                selectedTopic != null -> selectedTopic.name
+                                else -> "全部文档"
+                            }
+                        )
                         if (selectedTag != null) append(" · #").append(selectedTag)
                     },
                     count = body.size,
@@ -248,6 +270,26 @@ fun WikiListScreen(
         }
     }
 
+    if (showNetworkPicker) {
+        NetworkPickerSheet(
+            topics = topics,
+            selectedTopicId = selectedTopicId,
+            totalCount = docPages.size,
+            unassignedCount = unassignedCount,
+            pagesPerNetwork = pagesPerNetwork,
+            onSelect = { id ->
+                selectNetwork(id)
+                showNetworkPicker = false
+            },
+            onCreateNew = {
+                // 先关抽屉再弹输入框，避免两个模态叠在一起
+                showNetworkPicker = false
+                showNewNetwork = true
+            },
+            onDismiss = { showNetworkPicker = false }
+        )
+    }
+
     if (showNewNetwork) {
         AlertDialog(
             onDismissRequest = { showNewNetwork = false; newNetworkName = "" },
@@ -270,6 +312,8 @@ fun WikiListScreen(
                         newNetworkName = ""
                         scope.launch {
                             val created = topicRepository.ensure(name)
+                            // 新建即最近使用：下一次打开百科页它就在第一行
+                            topicRepository.markUsed(created.id)
                             selectedTopicId = created.id
                             selectedTag = null
                         }
@@ -280,6 +324,271 @@ fun WikiListScreen(
                 TextButton(onClick = { showNewNetwork = false; newNetworkName = "" }) { Text("取消") }
             }
         )
+    }
+}
+
+/** 「未归属」不是真正的知识网络：用一个不会与网络 id 冲突的哨兵表示。 */
+internal const val UnassignedNetworkId = "__unassigned__"
+
+/**
+ * 最近使用的 [limit] 个知识网络。
+ *
+ * 排序键取「最近打开时间」与「该网络下页面最近更新时间」的较大者：
+ * - 最近打开：用户选中网络 / 新建网络 / 进入 3D 时写入 [Topic.lastUsedAt]（SQLDelight 持久化）；
+ * - 最近归属：页面归到该网络后正文更新的时间，由 [WikiPage.updatedAt] 直接推导，无需额外存储。
+ * 两者并列（例如全新安装）时按创建时间倒序，保证顺序稳定。
+ */
+internal fun recentNetworks(topics: List<Topic>, pages: List<WikiPage>, limit: Int = 3): List<Topic> =
+    topics
+        .map { topic ->
+            val latestPageAt = pages.filter { it.topicId == topic.id }.maxOfOrNull { it.updatedAt } ?: 0L
+            topic to maxOf(topic.lastUsedAt, latestPageAt)
+        }
+        .sortedWith(
+            compareByDescending<Pair<Topic, Long>> { it.second }
+                .thenByDescending { it.first.createdAt }
+                .thenBy { it.first.name }
+        )
+        .take(limit)
+        .map { it.first }
+
+/** 全量网络选择抽屉：搜索 + 按名称排序的完整列表 + 未归属 + 新建入口。 */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun NetworkPickerSheet(
+    topics: List<Topic>,
+    selectedTopicId: String?,
+    totalCount: Int,
+    unassignedCount: Int,
+    pagesPerNetwork: Map<String?, Int>,
+    onSelect: (String?) -> Unit,
+    onCreateNew: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var query by remember { mutableStateOf("") }
+    val sortedTopics = remember(topics) { topics.sortedBy { it.name } }
+    val filteredTopics = remember(sortedTopics, query) {
+        val keyword = query.trim()
+        if (keyword.isEmpty()) {
+            sortedTopics
+        } else {
+            sortedTopics.filter {
+                it.name.contains(keyword, ignoreCase = true) ||
+                    it.description.contains(keyword, ignoreCase = true)
+            }
+        }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.lg)
+                .padding(bottom = Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "选择知识网络",
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = "${topics.size} 个网络",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            PillSearchField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = "搜索网络名称或描述"
+            )
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 460.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                item(key = "all-networks") {
+                    NetworkOptionRow(
+                        title = "全部网络",
+                        meta = "共 $totalCount 篇文档",
+                        selected = selectedTopicId == null,
+                        onClick = { onSelect(null) }
+                    )
+                }
+                item(key = "unassigned") {
+                    NetworkOptionRow(
+                        title = "未归属",
+                        meta = "还没归到网络的 $unassignedCount 篇文档",
+                        selected = selectedTopicId == UnassignedNetworkId,
+                        onClick = { onSelect(UnassignedNetworkId) }
+                    )
+                }
+                item(key = "divider") {
+                    Hairline(modifier = Modifier.padding(vertical = Spacing.xs))
+                }
+                if (filteredTopics.isEmpty()) {
+                    item(key = "empty") {
+                        Text(
+                            text = if (topics.isEmpty()) "还没有知识网络，点下面新建一个" else "没有匹配的网络",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = Spacing.sm)
+                        )
+                    }
+                } else {
+                    items(filteredTopics, key = { it.id }) { topic ->
+                        NetworkOptionRow(
+                            title = topic.name,
+                            meta = buildString {
+                                append(pagesPerNetwork[topic.id] ?: 0).append(" 篇文档")
+                                if (topic.description.isNotBlank()) {
+                                    append(" · ").append(topic.description)
+                                }
+                            },
+                            selected = selectedTopicId == topic.id,
+                            onClick = { onSelect(topic.id) }
+                        )
+                    }
+                }
+                item(key = "create") {
+                    Surface(
+                        onClick = onCreateNew,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(Radius.md),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.md),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                        ) {
+                            AppIcon(
+                                kind = AppIconKind.Plus,
+                                size = IconSize.sm,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "新建网络",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 抽屉里的一行网络选项：单选框表达当前选中态，副标题给文档数（+ 网络描述）。 */
+@Composable
+private fun NetworkOptionRow(
+    title: String,
+    meta: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(Radius.md),
+        color = if (selected) scheme.secondaryContainer else Color.Transparent
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+        ) {
+            RadioButton(selected = selected, onClick = null)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = if (selected) scheme.onSecondaryContainer else scheme.onSurface
+                )
+                Text(
+                    text = meta,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    color = if (selected) {
+                        scheme.onSecondaryContainer.copy(alpha = 0.8f)
+                    } else {
+                        scheme.onSurfaceVariant
+                    }
+                )
+            }
+        }
+    }
+}
+
+/** 第一行筛选：最近使用的知识网络 + 全量入口。抽成独立 composable，供桌面渲染截图复用。 */
+@Composable
+internal fun NetworkFilterRow(
+    recentTopics: List<Topic>,
+    selectedTopicId: String?,
+    entryText: String,
+    entrySelected: Boolean,
+    onPickRecent: (Topic) -> Unit,
+    onOpenPicker: () -> Unit
+) {
+    ChipRow {
+        recentTopics.forEach { topic ->
+            item(key = "recent-${topic.id}") {
+                TopicChip(
+                    text = topic.name,
+                    selected = selectedTopicId == topic.id,
+                    onClick = { onPickRecent(topic) }
+                )
+            }
+        }
+        item(key = "all-networks") {
+            TopicChip(
+                text = entryText,
+                selected = entrySelected,
+                onClick = onOpenPicker
+            )
+        }
+    }
+}
+
+/** 第二行筛选：标签（全部标签 + 每个 #标签）。 */
+@Composable
+internal fun TagFilterRow(
+    allTags: List<String>,
+    selectedTag: String?,
+    onSelectTag: (String) -> Unit,
+    onClearTag: () -> Unit
+) {
+    if (allTags.isEmpty()) return
+    ChipRow {
+        item {
+            TopicChip(
+                text = "全部标签",
+                selected = selectedTag == null,
+                onClick = onClearTag
+            )
+        }
+        allTags.forEach { tag ->
+            item(key = "tag-$tag") {
+                TopicChip(
+                    text = "#$tag",
+                    selected = selectedTag == tag,
+                    onClick = { onSelectTag(tag) }
+                )
+            }
+        }
     }
 }
 

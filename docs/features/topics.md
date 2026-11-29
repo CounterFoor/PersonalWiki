@@ -14,7 +14,7 @@
 | --- | --- |
 | 笔记列表 | 搜索框下方是**标签**筛选行（`全部` + `#标签`）；卡片最多显示 3 个标签胶囊 |
 | 笔记编辑 | 正文上方一行标签输入（Tag 图标 + 文本框），逗号分隔多个标签，保存时去重去 `#` |
-| 百科列表 | 两行筛选：第一行**知识网络**（`全部网络` + 各网络 + `+ 新建网络`），第二行**标签**（`全部标签` + `#标签`）；按「网络 ∩ 标签」过滤后按更新时间倒序；卡片显示日期、路径与最多 3 个标签 |
+| 百科列表 | 两行筛选：第一行是**最近使用**的 3 个知识网络 + 「全部网络」入口（点击打开全量选择抽屉：搜索框、按名称排序的完整网络列表、当前选中态、`未归属`、`+ 新建网络`），第二行**标签**（`全部标签` + `#标签`）；按「网络 ∩ 标签」过滤后按更新时间倒序；卡片显示日期、路径与最多 3 个标签 |
 | 百科详情 | 标签行下方是知识网络选择行（`未归属` + 各网络），点击写入归属，再点一次取消 |
 | 知识网络页 | 顶栏「3D」按钮进入沉浸式立方体视图（见 `wiki-orbit-3d.md`） |
 
@@ -24,7 +24,7 @@
 
 | 文件 | 内容 |
 | --- | --- |
-| `composeApp/src/commonMain/kotlin/com/asd/plume/domain/Topic.kt` | `data class Topic(id, name, description: String = "", createdAt: Long = 0L)`；`interface TopicRepository { observeTopics(); suspend fun ensure(name, description = ""): Topic; suspend fun rename(id, name); suspend fun delete(id) }` |
+| `composeApp/src/commonMain/kotlin/com/asd/plume/domain/Topic.kt` | `data class Topic(id, name, description: String = "", createdAt: Long = 0L, lastUsedAt: Long = 0L)`；`interface TopicRepository { observeTopics(); suspend fun ensure(name, description = ""): Topic; suspend fun rename(id, name); suspend fun delete(id); suspend fun markUsed(id) }`——`lastUsedAt` 供「最近使用」排序，`markUsed` 在选中网络 / 新建网络 / 进入 3D / 详情页归属时写入 |
 | `domain/Note.kt` | `data class Note(id, title, content, updatedAt, tags: List<String>)`——**没有 topicId**，笔记只靠标签归类 |
 | `wiki/WikiModels.kt` | `WikiPage` 保留 `topicId: String?`（所属知识网络，`null` = 未归属）与 `tags: List<String>`（frontmatter 的 `tags`） |
 
@@ -34,12 +34,12 @@
 
 | 文件 | 说明 |
 | --- | --- |
-| `sqliteMain/sqldelight/com/asd/plume/db/Topic.sq` | `topic(id TEXT PK, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL)` + 唯一索引 `topic_name` |
+| `sqliteMain/sqldelight/com/asd/plume/db/Topic.sq` | `topic(id TEXT PK, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, last_used_at INTEGER NOT NULL DEFAULT 0)` + 唯一索引 `topic_name`；`markUsed` 更新最近打开时间 |
 | `sqliteMain/sqldelight/.../Wiki.sq` | `wiki_page.topic_id` 继续承载「所属知识网络」；`updatePageTopic` 写入归属 |
 | `sqliteMain/sqldelight/.../Note.sq` | 保留历史 `topic_id` 列但**不再使用**（写入 `null`），避免老库迁移破坏 |
-| `sqliteMain/.../data/SqlDelightTopicRepository.kt` | 读写 `description`；`init { seedIfEmpty(); reload() }` |
-| `sqliteMain/.../data/SchemaUpgrade.kt` | 幂等补表补列：`topic.description` 经 `PRAGMA table_info` 判断后 `ALTER TABLE`；`note.topic_id` / `wiki_page.topic_id` 保持兼容 |
-| `harmony/shared/src/ohosMain/.../data/OhosRepositories.kt` | 鸿蒙记录文件同步 4 列 topic；读取兼容旧 3 列（`hasDescription = row.size >= 4`） |
+| `sqliteMain/.../data/SqlDelightTopicRepository.kt` | 读写 `description` 与 `last_used_at`；`init { seedIfEmpty(); reload() }`；`markUsed` 落库后刷新 flow |
+| `sqliteMain/.../data/SchemaUpgrade.kt` | 幂等补表补列：`topic.description`、`topic.last_used_at` 经 `PRAGMA table_info` 判断后 `ALTER TABLE`；`note.topic_id` / `wiki_page.topic_id` 保持兼容 |
+| `harmony/shared/src/ohosMain/.../data/OhosRepositories.kt` | 鸿蒙记录文件同步 5 列 topic（新增 `lastUsedAt`）；读取兼容旧 3/4 列（缺列时 `lastUsedAt = 0L`） |
 
 ### 表现层
 
@@ -47,7 +47,7 @@
 | --- | --- |
 | `ui/notes/NotesListScreen.kt` | 标签筛选（`selectedTag`），卡片展示标签；不再接收 `topicRepository` |
 | `ui/note/NoteEditorScreen.kt` | 标签输入行 + `parseTags(raw)`（中英文逗号切分、去 `#`、去空、去重） |
-| `ui/wiki/WikiListScreen.kt` | 网络 chips + 标签 chips 两级筛选；`+ 新建网络` 对话框；`PageCard` 展示标签；`onOpenOrbit` 进入 3D |
+| `ui/wiki/WikiListScreen.kt` | 第一行「最近使用」3 个网络 + 「全部网络」入口（`NetworkPickerSheet` 抽屉：搜索 / 全量按名排序 / 选中态 / 未归属 / 新建）；第二行标签 chips；`+ 新建网络` 对话框；`PageCard` 展示标签；`onOpenOrbit` 进入 3D |
 | `ui/wiki/WikiPageScreen.kt` | 「知识网络」选择行 |
 | `ui/wiki/WikiOrbitScreen.kt` | 3D 沉浸式视图（见 `wiki-orbit-3d.md`） |
 
@@ -61,6 +61,8 @@ WikiPage.tags  ───┘
 Note.tags ────────→ 笔记列表：标签筛选项 = 所有笔记 tags 的并集去重
 
 TopicRepository.observeTopics() ─→ 网络 chips / 新建网络 / 详情页归属 / 3D 标题
+
+Topic.lastUsedAt + WikiPage.updatedAt ─→ 最近使用前 3 个网络（其余经「全部网络」抽屉选择）
 ```
 
 ## 边界与未实现

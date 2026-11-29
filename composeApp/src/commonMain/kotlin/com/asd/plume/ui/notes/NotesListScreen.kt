@@ -101,14 +101,16 @@ fun NotesListScreen(
                 start = Spacing.screenHorizontal,
                 end = Spacing.screenHorizontal,
                 top = Spacing.md,
-                bottom = Spacing.listBottom
+                // 底部导航栏的占位已经由 Scaffold 的 innerPadding 给出；
+                // 这里只留一个小间距，最后一张卡片直接贴在导航栏上方，不再留 FAB 的整块空白。
+                bottom = Spacing.md
             ),
             verticalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
             item(key = "hero") {
                 HeroHeader(
                     title = "羽记",
-                    subtitle = "笔记与百科放在一处：记录、引用、再连成网。",
+                    subtitle = "知识，连接成网。",
                     stats = listOf(
                         notes.size.toString() to "条笔记",
                         tagCount.toString() to "个标签",

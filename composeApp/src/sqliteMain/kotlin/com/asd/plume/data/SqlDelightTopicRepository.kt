@@ -39,12 +39,18 @@ class SqlDelightTopicRepository(driver: SqlDriver) : TopicRepository {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return@withContext
         val existing = readAll().firstOrNull { it.id == id } ?: return@withContext
-        queries.insertOrReplace(existing.id, trimmed, existing.description, existing.createdAt)
+        // 用 UPDATE 而不是 INSERT OR REPLACE：改名不能把最近使用时间重置为 0
+        queries.rename(trimmed, existing.id)
         topics.value = readAll()
     }
 
     override suspend fun delete(id: String) = withContext(Dispatchers.Default) {
         queries.deleteById(id)
+        topics.value = readAll()
+    }
+
+    override suspend fun markUsed(id: String) = withContext(Dispatchers.Default) {
+        queries.markUsed(nowMillis(), id)
         topics.value = readAll()
     }
 
@@ -57,4 +63,10 @@ class SqlDelightTopicRepository(driver: SqlDriver) : TopicRepository {
 }
 
 private fun com.asd.plume.db.Topic.toDomain(): Topic =
-    Topic(id = id, name = name, description = description, createdAt = created_at)
+    Topic(
+        id = id,
+        name = name,
+        description = description,
+        createdAt = created_at,
+        lastUsedAt = last_used_at
+    )

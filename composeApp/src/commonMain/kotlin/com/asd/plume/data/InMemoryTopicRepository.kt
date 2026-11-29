@@ -41,6 +41,11 @@ class InMemoryTopicRepository(
     override suspend fun delete(id: String) {
         topics.update { list -> list.filterNot { it.id == id } }
     }
+
+    override suspend fun markUsed(id: String) {
+        val now = nowMillis()
+        topics.update { list -> list.map { if (it.id == id) it.copy(lastUsedAt = now) else it } }
+    }
 }
 
 /** 首次启动的默认知识网络，避免用户面对空列表。 */

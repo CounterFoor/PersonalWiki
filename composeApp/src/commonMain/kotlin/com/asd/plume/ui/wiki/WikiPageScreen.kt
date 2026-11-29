@@ -167,10 +167,10 @@ fun WikiPageScreen(
                             selected = page.topicId == topic.id,
                             onClick = {
                                 scope.launch {
-                                    repository.setPageTopic(
-                                        page.path,
-                                        if (page.topicId == topic.id) null else topic.id
-                                    )
+                                    val newTopicId = if (page.topicId == topic.id) null else topic.id
+                                    repository.setPageTopic(page.path, newTopicId)
+                                    // 「最近归属」也算最近使用：百科列表第一行会优先露出这个网络
+                                    if (newTopicId != null) topicRepository.markUsed(newTopicId)
                                 }
                             }
                         )

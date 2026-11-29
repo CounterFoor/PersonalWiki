@@ -21,7 +21,8 @@ internal object SchemaUpgrade {
             id TEXT NOT NULL PRIMARY KEY,
             name TEXT NOT NULL,
             description TEXT NOT NULL DEFAULT '',
-            created_at INTEGER NOT NULL
+            created_at INTEGER NOT NULL,
+            last_used_at INTEGER NOT NULL DEFAULT 0
         )
         """.trimIndent(),
         "CREATE UNIQUE INDEX IF NOT EXISTS topic_name ON topic(name)",
@@ -67,6 +68,8 @@ internal object SchemaUpgrade {
         addColumnIfMissing(driver, table = "note", column = "topic_id", type = "TEXT")
         addColumnIfMissing(driver, table = "wiki_page", column = "topic_id", type = "TEXT")
         addColumnIfMissing(driver, table = "topic", column = "description", type = "TEXT NOT NULL DEFAULT ''")
+        // 「最近使用」时间：老库的 topic 表没有这一列，百科列表按它排序最近 3 个网络
+        addColumnIfMissing(driver, table = "topic", column = "last_used_at", type = "INTEGER NOT NULL DEFAULT 0")
     }
 
     private fun addColumnIfMissing(driver: SqlDriver, table: String, column: String, type: String) {

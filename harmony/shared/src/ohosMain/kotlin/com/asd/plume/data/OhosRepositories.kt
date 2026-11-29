@@ -142,8 +142,14 @@ class FileTopicRepository : TopicRepository {
         persist()
     }
 
+    override suspend fun markUsed(id: String) = withContext(Dispatchers.Default) {
+        val now = nowMillis()
+        topics.update { list -> list.map { if (it.id == id) it.copy(lastUsedAt = now) else it } }
+        persist()
+    }
+
     private fun persist() {
-        val rows = topics.value.map { listOf(it.id, it.name, it.description, it.createdAt.toString()) }
+        val rows = topics.value.map { listOf(it.id, it.name, it.description, it.createdAt.toString(), it.lastUsedAt.toString()) }
         OhosStorage.write(TOPICS_FILE, Records.encode(rows))
     }
 
@@ -153,19 +159,24 @@ class FileTopicRepository : TopicRepository {
             val seed = SampleTopics
             OhosStorage.write(
                 TOPICS_FILE,
-                Records.encode(seed.map { listOf(it.id, it.name, it.description, it.createdAt.toString()) })
+                Records.encode(
+                    seed.map {
+                        listOf(it.id, it.name, it.description, it.createdAt.toString(), it.lastUsedAt.toString())
+                    }
+                )
             )
             return seed
         }
         return rows.mapNotNull { row ->
             if (row.size < 3) return@mapNotNull null
-            // 旧记录是 3 列（id/name/createdAt），新记录是 4 列（多了 description）
+            // 旧记录是 3 列（id/name/createdAt）；4 列多了 description；5 列再多了 lastUsedAt
             val hasDescription = row.size >= 4
             Topic(
                 id = row[0],
                 name = row[1],
                 description = if (hasDescription) row[2] else "",
-                createdAt = (if (hasDescription) row[3] else row[2]).toLongOrNull() ?: 0L
+                createdAt = (if (hasDescription) row[3] else row[2]).toLongOrNull() ?: 0L,
+                lastUsedAt = if (row.size >= 5) row[4].toLongOrNull() ?: 0L else 0L
             )
         }.sortedBy { it.name }
     }

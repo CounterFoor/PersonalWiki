@@ -10,7 +10,15 @@ data class Topic(
     val id: String,
     val name: String,
     val description: String = "",
-    val createdAt: Long = 0L
+    val createdAt: Long = 0L,
+    /**
+     * 最近一次被打开/使用的时间（毫秒）。
+     *
+     * 百科列表第一行只展示「最近使用」的 3 个网络，排序键是
+     * `max(lastUsedAt, 该网络下页面最近更新时间)`；本字段负责前者，
+     * 并由 [TopicRepository.markUsed] 写入后持久化（SQLDelight 的 `topic.last_used_at`）。
+     */
+    val lastUsedAt: Long = 0L
 )
 
 /** 知识网络仓库：与笔记/百科仓库同层，三端共用接口。 */
@@ -24,4 +32,10 @@ interface TopicRepository {
     suspend fun rename(id: String, name: String)
 
     suspend fun delete(id: String)
+
+    /**
+     * 记录「最近使用」：百科列表用 [Topic.lastUsedAt] 决定第一行展示哪 3 个网络，
+     * 所以在用户点选网络、新建网络、进入该网络的 3D 视图时调用。
+     */
+    suspend fun markUsed(id: String)
 }

@@ -4,7 +4,9 @@ CREATE TABLE topic (
     id TEXT NOT NULL PRIMARY KEY,
     name TEXT NOT NULL,
     description TEXT NOT NULL DEFAULT '',
-    created_at INTEGER NOT NULL
+    created_at INTEGER NOT NULL,
+    -- 最近一次被打开/使用的时间：百科列表第一行只展示最近 3 个网络
+    last_used_at INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE UNIQUE INDEX topic_name ON topic(name);
@@ -20,6 +22,12 @@ SELECT COUNT(*) FROM topic;
 
 insertOrReplace:
 INSERT OR REPLACE INTO topic(id, name, description, created_at) VALUES (?, ?, ?, ?);
+
+markUsed:
+UPDATE topic SET last_used_at = ? WHERE id = ?;
+
+rename:
+UPDATE topic SET name = ? WHERE id = ?;
 
 deleteById:
 DELETE FROM topic WHERE id = ?;
