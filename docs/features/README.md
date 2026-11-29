@@ -7,6 +7,7 @@
 | --- | --- | --- |
 | [app-framework.md](app-framework.md) | 依赖装配、导航与返回栈、底部 Tab、应用入口 | ✅ |
 | [notes.md](notes.md) | 笔记列表、搜索过滤、新建 / 编辑 / 删除、相对时间 | ✅ |
+| [markdown.md](markdown.md) | 笔记的 Markdown 编辑 / 预览、富文本渲染、插入图片与图片引用 | ✅（iOS / 鸿蒙插入待接入） |
 | [persistence.md](persistence.md) | SQLDelight schema、三端驱动、首启动种子、重启不丢 | ✅（鸿蒙 ⏳） |
 | [settings-theme.md](settings-theme.md) | 设置页、主题模式、偏好持久化现状 | ✅ |
 | [platforms.md](platforms.md) | Android / iOS / Desktop / HarmonyOS 接入与打包 | ✅（iOS 🧪） |
@@ -29,6 +30,8 @@
 | 百科（llm-wiki） | ✅ | ✅ 代码就绪 | ✅ | ✅ 文件仓库 |
 | 知识网络 / 标签 | ✅ | ✅ 代码就绪 | ✅ | ✅ 文件仓库 |
 | 3D 沉浸视图 | ✅ | ✅ 代码就绪 | ✅ | ✅ |
+| Markdown 编辑 / 预览 | ✅ | ✅ 代码就绪 | ✅ | ✅ |
+| 插入图片 | ✅ 系统选择器 | ⏳ 暂不支持（诚实提示） | ✅ 文件选择器 | ⏳ 暂不支持（诚实提示） |
 | 华为账号 | — | — | — | ✅（待 AGC 配置） |
 | 系统分享 | — | — | — | ✅ 面板已验证 |
 | 侧滑返回回上层 | ✅ | ✅ | ✅ | ✅ |
@@ -39,7 +42,7 @@
 
 1. 鸿蒙数据加密与导出（当前是明文文件；后续可接系统关系型数据库或 SQLCipher）。
 2. 双链（`[[note]]` 语法 + 反链面板）与标签管理页（重命名/合并）。
-3. Markdown 渲染与编辑预览。
+3. Markdown 图片管理：孤儿图片清理、粘贴 / 拖拽导入、图片缩放与对齐。
 4. 全文搜索（SQLite FTS）、导出与备份。
 5. 云同步（冲突合并策略待定）。
 

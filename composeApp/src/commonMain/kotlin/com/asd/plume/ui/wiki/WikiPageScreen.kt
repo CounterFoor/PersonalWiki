@@ -37,6 +37,7 @@ import com.asd.plume.ui.components.AppIconKind
 import com.asd.plume.ui.components.IconAction
 import com.asd.plume.ui.components.TagPill
 import com.asd.plume.ui.components.TopicChip
+import com.asd.plume.image.rememberImageStore
 import com.asd.plume.ui.theme.Radius
 import com.asd.plume.ui.theme.Spacing
 import com.asd.plume.wiki.PageKind
@@ -184,7 +185,12 @@ fun WikiPageScreen(
                 color = scheme.surface
             ) {
                 Column(modifier = Modifier.padding(Spacing.lg)) {
-                    MarkdownBody(body = page.body, modifier = Modifier.fillMaxWidth())
+                    // 笔记/页面里可能出现 `![alt](image://<id>)` 本地图片引用
+                    MarkdownBody(
+                        body = page.body,
+                        modifier = Modifier.fillMaxWidth(),
+                        imageStore = rememberImageStore()
+                    )
                 }
             }
 

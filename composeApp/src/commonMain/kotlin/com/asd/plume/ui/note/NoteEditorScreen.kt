@@ -4,25 +4,27 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,19 +33,28 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.asd.plume.domain.Note
 import com.asd.plume.domain.NoteRepository
-import com.asd.plume.domain.TopicRepository
+import com.asd.plume.image.ImageImportResult
+import com.asd.plume.image.ImagePickResult
+import com.asd.plume.image.ImageStore
+import com.asd.plume.image.MarkdownImageService
+import com.asd.plume.image.rememberImagePicker
+import com.asd.plume.image.rememberImageStore
+import com.asd.plume.markdown.MarkdownEditing
 import com.asd.plume.platform.nowMillis
 import com.asd.plume.ui.components.AppIcon
 import com.asd.plume.ui.components.AppIconKind
-import com.asd.plume.ui.components.ChipRow
 import com.asd.plume.ui.components.IconAction
-import com.asd.plume.ui.components.TopicChip
 import com.asd.plume.ui.theme.Spacing
+import com.asd.plume.ui.wiki.MarkdownBody
 import kotlinx.coroutines.launch
 
 /**
@@ -51,6 +62,10 @@ import kotlinx.coroutines.launch
  *
  * 交互上刻意「去表单化」：标题是 24sp 无边框输入，正文占满剩余空间，
  * 保存按钮常驻右上角并只在标题非空且加载完成时可用。
+ *
+ * 端侧 Markdown：右上角「编辑 / 预览」切换，预览直接渲染富文本；
+ * 「插入图片」把系统选择器给出的图片复制进应用数据目录，正文只写
+ * `![alt](image://<id>)` 引用（图片本体不进正文/数据库）。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,31 +76,72 @@ fun NoteEditorScreen(
 ) {
     val scope = rememberCoroutineScope()
     val scheme = MaterialTheme.colorScheme
+    val snackbarHostState = remember { SnackbarHostState() }
+    val imageStore = rememberImageStore()
+    val imageService = remember(imageStore) { MarkdownImageService(imageStore) }
 
     var title by remember(noteId) { mutableStateOf("") }
-    var content by remember(noteId) { mutableStateOf("") }
+    var content by remember(noteId) { mutableStateOf(TextFieldValue("")) }
     var tagsText by remember(noteId) { mutableStateOf("") }
     var loaded by remember(noteId) { mutableStateOf(noteId == null) }
+    var mode by remember(noteId) { mutableStateOf(EditorMode.Edit) }
+    var importing by remember(noteId) { mutableStateOf(false) }
+
+    fun notify(message: String) {
+        scope.launch { snackbarHostState.showSnackbar(message) }
+    }
 
     LaunchedEffect(noteId) {
         if (noteId != null) {
             repository.get(noteId)?.let { note ->
                 title = note.title
-                content = note.content
+                content = TextFieldValue(note.content)
                 tagsText = note.tags.joinToString(", ")
             }
             loaded = true
         }
     }
 
+    val picker = rememberImagePicker { result ->
+        when (result) {
+            is ImagePickResult.Picked -> {
+                importing = true
+                scope.launch {
+                    when (val imported = imageService.import(result.fileName, result.bytes)) {
+                        is ImageImportResult.Imported -> {
+                            val edit = MarkdownEditing.insertBlock(
+                                text = content.text,
+                                selectionStart = content.selection.start,
+                                selectionEnd = content.selection.end,
+                                snippet = imported.markdown
+                            )
+                            content = TextFieldValue(edit.text, TextRange(edit.cursor))
+                            mode = EditorMode.Edit
+                            notify("已插入图片")
+                        }
+
+                        ImageImportResult.Unsupported -> notify("当前平台暂不支持插入图片")
+                        is ImageImportResult.Failed -> notify("图片导入失败：${imported.message}")
+                    }
+                    importing = false
+                }
+            }
+
+            is ImagePickResult.Unsupported -> notify(result.message)
+            is ImagePickResult.Failed -> notify("选择图片失败：${result.message}")
+            ImagePickResult.Cancelled -> Unit
+        }
+    }
+
     fun save() {
         val timestamp = nowMillis()
+        val currentContent = content.text
         scope.launch {
             repository.upsert(
                 Note(
                     id = noteId ?: "note-$timestamp",
                     title = title.trim(),
-                    content = content.trim(),
+                    content = currentContent.trim(),
                     updatedAt = timestamp,
                     tags = parseTags(tagsText)
                 )
@@ -96,6 +152,7 @@ fun NoteEditorScreen(
 
     fun delete() {
         if (noteId == null) return
+        // 图片不随笔记删除：同一个 id 可能被多处引用，孤儿图片留给后续清理任务。
         scope.launch {
             repository.delete(noteId)
             onDone()
@@ -106,6 +163,7 @@ fun NoteEditorScreen(
 
     Scaffold(
         containerColor = scheme.background,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = scheme.background),
@@ -120,12 +178,13 @@ fun NoteEditorScreen(
                     IconAction(kind = AppIconKind.Back, onClick = onDone)
                 },
                 actions = {
+                    EditorModeToggle(mode = mode, onChange = { mode = it })
+                    Spacer(modifier = Modifier.padding(horizontal = 4.dp))
                     if (noteId != null) {
                         IconAction(
                             kind = AppIconKind.Trash,
                             onClick = ::delete
                         )
-                        Spacer(modifier = Modifier.padding(horizontal = 2.dp))
                     }
                     SaveButton(enabled = canSave, onClick = ::save)
                     Spacer(modifier = Modifier.padding(horizontal = 4.dp))
@@ -134,95 +193,261 @@ fun NoteEditorScreen(
         },
         bottomBar = {
             EditorFooter(
-                charCount = content.length,
+                charCount = content.text.length,
                 updatedLabel = if (noteId == null) "尚未保存" else "已载入本地数据库"
             )
         }
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = Spacing.xl, vertical = Spacing.sm),
-            verticalArrangement = Arrangement.spacedBy(Spacing.sm)
-        ) {
-            Box(modifier = Modifier.fillMaxWidth()) {
-                BasicTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.headlineMedium.copy(
-                        color = scheme.onSurface,
+        when (mode) {
+            EditorMode.Edit -> EditorBody(
+                innerPadding = innerPadding,
+                title = title,
+                onTitleChange = { title = it },
+                tagsText = tagsText,
+                onTagsTextChange = { tagsText = it },
+                content = content,
+                onContentChange = { content = it },
+                importing = importing,
+                imageSupported = imageStore.isSupported,
+                onInsertImage = { picker.launch() }
+            )
+
+            EditorMode.Preview -> PreviewBody(
+                innerPadding = innerPadding,
+                title = title,
+                tags = parseTags(tagsText),
+                body = content.text,
+                imageStore = imageStore
+            )
+        }
+    }
+}
+
+@Composable
+private fun EditorBody(
+    innerPadding: PaddingValues,
+    title: String,
+    onTitleChange: (String) -> Unit,
+    tagsText: String,
+    onTagsTextChange: (String) -> Unit,
+    content: TextFieldValue,
+    onContentChange: (TextFieldValue) -> Unit,
+    importing: Boolean,
+    imageSupported: Boolean,
+    onInsertImage: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(innerPadding)
+            .padding(horizontal = Spacing.xl, vertical = Spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+    ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            BasicTextField(
+                value = title,
+                onValueChange = onTitleChange,
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                textStyle = MaterialTheme.typography.headlineMedium.copy(
+                    color = scheme.onSurface,
+                    fontWeight = FontWeight.Bold
+                ),
+                cursorBrush = SolidColor(scheme.primary)
+            )
+            if (title.isBlank()) {
+                Text(
+                    text = "标题",
+                    style = MaterialTheme.typography.headlineMedium.copy(
                         fontWeight = FontWeight.Bold
                     ),
-                    cursorBrush = SolidColor(scheme.primary)
+                    color = scheme.onSurfaceVariant.copy(alpha = 0.45f)
                 )
-                if (title.isBlank()) {
+            }
+        }
+
+        // 标签：一条文档可以有多个标签，用逗号分隔输入
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+        ) {
+            AppIcon(
+                kind = AppIconKind.Tag,
+                size = 14.dp,
+                tint = scheme.onSurfaceVariant.copy(alpha = 0.7f)
+            )
+            Box(modifier = Modifier.weight(1f)) {
+                BasicTextField(
+                    value = tagsText,
+                    onValueChange = onTagsTextChange,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurfaceVariant),
+                    cursorBrush = SolidColor(scheme.primary),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (tagsText.isBlank()) {
                     Text(
-                        text = "标题",
-                        style = MaterialTheme.typography.headlineMedium.copy(
-                            fontWeight = FontWeight.Bold
-                        ),
+                        text = "标签，用逗号分隔（例如 方法, 笔记法）",
+                        style = MaterialTheme.typography.bodyMedium,
                         color = scheme.onSurfaceVariant.copy(alpha = 0.45f)
                     )
                 }
             }
+        }
 
-
-            // 标签：一条文档可以有多个标签，用逗号分隔输入
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
-            ) {
-                AppIcon(
-                    kind = AppIconKind.Tag,
-                    size = 14.dp,
-                    tint = scheme.onSurfaceVariant.copy(alpha = 0.7f)
-                )
-                Box(modifier = Modifier.weight(1f)) {
-                    BasicTextField(
-                        value = tagsText,
-                        onValueChange = { tagsText = it },
-                        singleLine = true,
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurfaceVariant),
-                        cursorBrush = SolidColor(scheme.primary),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    if (tagsText.isBlank()) {
-                        Text(
-                            text = "标签，用逗号分隔（例如 方法, 笔记法）",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = scheme.onSurfaceVariant.copy(alpha = 0.45f)
-                        )
-                    }
-                }
-            }
-
-            AppIcon(
-                kind = AppIconKind.Sparkle,
-                size = 14.dp,
-                tint = scheme.primary.copy(alpha = 0.8f)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+        ) {
+            InsertImageButton(importing = importing, onClick = onInsertImage)
+            Text(
+                text = if (imageSupported) {
+                    "Markdown · 图片会复制到应用数据目录"
+                } else {
+                    "Markdown · 当前平台暂不支持插入图片"
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = scheme.onSurfaceVariant.copy(alpha = 0.7f)
             )
+        }
 
-            Box(modifier = Modifier
+        Box(
+            modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f)) {
-                BasicTextField(
-                    value = content,
-                    onValueChange = { content = it },
-                    modifier = Modifier.fillMaxSize(),
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
-                    cursorBrush = SolidColor(scheme.primary)
+                .weight(1f)
+        ) {
+            BasicTextField(
+                value = content,
+                onValueChange = onContentChange,
+                modifier = Modifier.fillMaxSize(),
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
+                cursorBrush = SolidColor(scheme.primary)
+            )
+            if (content.text.isBlank()) {
+                Text(
+                    text = "从这里开始写…\n支持 Markdown，「插入图片」可添加本地图片。",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = scheme.onSurfaceVariant.copy(alpha = 0.5f)
                 )
-                if (content.isBlank()) {
-                    Text(
-                        text = "从这里开始写…\n支持 Markdown，之后可在百科里引用这条笔记。",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = scheme.onSurfaceVariant.copy(alpha = 0.5f)
-                    )
-                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun PreviewBody(
+    innerPadding: PaddingValues,
+    title: String,
+    tags: List<String>,
+    body: String,
+    imageStore: ImageStore
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(innerPadding)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = Spacing.xl, vertical = Spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+    ) {
+        Text(
+            text = title.ifBlank { "无标题" },
+            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+            color = scheme.onSurface
+        )
+        if (tags.isNotEmpty()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                tags.forEach { tag -> PreviewTag(tag) }
+            }
+        }
+        if (body.isBlank()) {
+            Text(
+                text = "还没有内容，切回「编辑」开始写。",
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onSurfaceVariant.copy(alpha = 0.6f)
+            )
+        } else {
+            MarkdownBody(
+                body = body,
+                modifier = Modifier.fillMaxWidth(),
+                imageStore = imageStore
+            )
+        }
+        Spacer(modifier = Modifier.padding(bottom = Spacing.lg))
+    }
+}
+
+@Composable
+private fun PreviewTag(text: String) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = scheme.surfaceContainerHigh
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = scheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+        )
+    }
+}
+
+@Composable
+private fun InsertImageButton(importing: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        enabled = !importing,
+        shape = RoundedCornerShape(50),
+        color = scheme.surfaceContainerHigh,
+        contentColor = scheme.onSurfaceVariant
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            AppIcon(
+                kind = AppIconKind.Plus,
+                size = 12.dp,
+                tint = scheme.onSurfaceVariant
+            )
+            Text(
+                text = if (importing) "正在插入…" else "插入图片",
+                style = MaterialTheme.typography.labelSmall
+            )
+        }
+    }
+}
+
+@Composable
+private fun EditorModeToggle(mode: EditorMode, onChange: (EditorMode) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(scheme.surfaceContainerHigh)
+            .padding(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        EditorMode.entries.forEach { item ->
+            val selected = item == mode
+            Surface(
+                onClick = { onChange(item) },
+                shape = RoundedCornerShape(50),
+                color = if (selected) scheme.primary else Color.Transparent,
+                contentColor = if (selected) scheme.onPrimary else scheme.onSurfaceVariant
+            ) {
+                Text(
+                    text = item.label,
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                )
             }
         }
     }
@@ -252,7 +477,7 @@ private fun EditorFooter(charCount: Int, updatedLabel: String) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = scheme.surfaceContainerLow,
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(
+        shape = RoundedCornerShape(
             topStart = 18.dp,
             topEnd = 18.dp
         )
@@ -281,6 +506,12 @@ private fun EditorFooter(charCount: Int, updatedLabel: String) {
             )
         }
     }
+}
+
+/** 编辑 / 预览两种模式。 */
+private enum class EditorMode(val label: String) {
+    Edit("编辑"),
+    Preview("预览")
 }
 
 /** 把「方法, 笔记法」这样的输入解析成标签列表。 */

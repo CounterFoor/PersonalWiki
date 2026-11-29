@@ -1,7 +1,9 @@
 package com.asd.plume.ui.wiki
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,27 +12,48 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.decodeToImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.asd.plume.image.ImageStore
+import com.asd.plume.markdown.MdBlock
+import com.asd.plume.markdown.MdInline
+import com.asd.plume.markdown.mdBlocks
+import com.asd.plume.markdown.parseInline
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * 轻量 markdown 渲染器（KMP 共用，不依赖 WebView）。
  *
- * 只渲染 llmwiki 页面规范里出现的构型：`##` 分节、列表与任务字形、表格、
- * 代码块（含 mermaid）、引用块与脚注。刻意不引入 markdown 库：
- * 移动端只需要「读得懂」，不需要完整 CommonMark。
+ * 渲染 llmwiki 页面规范与羽记笔记里出现的构型：`##` 分节、列表与任务字形、
+ * 表格、代码块（含 mermaid）、引用块、脚注，以及独立成行的本地图片引用
+ * `![alt](image://<id>)`。刻意不引入 markdown 库：端侧只需要「读得懂」，
+ * 不需要完整 CommonMark。
+ *
+ * [imageStore] 为 null 时图片位置显示占位说明；传了但平台不支持时给诚实提示。
  */
 @Composable
 fun MarkdownBody(
     body: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    imageStore: ImageStore? = null
 ) {
     val blocks = mdBlocks(body)
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -88,12 +111,90 @@ fun MarkdownBody(
                 is MdBlock.Table -> MdTable(block.rows)
 
                 is MdBlock.Quote -> Text(
-                    text = "｜ " + stripInlineLinks(block.text),
+                    text = inlineMarkdown(block.text),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
+                is MdBlock.Image -> MarkdownImageBlock(
+                    id = block.id,
+                    alt = block.alt,
+                    imageStore = imageStore
+                )
             }
         }
+    }
+}
+
+/**
+ * 图片块：异步读回字节并解码。
+ *
+ * 解码走 `decodeToImageBitmap()`（CMP 自带，Android/Desktop/iOS/鸿蒙都有），
+ * 因而不需要引入图片加载库。
+ */
+@Composable
+private fun MarkdownImageBlock(
+    id: String,
+    alt: String,
+    imageStore: ImageStore?
+) {
+    var bitmap by remember(id) { mutableStateOf<ImageBitmap?>(null) }
+    var failure by remember(id) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(id, imageStore) {
+        bitmap = null
+        failure = null
+        val store = imageStore
+        if (store == null) {
+            failure = "未接入图片仓库"
+            return@LaunchedEffect
+        }
+        if (!store.isSupported) {
+            failure = "当前平台暂不支持显示本地图片"
+            return@LaunchedEffect
+        }
+        val bytes = withContext(Dispatchers.Default) { store.load(id) }
+        if (bytes == null || bytes.isEmpty()) {
+            failure = "图片已丢失（$id）"
+            return@LaunchedEffect
+        }
+        val decoded = runCatching { withContext(Dispatchers.Default) { bytes.decodeToImageBitmap() } }.getOrNull()
+        if (decoded == null) {
+            failure = "图片无法解码（$id）"
+        } else {
+            bitmap = decoded
+        }
+    }
+
+    val current = bitmap
+    if (current != null) {
+        Image(
+            bitmap = current,
+            contentDescription = alt.ifBlank { "笔记图片" },
+            contentScale = ContentScale.FillWidth,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+        )
+    } else {
+        Placeholder(label = failure ?: "图片加载中…")
+    }
+}
+
+@Composable
+private fun Placeholder(label: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(horizontal = 12.dp, vertical = 18.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -123,107 +224,36 @@ private fun MdTable(rows: List<List<String>>) {
     }
 }
 
-/** 行内链接只保留可读文本：`[KMP](concepts/kmp.md)` → `KMP`。 */
-private fun stripInlineLinks(text: String): String =
-    Regex("""\[([^\]]*)]\([^)]*\)""").replace(text) { it.groupValues[1] }
-
-private fun renderCitations(text: String): String =
-    Regex("""\[\^([^\]]+)]""").replace(text) { "[${it.groupValues[1]}]" }
-
-internal sealed interface MdBlock {
-    data class Heading(val level: Int, val text: String) : MdBlock
-    data class Paragraph(val text: String) : MdBlock
-    data class Bullet(val text: String, val glyph: String?) : MdBlock
-    data class Code(val language: String, val text: String) : MdBlock
-    data class Table(val rows: List<List<String>>) : MdBlock
-    data class Quote(val text: String) : MdBlock
-}
-
-internal fun mdBlocks(body: String): List<MdBlock> = parseBlocks(body)
-
-private val TASK_GLYPHS = listOf("- [ ]" to "☐", "- [~]" to "◐", "- [x]" to "☑", "- [X]" to "☑", "- [!]" to "⚠")
-
-internal fun parseBlocks(body: String): List<MdBlock> {
-    val blocks = mutableListOf<MdBlock>()
-    val lines = body.lines()
-    var i = 0
-    while (i < lines.size) {
-        val raw = lines[i]
-        val line = raw.trimEnd()
-
-        if (line.startsWith("```")) {
-            val language = line.removePrefix("```").trim()
-            val code = mutableListOf<String>()
-            i++
-            while (i < lines.size && !lines[i].trimEnd().startsWith("```")) {
-                code += lines[i]
-                i++
-            }
-            blocks += MdBlock.Code(language, code.joinToString("\n"))
-            i++
-            continue
-        }
-
-        if (line.trimStart().startsWith("|")) {
-            val rows = mutableListOf<List<String>>()
-            while (i < lines.size && lines[i].trimStart().startsWith("|")) {
-                val cells = lines[i].trim().trim('|').split('|').map { it.trim() }
-                val isSeparator = cells.all { it.isNotEmpty() && it.all { ch -> ch == '-' || ch == ':' } }
-                if (!isSeparator) rows += cells
-                i++
-            }
-            blocks += MdBlock.Table(rows)
-            continue
-        }
-
-        val trimmed = line.trimStart()
-        when {
-            line.startsWith("### ") -> blocks += MdBlock.Heading(3, line.removePrefix("### ").trim())
-            line.startsWith("## ") -> blocks += MdBlock.Heading(2, line.removePrefix("## ").trim())
-            line.startsWith("# ") -> blocks += MdBlock.Heading(2, line.removePrefix("# ").trim())
-            line.startsWith("> ") -> blocks += MdBlock.Quote(renderCitations(line.removePrefix("> ")))
-            trimmed.startsWith("- [^") || Regex("""^\[\^[^\]]+]:""").containsMatchIn(trimmed) -> Unit
-            trimmed.startsWith("- ") -> {
-                val content = trimmed.removePrefix("- ")
-                val glyph = TASK_GLYPHS.firstOrNull { trimmed.startsWith(it.first) }?.second
-                val text = if (glyph != null) trimmed.removePrefix(TASK_GLYPHS.first { trimmed.startsWith(it.first) }.first).trim() else content
-                blocks += MdBlock.Bullet(renderCitations(text), glyph)
-            }
-
-            trimmed.startsWith("* ") -> blocks += MdBlock.Bullet(renderCitations(trimmed.removePrefix("* ")), null)
-            Regex("""^\d+\.\s""").containsMatchIn(trimmed) ->
-                blocks += MdBlock.Bullet(renderCitations(trimmed), trimmed.substringBefore(' '))
-            line.isBlank() -> Unit
-            else -> blocks += MdBlock.Paragraph(renderCitations(line))
-        }
-        i++
-    }
-    return blocks
-}
-
 /**
- * 行内 markdown → AnnotatedString：目前处理 **粗体** 与 `行内代码`。
+ * 行内 markdown → AnnotatedString：粗体、斜体、行内代码、链接。
  *
  * 之前段落只做了去链接的纯文本渲染，于是 `**…**` 会原样露出星号；
- * 这里补上最小的行内样式。
+ * 这里补上最小的行内样式。夹在段落里的图片引用降级成「🖼 alt」文本。
  */
-private val INLINE_STYLE = Regex("\\*\\*(.+?)\\*\\*|`([^`]+)`")
-
-private fun inlineMarkdown(raw: String): AnnotatedString = buildAnnotatedString {
-    var index = 0
-    for (match in INLINE_STYLE.findAll(raw)) {
-        append(stripInlineLinks(raw.substring(index, match.range.first)))
-        val bold = match.groups[1]
-        val code = match.groups[2]
-        when {
-            bold != null -> withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
-                append(stripInlineLinks(bold.value))
-            }
-            code != null -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) {
-                append(code.value)
+@Composable
+private fun inlineMarkdown(raw: String): AnnotatedString {
+    val scheme = MaterialTheme.colorScheme
+    val spans = parseInline(raw)
+    return buildAnnotatedString {
+        for (span in spans) {
+            when (span) {
+                is MdInline.Plain -> append(span.text)
+                is MdInline.Bold -> withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
+                    append(span.text)
+                }
+                is MdInline.Italic -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
+                    append(span.text)
+                }
+                is MdInline.Code -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) {
+                    append(span.text)
+                }
+                is MdInline.Link -> withStyle(
+                    SpanStyle(color = scheme.primary, textDecoration = TextDecoration.Underline)
+                ) {
+                    append(span.label)
+                }
+                is MdInline.InlineImage -> append("🖼 ${span.alt}")
             }
         }
-        index = match.range.last + 1
     }
-    append(stripInlineLinks(raw.substring(index)))
 }
