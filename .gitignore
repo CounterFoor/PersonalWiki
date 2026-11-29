@@ -56,3 +56,8 @@ harmonyApp/**/build/
 harmonyApp/.clangd
 harmonyApp/.clang-tidy
 harmonyApp/.clang-format
+
+# 团队协作状态与本机签名材料，不入库
+.agent-teams/
+harmonyApp/.sign/
+harmonyApp/sign.bak/
