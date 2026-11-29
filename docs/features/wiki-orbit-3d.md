@@ -109,4 +109,4 @@ WikiRepository.observeGraph()  ─→ 引用边（Citation/CrossRef）──→ 
 | 编译 | `:composeApp:compileKotlinDesktop` / `:androidApp:assembleDebug` / `harmony/:shared:compileKotlinOhosArm64` |
 | 交互 | 桌面 `PLUME_START=orbit`，拖拽旋转、点击节点进入对应页面 |
 | 视觉 | `docs/screenshots/desktop-wiki-orbit.png`（6 节点、立方体线框、引用边与图例） |
-| 回归 | `:composeApp:desktopTest` 46 例 |
+| 回归 | `:composeApp:desktopTest` 89 例 |

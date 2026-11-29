@@ -127,7 +127,7 @@ graph LR
     IA[data/IosAppContainer<br/>MainViewController]
   end
   subgraph desktopMain["desktopMain"]
-    DA[data/DesktopAppContainer<br/>DesktopSchemaUpgrade]
+    DA[data/DesktopAppContainer<br/>SchemaUpgrade]
   end
   subgraph harmony["harmony/shared（独立构建）"]
     HO[srcDir 复用 commonMain/kotlin<br/>ohosMain: MainArkUIViewController]

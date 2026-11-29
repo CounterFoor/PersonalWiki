@@ -26,10 +26,12 @@
 Record 文件长这样（`topics.rec`）：
 
 ```
-topic-method␞方法␞1760000000000␝topic-practice␞实践␞1760000000000
+topic-method␞方法␞学习方法论␞1760000000000␞1762000000000
 ```
 
-（`␞` = U+001E 字段分隔，`␝` = U+001D 记录分隔）
+（`␞` = U+001E 字段分隔，`␝` = U+001D 记录分隔。`topics.rec` 每行 5 列：
+`id / name / description / createdAt / lastUsedAt`；读取兼容旧 3 列（无 `description`）与 4 列记录，
+缺 `lastUsedAt` 时按 `0L` 处理，因此老文件不需要迁移。）
 
 ## 数据流
 
@@ -50,7 +52,8 @@ FileNoteRepository / FileTopicRepository / FileWikiRepository
 
 ## 已验证
 
-- 模拟器（HarmonyOS 6.1.1 / x86_64）首启后沙箱出现 `topics.rec`（104 B）、`wiki-pages.rec`（4603 B）、`wiki-sources.rec`（1345 B）。
+- 模拟器（HarmonyOS 6.1.1 / x86_64）首启后沙箱出现 `topics.rec`（3 列格式时代测得 104 B，现为 5 列）、
+  `wiki-pages.rec`（4603 B）、`wiki-sources.rec`（1345 B）。
 - 在编辑页点保存后出现 `notes.rec`（592 B，3 条记录）。
 - 删掉一条笔记 → 文件变成 2 条记录 → `aa force-stop` 后重新 `aa start`，列表仍是 2 条（被删的那条没有回来），证明读的是文件而不是种子数据。
 

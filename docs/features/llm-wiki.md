@@ -103,11 +103,12 @@ markdown 文本 ──WikiMarkdown.parse──▶ WikiPage
 - **边是全量重算**：页面规模很大时应改成按影响面增量更新（`impactSurface` 已提供一跳到二跳的影响集合，可复用）。
 - **搜索是内存分块匹配**：没有 FTS5 索引与分词，中文按子串匹配。
 - **鸿蒙侧仍是内存仓库**：`harmony/` 只编译 `commonMain`，`InMemoryWikiRepository` 顶上；SQLDelight 无 ohos 产物。
-- **桌面老库升级**：库文件已存在时不重建 schema，改为 `DesktopSchemaUpgrade.ensureWikiTables` 幂等补表；正式方案应换成 SQLDelight migration。
+- **桌面老库升级**：库文件已存在时不重建 schema，改为 `SchemaUpgrade.ensure(driver)` 幂等补表 / 补列
+  （`topic`、`wiki_page.topic_id` 等，见 [architecture.md](../architecture.md#3-数据层)）；正式方案应换成 SQLDelight migration。
 
 ## 验证方式
 
-- 单测（`desktopTest`，共 46 例）：
+- 单测（`desktopTest`，共 89 例；维基相关 32 例）：
   - `wiki/WikiMarkdownTest`（8）frontmatter、脚注、链接解析、可视化探测；
   - `wiki/WikiGraphBuilderTest`（8）示例维基断言 **17 条边 = 7 条引用 + 10 条跨链**、无悬空、反链数、孤立页、未引用源、影响面；
   - `wiki/WikiLintTest`（6）示例无 error、缺字段/悬空/无可视化/日期格式；

@@ -7,7 +7,7 @@
 | --- | --- | --- |
 | [app-framework.md](app-framework.md) | 依赖装配、导航与返回栈、底部 Tab、应用入口 | ✅ |
 | [notes.md](notes.md) | 笔记列表、搜索过滤、新建 / 编辑 / 删除、相对时间 | ✅ |
-| [markdown.md](markdown.md) | 笔记的 Markdown 编辑 / 预览、富文本渲染、插入图片与图片引用 | ✅（iOS / 鸿蒙插入待接入） |
+| [markdown-editor.md](markdown-editor.md) | 端侧 Markdown 编辑 / 预览、语法矩阵、富文本渲染、插入图片与 `ImageStore` 契约（四端实现矩阵） | ✅（iOS / 鸿蒙插入待接入） |
 | [persistence.md](persistence.md) | SQLDelight schema、三端驱动、首启动种子、重启不丢 | ✅（鸿蒙 ⏳） |
 | [settings-theme.md](settings-theme.md) | 设置页、主题模式、偏好持久化现状 | ✅ |
 | [platforms.md](platforms.md) | Android / iOS / Desktop / HarmonyOS 接入与打包 | ✅（iOS 🧪） |
@@ -15,6 +15,7 @@
 | [llm-wiki-4plus1.md](llm-wiki-4plus1.md) | 维基特性的 4+1 视图：逻辑 / 进程 / 开发 / 物理 / 场景 | ✅ |
 | [ui-design-system.md](ui-design-system.md) | 设计令牌、自绘图标、公共组件、八个屏幕的视觉重构与动效 | ✅ |
 | [topics.md](topics.md) | 知识网络（Topic）与文档标签（Tag）：网络隔离图谱空间、文档多标签归类、两级筛选 | ✅ |
+| [wiki-network-picker.md](wiki-network-picker.md) | 知识网络筛选：最近使用 3 个 + 全量选择抽屉（搜索 / 未归属 / 新建）、`lastUsedAt` 存储与老库迁移 | ✅ |
 | [wiki-orbit-3d.md](wiki-orbit-3d.md) | 知识网络 3D 沉浸视图：可旋转立方体、节点跳转、引用边 | ✅ |
 | [harmony-persistence.md](harmony-persistence.md) | 鸿蒙端沙箱文件持久化（OhosStorage + 四个文件仓储） | ✅ |
 | [harmony-system-integration.md](harmony-system-integration.md) | 华为账号（Account Kit）、系统分享（Share Kit）、返回键桥接、按钮对比度修复 | ✅ / 分享待真机 |
@@ -29,6 +30,7 @@
 | 本地持久化 | ✅ SQLDelight | ✅ 代码就绪 | ✅ SQLDelight | ✅ 沙箱文件 |
 | 百科（llm-wiki） | ✅ | ✅ 代码就绪 | ✅ | ✅ 文件仓库 |
 | 知识网络 / 标签 | ✅ | ✅ 代码就绪 | ✅ | ✅ 文件仓库 |
+| 网络筛选：最近使用 + 全量选择器 | ✅ | ✅ 代码就绪 | ✅ | ✅（记录文件 5 列） |
 | 3D 沉浸视图 | ✅ | ✅ 代码就绪 | ✅ | ✅ |
 | Markdown 编辑 / 预览 | ✅ | ✅ 代码就绪 | ✅ | ✅ |
 | 插入图片 | ✅ 系统选择器 | ⏳ 暂不支持（诚实提示） | ✅ 文件选择器 | ⏳ 暂不支持（诚实提示） |
@@ -42,9 +44,10 @@
 
 1. 鸿蒙数据加密与导出（当前是明文文件；后续可接系统关系型数据库或 SQLCipher）。
 2. 双链（`[[note]]` 语法 + 反链面板）与标签管理页（重命名/合并）。
-3. Markdown 图片管理：孤儿图片清理、粘贴 / 拖拽导入、图片缩放与对齐。
-4. 全文搜索（SQLite FTS）、导出与备份。
-5. 云同步（冲突合并策略待定）。
+3. Markdown 图片管理：孤儿图片清理、粘贴 / 拖拽导入、图片缩放与对齐；iOS / 鸿蒙接系统选择器。
+4. Markdown 解析补测：有序列表序号重复（解析保留前缀）、嵌套列表 / HTML / 表格对齐；`recentNetworks` 的排序分支单测。
+5. 全文搜索（SQLite FTS）、导出与备份。
+6. 云同步（冲突合并策略待定）。
 
 ## 文档约定
 

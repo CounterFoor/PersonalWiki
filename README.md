@@ -9,7 +9,9 @@
 
 - [docs/architecture.md](docs/architecture.md)：总体架构、模块拓扑、数据层与构建矩阵
 - [docs/features/](docs/features/README.md)：特性文档目录（每个特性一份：行为 + 代码设计）
-  - 框架与导航 · 笔记 · 持久化 · 设置与主题 · 平台接入
+  - 框架与导航 · 笔记 · 持久化 · 设置与主题 · 平台接入 · 知识网络
+  - [网络选择器](docs/features/wiki-network-picker.md)：最近使用 3 个 + 全量抽屉（搜索 / 未归属 / 新建）、`lastUsedAt` 与老库迁移
+  - [Markdown 编辑](docs/features/markdown-editor.md)：端侧编辑 / 预览、语法矩阵、`ImageStore` 契约与四端图片实现
   - [llm-wiki](docs/features/llm-wiki.md)：AI 维护的个人维基（移植自 [lucasastorian/llmwiki](https://github.com/lucasastorian/llmwiki)）
   - [llm-wiki 4+1 视图](docs/features/llm-wiki-4plus1.md)：逻辑 / 进程 / 开发 / 物理 / 场景
   - [设计系统](docs/features/ui-design-system.md)：设计令牌、Canvas 自绘图标、公共组件与界面重构
@@ -48,9 +50,11 @@ Plume/
 │       │   ├── App.kt              # 应用入口：主题 + 导航分发 + 返回键
 │       │   ├── di/                 # AppContainer：仓库 / 设置的装配点
 │       │   ├── navigation/         # Screen 与 Navigator（手写轻量路由）
-│       │   ├── domain/             # Note / NoteRepository 接口
-│       │   ├── wiki/               # 维基层：markdown 解析、引用图、lint、搜索（纯 Kotlin）
-│       │   ├── data/               # InMemoryNoteRepository（预览 / 鸿蒙）+ SampleNotes
+│       │   ├── domain/             # Note / Topic / 仓库接口
+│       │   ├── wiki/               # 维基层：脚注与跨链解析、引用图、lint、搜索（纯 Kotlin）
+│       │   ├── markdown/           # 轻量 Markdown 解析（块级 + 行内）与插入片段计算
+│       │   ├── image/              # ImageStore 契约、image:// 引用规则、导入服务
+│       │   ├── data/               # InMemory 仓库（预览 / 鸿蒙）+ 示例数据
 │       │   ├── platform/           # expect 平台能力（platformName / nowMillis）
 │       │   ├── settings/           # AppSettings（主题模式等偏好）
 │       │   ├── ui/components/      # 共用组件（底部导航栏）
@@ -62,11 +66,14 @@ Plume/
 │       ├── androidMain/            # MainActivity、actual 实现、AndroidSqlite 仓库工厂
 │       ├── iosMain/                # MainViewController、actual 实现、NativeSqlite 仓库工厂
 │       ├── desktopMain/            # 桌面窗口入口、actual 实现、JdbcSqlite 仓库工厂
-│       ├── sqliteMain/             # SQLDelight 实现（schema + 笔记 / 维基仓库）
+│       ├── sqliteMain/             # SQLDelight 实现（schema + 笔记 / 维基 / 网络仓库）
 │       │   ├── kotlin/com/asd/plume/data/SqlDelightNoteRepository.kt
 │       │   ├── kotlin/com/asd/plume/data/SqlDelightWikiRepository.kt
+│       │   ├── kotlin/com/asd/plume/data/SqlDelightTopicRepository.kt
+│       │   ├── kotlin/com/asd/plume/data/SchemaUpgrade.kt
 │       │   ├── sqldelight/com/asd/plume/db/Note.sq
-│       │   └── sqldelight/com/asd/plume/db/Wiki.sq
+│       │   ├── sqldelight/com/asd/plume/db/Wiki.sq
+│       │   └── sqldelight/com/asd/plume/db/Topic.sq
 │       └── commonTest/             # 共享单元测试
 ├── androidApp/                     # Android 应用壳（仅清单 + 打包配置，无业务代码）
 │   ├── build.gradle.kts            # applicationId com.asd.plume，依赖 :composeApp
@@ -244,10 +251,13 @@ hdc.exe -t 127.0.0.1:5555 shell "aa start -a EntryAbility -b com.asd.plume.app"
   （渐变头图、统计徽章、胶囊搜索、标签胶囊、空态、分段控件）；八个屏幕全部按新视觉重构，页面切换有淡入位移转场，
   见 [docs/features/ui-design-system.md](docs/features/ui-design-system.md)；截图 `docs/screenshots/desktop-*.png`
 - ✅ 笔记列表、搜索过滤、新建 / 编辑 / 删除、相对时间显示
+- ✅ 端侧 Markdown：编辑 / 预览切换、标题 / 列表 / 引用 / 代码块 / 表格 / 任务列表 / 基础行内样式渲染；
+  插入图片（`![alt](image://<id>)`，图片复制进应用数据目录）—— Desktop 文件对话框、Android 系统选择器，
+  iOS / 鸿蒙给「暂不支持」提示；解析、引用规则与各平台 `ImageStore` 见 [docs/features/markdown-editor.md](docs/features/markdown-editor.md)
 - ✅ 百科（llm-wiki 移植）：页面规范 lint、脚注与跨链解析成引用图、分块搜索（页面 / 源 / 批注）、页面详情（引用来源 / 相关页面 / 被引用）、
   图谱视图、体检视图；设计见 [docs/features/llm-wiki.md](docs/features/llm-wiki.md)
 - ✅ 设置页：主题三选（跟随系统 / 浅色 / 深色，实时生效）、存储说明、关于（运行平台取自 `expect val platformName`）
-- ✅ Android（API 36 模拟器）与 Desktop（Windows 窗口）实机启动验证；`desktopTest` **46 个用例**绿
+- ✅ Android（API 36 模拟器）与 Desktop（Windows 窗口）实机启动验证；`desktopTest` **89 个用例**绿
 - ✅ 鸿蒙脚手架：`harmony/` 独立构建（共享 `commonMain`）+ `harmonyApp/` DevEco 工程；
   `compileKotlinOhosArm64` / `linkDebugSharedOhosArm64` / `publishDebugBinariesToHarmonyApp` 全部通过
 - ✅ 鸿蒙打包与运行：hvigor `assembleHap` 产出 67 MB HAP（arm64-v8a + x86_64），在 HarmonyOS 6.1.1(24) 模拟器上安装并启动，
@@ -258,13 +268,14 @@ hdc.exe -t 127.0.0.1:5555 shell "aa start -a EntryAbility -b com.asd.plume.app"
 - ✅ 鸿蒙持久化：SQLDelight 无 ohos 产物，改为应用沙箱记录文件（`OhosStorage` + 四个 `File*Repository`），重启不丢；
   见 [docs/features/harmony-persistence.md](docs/features/harmony-persistence.md)
 - ✅ 知识网络与标签：`Topic` 表示一个知识网络（一个图谱空间），文档（百科页 / 笔记）用多个 `tag` 归类；
-  百科列表支持「网络 ∩ 标签」两级筛选与新建网络，笔记列表按标签筛选；见 [docs/features/topics.md](docs/features/topics.md)
+  百科列表第一行只放「最近使用的 3 个网络 + 全部网络入口」，全量网络在底部抽屉里搜索 / 选择 / 新建（`last_used_at` 落库，老库自动补列），
+  与标签筛选叠加；笔记列表按标签筛选；见 [docs/features/wiki-network-picker.md](docs/features/wiki-network-picker.md)
 - ✅ 3D 沉浸视图：知识网络进入可旋转的立方体视图（26 个壳点布点、引用边、点节点直达文档、空闲自转），
   Compose Canvas 手写透视管线，三端共用；见 [docs/features/wiki-orbit-3d.md](docs/features/wiki-orbit-3d.md)，
   截图 `docs/screenshots/desktop-wiki-orbit.png`
 - ✅ 系统能力（鸿蒙）：系统分享（Share Kit，面板已验证）、华为账号（Account Kit）登录态、侧滑返回回上层、系统栏配色跟随主题；
   见 [docs/features/harmony-system-integration.md](docs/features/harmony-system-integration.md)
-- ⏳ 后续：全文搜索、标签体系、Markdown 编辑预览、云同步
+- ⏳ 后续：全文搜索、标签管理页、Markdown 图片管理（iOS / 鸿蒙选择器、孤儿图片清理）、云同步
 - ⏳ iOS：工程与 framework 配置已就绪，需在 macOS + Xcode 上首次验证
 
 ## 版本与镜像说明

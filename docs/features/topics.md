@@ -28,7 +28,9 @@
 | `domain/Note.kt` | `data class Note(id, title, content, updatedAt, tags: List<String>)`——**没有 topicId**，笔记只靠标签归类 |
 | `wiki/WikiModels.kt` | `WikiPage` 保留 `topicId: String?`（所属知识网络，`null` = 未归属）与 `tags: List<String>`（frontmatter 的 `tags`） |
 
-`ensure(name, description)` 是「按名字取或创建」：忽略大小写去重，返回已有或新建的网络。
+`ensure(name, description)` 是「按名字取或创建」：`name.trim()` 后按唯一索引 `topic_name` 精确匹配（大小写敏感），
+命中则返回已有网络，否则以 `topic-<nowMillis>` 为 id 新建；空名直接 `require` 失败。筛选交互的完整设计见
+[wiki-network-picker.md](wiki-network-picker.md)。
 
 ### 存储层
 
@@ -37,7 +39,7 @@
 | `sqliteMain/sqldelight/com/asd/plume/db/Topic.sq` | `topic(id TEXT PK, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, last_used_at INTEGER NOT NULL DEFAULT 0)` + 唯一索引 `topic_name`；`markUsed` 更新最近打开时间 |
 | `sqliteMain/sqldelight/.../Wiki.sq` | `wiki_page.topic_id` 继续承载「所属知识网络」；`updatePageTopic` 写入归属 |
 | `sqliteMain/sqldelight/.../Note.sq` | 保留历史 `topic_id` 列但**不再使用**（写入 `null`），避免老库迁移破坏 |
-| `sqliteMain/.../data/SqlDelightTopicRepository.kt` | 读写 `description` 与 `last_used_at`；`init { seedIfEmpty(); reload() }`；`markUsed` 落库后刷新 flow |
+| `sqliteMain/.../data/SqlDelightTopicRepository.kt` | 读写 `description` 与 `last_used_at`；`init { seedIfEmpty(); topics.value = readAll() }`；`markUsed` 落库后重查全表刷新 flow |
 | `sqliteMain/.../data/SchemaUpgrade.kt` | 幂等补表补列：`topic.description`、`topic.last_used_at` 经 `PRAGMA table_info` 判断后 `ALTER TABLE`；`note.topic_id` / `wiki_page.topic_id` 保持兼容 |
 | `harmony/shared/src/ohosMain/.../data/OhosRepositories.kt` | 鸿蒙记录文件同步 5 列 topic（新增 `lastUsedAt`）；读取兼容旧 3/4 列（缺列时 `lastUsedAt = 0L`） |
 
@@ -76,7 +78,7 @@ Topic.lastUsedAt + WikiPage.updatedAt ─→ 最近使用前 3 个网络（其�
 
 | 项 | 方式 |
 | --- | --- |
-| 语义正确性 | `:composeApp:desktopTest` 46 例（仓储、检索、lint、graph 均按「网络 + 标签」模型工作） |
+| 语义正确性 | `:composeApp:desktopTest` 全绿（仓储、检索、lint、graph 均按「网络 + 标签」模型工作；含 Markdown 新增用例后共 89 例） |
 | 三端编译 | `:androidApp:assembleDebug`、`harmony/:shared:compileKotlinOhosArm64` |
 | 交互 | 桌面 `PLUME_START=wiki` 与 `PLUME_START=orbit` 截图 |
 | 迁移 | 老库（缺 `topic.description`）启动后自动补列，数据不丢 |
