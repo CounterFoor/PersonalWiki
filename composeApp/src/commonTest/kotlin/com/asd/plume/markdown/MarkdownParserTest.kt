@@ -55,6 +55,53 @@ class MarkdownParserTest {
     }
 
     @Test
+    fun orderedListKeepsNumberOnlyInGlyph() {
+        // 回归：正文若保留 "1."，渲染层会拼成「1. 1. first」
+        val bullets = parseBlocks("1. first\n2. second").filterIsInstance<MdBlock.Bullet>()
+
+        assertEquals(2, bullets.size)
+        assertEquals("1.", bullets[0].glyph)
+        assertEquals("first", bullets[0].text)
+        assertEquals("2.", bullets[1].glyph)
+        assertEquals("second", bullets[1].text)
+    }
+
+    @Test
+    fun orderedListAcceptsParenthesisMarker() {
+        val bullet = assertIs<MdBlock.Bullet>(parseBlocks("3) third").single())
+
+        assertEquals("3)", bullet.glyph)
+        assertEquals("third", bullet.text)
+    }
+
+    @Test
+    fun unorderedListKeepsTextUnchanged() {
+        val bullets = parseBlocks("- 原样 保留\n* 星号 列表").filterIsInstance<MdBlock.Bullet>()
+
+        assertEquals("原样 保留", bullets[0].text)
+        assertEquals(null, bullets[0].glyph)
+        assertEquals("星号 列表", bullets[1].text)
+        assertEquals(null, bullets[1].glyph)
+    }
+
+    @Test
+    fun indentedNestedItemsStillParseAsFlatBullets() {
+        // 缩进列表本来就按扁平项渲染，这里锁住修复前后行为一致
+        val bullets = parseBlocks("- 一级\n  - 二级\n    1. 三级").filterIsInstance<MdBlock.Bullet>()
+
+        assertEquals(3, bullets.size)
+        assertEquals("一级", bullets[0].text)
+        assertEquals("二级", bullets[1].text)
+        assertEquals("1.", bullets[2].glyph)
+        assertEquals("三级", bullets[2].text)
+    }
+
+    @Test
+    fun decimalNumbersAreNotTreatedAsOrderedList() {
+        assertEquals("3.14 是圆周率", assertIs<MdBlock.Paragraph>(parseBlocks("3.14 是圆周率").single()).text)
+    }
+
+    @Test
     fun parsesTableAndDropsSeparatorRow() {
         val table = assertIs<MdBlock.Table>(
             parseBlocks("| 概念 | 说明 |\n| --- | --- |\n| KV cache | 缓存 |").single()

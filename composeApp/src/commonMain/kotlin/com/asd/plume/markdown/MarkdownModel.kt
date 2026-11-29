@@ -43,6 +43,12 @@ internal fun mdBlocks(body: String): List<MdBlock> = parseBlocks(body)
 
 private val TASK_GLYPHS = listOf("- [ ]" to "☐", "- [~]" to "◐", "- [x]" to "☑", "- [X]" to "☑", "- [!]" to "⚠")
 
+/**
+ * 有序列表项：`1. 内容` 或 `1) 内容`。第 1 组是序号（glyph），第 2 组是正文。
+ * 至少要求一个空白，避免把 `3.14` 这类小数误判成列表。
+ */
+private val ORDERED_ITEM = Regex("""^(\d+[.)])\s+(.*)$""")
+
 internal fun parseBlocks(body: String): List<MdBlock> {
     val blocks = mutableListOf<MdBlock>()
     val lines = body.lines()
@@ -103,10 +109,20 @@ internal fun parseBlocks(body: String): List<MdBlock> {
             }
 
             trimmed.startsWith("* ") -> blocks += MdBlock.Bullet(renderCitations(trimmed.removePrefix("* ")), null)
-            Regex("""^\d+\.\s""").containsMatchIn(trimmed) ->
-                blocks += MdBlock.Bullet(renderCitations(trimmed), trimmed.substringBefore(' '))
             line.isBlank() -> Unit
-            else -> blocks += MdBlock.Paragraph(renderCitations(line))
+            else -> {
+                // 有序列表：序号只保留在 glyph 里，正文去掉 `N.` / `N)` 前缀，
+                // 否则渲染层会拼成「1. 1. first」。
+                val ordered = ORDERED_ITEM.matchEntire(trimmed)
+                if (ordered != null) {
+                    blocks += MdBlock.Bullet(
+                        text = renderCitations(ordered.groupValues[2].trim()),
+                        glyph = ordered.groupValues[1]
+                    )
+                } else {
+                    blocks += MdBlock.Paragraph(renderCitations(line))
+                }
+            }
         }
         i++
     }
