@@ -31,4 +31,4 @@
 
 - 桌面端 480×820：打开任何笔记即可看到模式条（截图 `docs/screenshots/desktop-editor-modebar.png`）。
 - 粘贴 `# 一级标题 / ## 二级标题 / ### 三级标题` 后切「预览」，三级标题字号依次变小（截图 `docs/screenshots/desktop-markdown-hierarchy.png`）。
-- 鸿蒙端：`harmony/gradlew.bat :shared:publishDebugBinariesToHarmonyApp` → `hvigorw assembleHap` → `hdc install -r` 后同样验证（共享代码改动必须重新发布 so，否则看到的是旧界面）。
+- 鸿蒙真机（HarmonyOS 1264×1848）：模式条显示为「✦ Markdown 编辑 + 编辑|预览」一行，见截图 `docs/screenshots/harmony-editor-modebar.jpeg`。共享代码改动必须重新 `publishDebugBinariesToHarmonyApp` 再 `assembleHap`，否则看到的是旧 .so 里的界面。
