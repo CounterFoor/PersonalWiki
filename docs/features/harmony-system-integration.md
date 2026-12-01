@@ -124,3 +124,12 @@ ArkTS (Index.ets)
 | 服务端 | 用 AGC 的 Client ID / Secret 换 access token，调 Push API 下发 |
 
 > Push Kit 对 Token 有权益校验：**没在 AGC 开通推送服务时 `getToken()` 拿不到 Token**，这是最常见的「本地调通但收不到推送」原因。
+
+## 本地构建注意（签名材料勿入库）
+
+DevEco Studio / hvigor 在打开或构建 `harmonyApp` 时会自动往 `harmonyApp/build-profile.json5` 写回 `signingConfigs`（含 `storePassword` / `keyPassword` 与 `.p12`、`.p7b` 的绝对路径），并在 `harmonyApp/.sign/` 生成 `sign-config.json5`。
+
+- 这些内容**一律禁止提交**（密钥口令）；`.gitignore` 已忽略 `harmonyApp/.sign/` 与 `harmonyApp/sign.bak/`。
+- `build-profile.json5` 是被跟踪文件，DevEco 写回后会变脏；提交前执行
+  `git restore --staged --worktree harmonyApp/build-profile.json5`
+  回到「无签名配置」的干净版本（CLI 产未签名 HAP，装机可用；真机签名在 DevEco 里重新勾选自动签名即可）。

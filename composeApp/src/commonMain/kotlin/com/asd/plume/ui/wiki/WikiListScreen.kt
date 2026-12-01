@@ -151,15 +151,7 @@ fun WikiListScreen(
                     sourceCount = sourceCount,
                     edgeCount = graph.edges.size,
                     onOpenGraph = onOpenGraph,
-                    onOpenLint = onOpenLint,
-                    onOpenOrbit = {
-                        // 「未归属」不是真正的网络，进 3D 时按「全部网络」处理
-                        val topicForOrbit = selectedTopicId.takeIf { it != UnassignedNetworkId }
-                        if (topicForOrbit != null) {
-                            scope.launch { topicRepository.markUsed(topicForOrbit) }
-                        }
-                        onOpenOrbit(topicForOrbit)
-                    }
+                    onOpenLint = onOpenLint
                 )
             }
             item(key = "search") {
@@ -167,6 +159,20 @@ fun WikiListScreen(
                     value = query,
                     onValueChange = { query = it },
                     placeholder = "搜索页面、源文件与批注"
+                )
+            }
+
+            // 3D 入口做成整行卡片：hero 里的 3D 小按钮太隐蔽，用户找不到。
+            item(key = "orbit-entry") {
+                OrbitEntryCard(
+                    networkName = selectedTopic?.name,
+                    onClick = {
+                        val topicForOrbit = selectedTopicId.takeIf { it != UnassignedNetworkId }
+                        if (topicForOrbit != null) {
+                            scope.launch { topicRepository.markUsed(topicForOrbit) }
+                        }
+                        onOpenOrbit(topicForOrbit)
+                    }
                 )
             }
 
@@ -598,8 +604,7 @@ private fun WikiHero(
     sourceCount: Int,
     edgeCount: Int,
     onOpenGraph: () -> Unit,
-    onOpenLint: () -> Unit,
-    onOpenOrbit: () -> Unit
+    onOpenLint: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
     val brush = Brush.linearGradient(
@@ -621,13 +626,6 @@ private fun WikiHero(
                 color = scheme.onSecondary
             )
             Spacer(modifier = Modifier.weight(1f))
-            IconAction(
-                kind = AppIconKind.Sparkle,
-                label = "3D",
-                onClick = onOpenOrbit,
-                tint = scheme.onSecondary,
-                container = scheme.onSecondary.copy(alpha = 0.18f)
-            )
             IconAction(
                 kind = AppIconKind.Graph,
                 label = "图谱",
@@ -941,4 +939,59 @@ private fun kindContent(kind: PageKind) = when (kind) {
     PageKind.Entity -> MaterialTheme.colorScheme.onTertiaryContainer
     PageKind.Comparison -> MaterialTheme.colorScheme.onSecondaryContainer
     else -> MaterialTheme.colorScheme.onPrimaryContainer
+}
+
+/**
+ * 3D 知识网络入口。
+ *
+ * 之前只做了 hero 右上角一个 「3D」 小按钮，实测用户根本找不到；
+ * 这里改成整行卡片，写清「拖动旋转、点节点进入」，并按当前网络过滤。
+ */
+@Composable
+private fun OrbitEntryCard(
+    networkName: String?,
+    onClick: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(Radius.card),
+        color = scheme.primaryContainer,
+        contentColor = scheme.onPrimaryContainer
+    ) {
+        Row(
+            modifier = Modifier.padding(Spacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(scheme.primary.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
+                AppIcon(kind = AppIconKind.Sparkle, size = 20.dp, tint = scheme.primary)
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "进入 3D 知识网络",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = networkName?.let { "「$it」的文档立成一座立方体，拖动旋转、点节点进入" }
+                        ?: "所有文档立成一座立方体，拖动旋转、点节点进入",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onPrimaryContainer.copy(alpha = 0.75f)
+                )
+            }
+            AppIcon(
+                kind = AppIconKind.Forward,
+                size = 16.dp,
+                tint = scheme.onPrimaryContainer.copy(alpha = 0.7f)
+            )
+        }
+    }
 }

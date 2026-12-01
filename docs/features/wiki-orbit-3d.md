@@ -12,7 +12,7 @@
 
 | 交互 | 行为 |
 | --- | --- |
-| 百科列表点「3D」 | 进入当前知识网络的 3D 视图；顶部显示网络名与描述 |
+| 百科列表点「进入 3D 知识网络」卡片 | 进入当前知识网络的 3D 视图；顶部显示网络名与描述 |
 | 拖拽 | 立方体与节点一起绕 Y 轴（左右）与 X 轴（上下，±63°）旋转 |
 | 松手 | 恢复缓慢自转（`0.0016 rad/帧`），拖动期间暂停 |
 | 点节点 | 跳转到对应百科页（44dp 命中半径，取最近节点） |
@@ -83,7 +83,7 @@ detectDragGestures(
 | --- | --- |
 | `navigation/Navigator.kt` | `data class WikiOrbit(val topicId: String?) : Screen`；`tab()` 归到 `Screen.Wiki` |
 | `App.kt` | 收集 `topicRepository.observeTopics()`；`WikiListScreen(onOpenOrbit = { navigator.push(Screen.WikiOrbit(it)) })`；新增 `is Screen.WikiOrbit -> WikiOrbitScreen(...)` 分支 |
-| `ui/wiki/WikiListScreen.kt` | `WikiHero` 增加「3D」入口（`AppIconKind.Sparkle`） |
+| `ui/wiki/WikiListScreen.kt` | 搜索框下方新增整行入口卡片 `OrbitEntryCard`（图标 + 「进入 3D 知识网络」 + 说明 + 箭头），按当前网络过滤；hero 只保留「图谱 / 体检」 |
 | `desktopMain/main.kt` | `PLUME_START=orbit` 直接打开（截图/演示用） |
 
 ## 数据流
@@ -110,3 +110,9 @@ WikiRepository.observeGraph()  ─→ 引用边（Citation/CrossRef）──→ 
 | 交互 | 桌面 `PLUME_START=orbit`，拖拽旋转、点击节点进入对应页面 |
 | 视觉 | `docs/screenshots/desktop-wiki-orbit.png`（6 节点、立方体线框、引用边与图例） |
 | 回归 | `:composeApp:desktopTest` 89 例 |
+
+## 入口与系统栏（2026-12-02 修订）
+
+- **入口**：最初只在 `WikiHero` 右上角放了一个 `3D` 小按钮，实测用户找不到（与「图谱 / 体检」并列、无说明文字）。现改为搜索框下方的整行卡片 `OrbitEntryCard`：圆形图标底 + 标题「进入 3D 知识网络」+ 说明「所有文档立成一座立方体，拖动旋转、点节点进入」+ 右箭头；`WikiHero` 里的 3D 小按钮已移除。
+- **系统栏避让**：沉浸页要全屏背景，因此顶部信息行加 `statusBarsPadding()`、底部图例加 `navigationBarsPadding()`。修订前标题会被状态栏裁掉（真机截图可见），修订后「全部知识网络 + 说明 + 返回」完整显示。
+- **验证**：HarmonyOS 模拟器 `hdc install -r` 后，从百科页点入口卡片进入 3D，标题、6 个节点、13 条边与底部图例均正常；桌面 `:composeApp:compileKotlinDesktop` 通过。
