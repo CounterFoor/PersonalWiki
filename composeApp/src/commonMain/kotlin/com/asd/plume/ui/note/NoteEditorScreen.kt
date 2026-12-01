@@ -53,6 +53,7 @@ import com.asd.plume.platform.nowMillis
 import com.asd.plume.ui.components.AppIcon
 import com.asd.plume.ui.components.AppIconKind
 import com.asd.plume.ui.components.IconAction
+import com.asd.plume.ui.theme.IconSize
 import com.asd.plume.ui.theme.Spacing
 import com.asd.plume.ui.wiki.MarkdownBody
 import kotlinx.coroutines.launch
@@ -178,8 +179,6 @@ fun NoteEditorScreen(
                     IconAction(kind = AppIconKind.Back, onClick = onDone)
                 },
                 actions = {
-                    EditorModeToggle(mode = mode, onChange = { mode = it })
-                    Spacer(modifier = Modifier.padding(horizontal = 4.dp))
                     if (noteId != null) {
                         IconAction(
                             kind = AppIconKind.Trash,
@@ -198,27 +197,37 @@ fun NoteEditorScreen(
             )
         }
     ) { innerPadding ->
-        when (mode) {
-            EditorMode.Edit -> EditorBody(
-                innerPadding = innerPadding,
-                title = title,
-                onTitleChange = { title = it },
-                tagsText = tagsText,
-                onTagsTextChange = { tagsText = it },
-                content = content,
-                onContentChange = { content = it },
-                importing = importing,
-                imageSupported = imageStore.isSupported,
-                onInsertImage = { picker.launch() }
-            )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                // Scaffold 的内容从 y=0 开始铺，必须自己吃掉 app bar 的高度，
+                // 否则模式条会被顶栏盖住（视觉上像「没有切换按钮」）。
+                .padding(innerPadding)
+        ) {
+            // 模式条独立成行：窄屏（鸿蒙手机）上「预览」也不会被顶栏的删除/保存挤没。
+            EditorModeBar(mode = mode, onChange = { mode = it })
+            when (mode) {
+                EditorMode.Edit -> EditorBody(
+                    innerPadding = PaddingValues(0.dp),
+                    title = title,
+                    onTitleChange = { title = it },
+                    tagsText = tagsText,
+                    onTagsTextChange = { tagsText = it },
+                    content = content,
+                    onContentChange = { content = it },
+                    importing = importing,
+                    imageSupported = imageStore.isSupported,
+                    onInsertImage = { picker.launch() }
+                )
 
-            EditorMode.Preview -> PreviewBody(
-                innerPadding = innerPadding,
-                title = title,
-                tags = parseTags(tagsText),
-                body = content.text,
-                imageStore = imageStore
-            )
+                EditorMode.Preview -> PreviewBody(
+                    innerPadding = PaddingValues(0.dp),
+                    title = title,
+                    tags = parseTags(tagsText),
+                    body = content.text,
+                    imageStore = imageStore
+                )
+            }
         }
     }
 }
@@ -425,6 +434,30 @@ private fun InsertImageButton(importing: Boolean, onClick: () -> Unit) {
     }
 }
 
+/** 独立模式条：左侧说明当前编辑的是 Markdown，右侧是编辑/预览切换。 */
+@Composable
+private fun EditorModeBar(mode: EditorMode, onChange: (EditorMode) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.lg, vertical = Spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AppIcon(kind = AppIconKind.Sparkle, size = IconSize.sm, tint = scheme.primary)
+            Spacer(modifier = Modifier.padding(horizontal = 3.dp))
+            Text(
+                text = if (mode == EditorMode.Preview) "预览效果" else "Markdown 编辑",
+                style = MaterialTheme.typography.labelMedium,
+                color = scheme.onSurfaceVariant
+            )
+        }
+        EditorModeToggle(mode = mode, onChange = onChange)
+    }
+}
+
 @Composable
 private fun EditorModeToggle(mode: EditorMode, onChange: (EditorMode) -> Unit) {
     val scheme = MaterialTheme.colorScheme
@@ -520,3 +553,4 @@ private fun parseTags(raw: String): List<String> =
         .map { it.trim().removePrefix("#") }
         .filter { it.isNotEmpty() }
         .distinct()
+

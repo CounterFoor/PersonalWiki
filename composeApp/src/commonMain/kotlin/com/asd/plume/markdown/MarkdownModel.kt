@@ -92,9 +92,13 @@ internal fun parseBlocks(body: String): List<MdBlock> {
 
         val trimmed = line.trimStart()
         when {
+            // 标题级别必须逐级区分：# = 1、## = 2，依此类推（此前 # 被当成 2，导致 H1/H2 同字号）。
+            line.startsWith("###### ") -> blocks += MdBlock.Heading(6, line.removePrefix("###### ").trim())
+            line.startsWith("##### ") -> blocks += MdBlock.Heading(5, line.removePrefix("##### ").trim())
+            line.startsWith("#### ") -> blocks += MdBlock.Heading(4, line.removePrefix("#### ").trim())
             line.startsWith("### ") -> blocks += MdBlock.Heading(3, line.removePrefix("### ").trim())
             line.startsWith("## ") -> blocks += MdBlock.Heading(2, line.removePrefix("## ").trim())
-            line.startsWith("# ") -> blocks += MdBlock.Heading(2, line.removePrefix("# ").trim())
+            line.startsWith("# ") -> blocks += MdBlock.Heading(1, line.removePrefix("# ").trim())
             line.startsWith("> ") -> blocks += MdBlock.Quote(renderCitations(line.removePrefix("> ")))
             trimmed.startsWith("- [^") || Regex("""^\[\^[^\]]+]:""").containsMatchIn(trimmed) -> Unit
             trimmed.startsWith("- ") -> {

@@ -59,16 +59,22 @@ fun MarkdownBody(
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         for (block in blocks) {
             when (block) {
-                is MdBlock.Heading -> Text(
-                    text = block.text,
-                    style = if (block.level == 2) {
-                        MaterialTheme.typography.titleMedium
-                    } else {
-                        MaterialTheme.typography.titleSmall
-                    },
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(top = if (block.level == 2) 12.dp else 6.dp)
-                )
+                is MdBlock.Heading -> {
+                    // 每级标题给出清晰的字号/字重/间距差异，预览里一眼能看出层级。
+                    val headingStyle = when (block.level) {
+                        1 -> MaterialTheme.typography.headlineSmall
+                        2 -> MaterialTheme.typography.titleLarge
+                        3 -> MaterialTheme.typography.titleMedium
+                        4 -> MaterialTheme.typography.titleSmall
+                        else -> MaterialTheme.typography.bodyLarge
+                    }
+                    Text(
+                        text = block.text,
+                        style = headingStyle,
+                        fontWeight = if (block.level <= 3) FontWeight.SemiBold else FontWeight.Medium,
+                        modifier = Modifier.padding(top = if (block.level == 1) 16.dp else 10.dp)
+                    )
+                }
 
                 is MdBlock.Paragraph -> Text(
                     text = inlineMarkdown(block.text),
