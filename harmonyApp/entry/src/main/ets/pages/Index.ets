@@ -6,6 +6,8 @@ import { authentication } from '@kit.AccountKit';
 import { common, ConfigurationConstant } from '@kit.AbilityKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { window } from '@kit.ArkUI';
+import { photoAccessHelper } from '@kit.MediaLibraryKit';
+import { fileIo as fs } from '@kit.CoreFileKit';
 import nativeApi from 'libentry.so';
 
 const DOMAIN = 0x0000;
@@ -42,6 +44,10 @@ struct Index {
       if (nativeApi.setSystemBarHandler) {
         nativeApi.setSystemBarHandler((dark: boolean) => this.applySystemBar(dark));
       }
+      // 插图：Compose 侧点「插入图片」→ 这里弹系统相册 → 复制进沙箱 → 回调 imagePicked。
+      if (nativeApi.setImagePickHandler) {
+        nativeApi.setImagePickHandler(() => this.doPickImage());
+      }
       this.applySystemBar(this.isSystemDark());
       const state = this.controller ? 'created' : 'not_created';
       hilog.info(DOMAIN, 'Compose', 'controller init state: %{public}s', state);
@@ -51,6 +57,44 @@ struct Index {
     } catch (e) {
       hilog.error(DOMAIN, 'Compose', 'Exception creating controller: %{public}s', JSON.stringify(e));
       this.errorMessage = 'Exception creating controller: ' + JSON.stringify(e);
+    }
+  }
+
+  /**
+   * 弹系统相册选一张图，并复制进应用沙箱 `filesDir/images/`。
+   *
+   * 为什么复制：正文只保存 `image://<id>`，重开笔记要能读回字节；
+   * 相册 uri 的授权是临时的，不能当作长期引用。
+   */
+  private async doPickImage(): Promise<void> {
+    try {
+      const options = new photoAccessHelper.PhotoSelectOptions();
+      options.MIMEType = photoAccessHelper.PhotoViewMIMETypes.IMAGE_TYPE;
+      options.maxSelectNumber = 1;
+      const picker = new photoAccessHelper.PhotoViewPicker();
+      const result = await picker.select(options);
+      const uri = result.photoUris.length > 0 ? result.photoUris[0] : '';
+      if (!uri) {
+        nativeApi.imagePicked(0, '', '');
+        return;
+      }
+      const dir = getContext(this).filesDir + '/images';
+      if (!fs.accessSync(dir)) {
+        fs.mkdirSync(dir, true);
+      }
+      const name = 'picked-' + Date.now() + '.bin';
+      const dest = dir + '/' + name;
+      const file = fs.openSync(uri, fs.OpenMode.READ_ONLY);
+      try {
+        fs.copyFileSync(file.fd, dest);
+      } finally {
+        fs.closeSync(file);
+      }
+      nativeApi.imagePicked(1, name, dest);
+    } catch (err) {
+      const e = err as BusinessError;
+      hilog.error(DOMAIN, 'Image', 'pick failed: %{public}s', JSON.stringify(e));
+      nativeApi.imagePicked(2, '', e.message ?? '选择图片失败');
     }
   }
 

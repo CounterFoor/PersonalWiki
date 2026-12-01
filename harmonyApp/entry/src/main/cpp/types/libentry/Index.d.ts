@@ -6,3 +6,6 @@ export const setAccountHandler: (handler: () => void) => void;
 export const accountResult: (code: number, id: string, nickname: string, message: string) => void;
 
 export const setSystemBarHandler: (cb: (dark: boolean) => void) => void;
+
+export const setImagePickHandler: (cb: () => void) => void;
+export const imagePicked: (code: number, name: string, pathOrMessage: string) => void;

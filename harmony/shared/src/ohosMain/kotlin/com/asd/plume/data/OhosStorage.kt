@@ -38,6 +38,66 @@ object OhosStorage {
         if (baseDir.isNotEmpty()) mkdir(baseDir, 0x1FFu)
     }
 
+    /** 沙箱根目录；未配置时为空串。 */
+    val rootDir: String get() = baseDir
+
+    /** 确保并返回子目录的绝对路径；未配置根目录时返回 null。 */
+    fun ensureSubDir(name: String): String? {
+        if (baseDir.isEmpty()) return null
+        ensureDir()
+        val dir = "$baseDir/$name"
+        mkdir(dir, 0x1FFu)
+        return dir
+    }
+
+    /** 按绝对路径写入二进制；成功返回 true。 */
+    fun writeBytes(path: String, bytes: ByteArray): Boolean {
+        val file = fopen(path, "wb") ?: return false
+        return try {
+            var offset = 0
+            while (offset < bytes.size) {
+                val start = offset
+                val written = bytes.usePinned { pinned ->
+                    fwrite(pinned.addressOf(start), 1u, (bytes.size - start).toULong(), file)
+                }
+                if (written == 0uL) break
+                offset += written.toInt()
+            }
+            offset == bytes.size
+        } finally {
+            fclose(file)
+        }
+    }
+
+    /** 按绝对路径读取二进制；读取失败返回 null。 */
+    fun readBytes(path: String): ByteArray? {
+        val file = fopen(path, "rb") ?: return null
+        return try {
+            var result = ByteArray(0)
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = buffer.usePinned { pinned ->
+                    fread(pinned.addressOf(0), 1u, buffer.size.toULong(), file)
+                }
+                if (read == 0uL) break
+                val n = read.toInt()
+                val next = ByteArray(result.size + n)
+                result.copyInto(next, 0, 0, result.size)
+                buffer.copyInto(next, result.size, 0, n)
+                result = next
+            }
+            result
+        } finally {
+            fclose(file)
+        }
+    }
+
+    fun removeFile(path: String) {
+        platform.posix.remove(path)
+    }
+
+    fun fileExists(path: String): Boolean = platform.posix.access(path, 0) == 0
+
     fun read(name: String): String? {
         if (baseDir.isEmpty()) return null
         val file = fopen("$baseDir/$name", "rb") ?: return null

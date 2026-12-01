@@ -27,17 +27,22 @@ private var signInSink: CPointer<CFunction<() -> Unit>>? = null
 @OptIn(ExperimentalForeignApi::class)
 private var systemBarSink: CPointer<CFunction<(Int) -> Unit>>? = null
 
+@OptIn(ExperimentalForeignApi::class)
+private var imagePickSink: CPointer<CFunction<() -> Unit>>? = null
+
 /** 由 C++ 的 napi Init 调用一次。 */
 @OptIn(ExperimentalNativeApi::class, ExperimentalForeignApi::class)
 @CName("pwRegisterBridge")
 fun pwRegisterBridge(
     share: CPointer<CFunction<(CPointer<ByteVar>?, CPointer<ByteVar>?) -> Unit>>?,
     signIn: CPointer<CFunction<() -> Unit>>?,
-    systemBar: CPointer<CFunction<(Int) -> Unit>>?
+    systemBar: CPointer<CFunction<(Int) -> Unit>>?,
+    imagePick: CPointer<CFunction<() -> Unit>>?
 ) {
     shareSink = share
     signInSink = signIn
     systemBarSink = systemBar
+    imagePickSink = imagePick
 }
 
 @OptIn(ExperimentalForeignApi::class)
@@ -58,5 +63,12 @@ internal fun invokeSignInSink(): Boolean {
 internal fun invokeSystemBarSink(dark: Boolean): Boolean {
     val sink = systemBarSink ?: return false
     sink.invoke(if (dark) 1 else 0)
+    return true
+}
+
+@OptIn(ExperimentalForeignApi::class)
+internal fun invokeImagePickSink(): Boolean {
+    val sink = imagePickSink ?: return false
+    sink.invoke()
     return true
 }
