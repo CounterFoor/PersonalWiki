@@ -160,6 +160,29 @@ internal fun NetworkFilterRow(
   每次打开都是干净的列表；`sortedTopics` 与 `filteredTopics` 都 `remember` 缓存，避免每帧重排。
 - **选中即记录**：`selectNetwork` 统一处理「设置 id → 清空标签 → 真实网络则 `markUsed`」，
   `markUsed` 在 `rememberCoroutineScope()` 里异步落库，不阻塞点击反馈。
+- **顺序快照 + 声明式提升（2026-12-02 交互修正）**：`recentSnapshot` 只在页面首次拿到非空 `topics` 时算一次
+  （`LaunchedEffect(topics) { if (recentSnapshot == null && topics.isNotEmpty()) … }`），
+  所以点三个之一只写 `markUsed`、这一行不重排；选到快照外的网络时**不改快照**，
+  交给 `promotedRecent` 这一层「展示期提升」把当前选中项临时放到最前：
+
+```kotlin
+// composeApp/src/commonMain/kotlin/com/asd/plume/ui/wiki/WikiListScreen.kt
+val promotedRecent: List<Topic> = run {
+    val snapshot = recentSnapshot ?: return@run recentTopics
+    val selectedId = selectedTopicId ?: return@run snapshot
+    if (selectedId == UnassignedNetworkId || snapshot.any { it.id == selectedId }) {
+        return@run snapshot
+    }
+    val picked = topics.firstOrNull { it.id == selectedId } ?: return@run snapshot
+    (listOf(picked) + snapshot).take(3)
+}
+```
+
+  真顺序仍以 `lastUsedAt` 为准，**重新进入页面**（`recentSnapshot` 重新为 null）时刷新。
+  不在点击回调里改快照，是为了避开 `markUsed → topics 流发射 → LaunchedEffect 重跑` 的重组时序抖动。
+- **全量入口与网络 chip 的视觉区分**：`NetworkFilterRow` 在三个网络之后插一条 1dp `outlineVariant` 竖线，
+  再把「全部网络」换成描边胶囊 `NetworkPickerPill`（`Surface` + `BorderStroke` + 旋转 90° 的箭头图标），
+  与实心 `TopicChip` 形成「筛选值 vs 打开选择器」的区分。
 
 ## 数据流
 

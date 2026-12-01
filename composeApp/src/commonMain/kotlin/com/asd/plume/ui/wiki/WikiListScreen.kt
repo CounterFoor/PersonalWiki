@@ -1,17 +1,20 @@
 package com.asd.plume.ui.wiki
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
@@ -32,12 +35,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -108,7 +113,30 @@ fun WikiListScreen(
     val docPages = remember(pages) { pages.filter { it.kind != PageKind.Overview } }
     val pagesPerNetwork = remember(docPages) { docPages.groupingBy { it.topicId }.eachCount() }
     val unassignedCount = pagesPerNetwork[null] ?: 0
-    val recentTopics = remember(topics, docPages) { recentNetworks(topics, docPages, limit = 3) }
+    // 「最近使用」在进入页面时快照一次：点击其中某个网络不应让它重新排序（用户会以为点错了）。
+    // 只有选到快照之外的网络时才把顺序调到最前；离开页面再回来会重新计算快照。
+    var recentSnapshot by remember { mutableStateOf<List<Topic>?>(null) }
+    // 只依赖 topics（打开时间已是持久化事实）而不是 docPages：
+    // 否则切到某个网络后它的页面被 markUsed 影响排序键，页面「再进入就刷新」会刷出错的顺序。
+    LaunchedEffect(topics) {
+        // 只在「页面刚打开、还没有快照」时算一次；之后 topics 因 markUsed 变化也不重排，
+        // 否则点一下 chip 整行顺序就跳动（用户反馈的 BUG）。
+        if (recentSnapshot == null && topics.isNotEmpty()) {
+            recentSnapshot = recentNetworks(topics, docPages, limit = 3)
+        }
+    }
+    val recentTopics = recentSnapshot.orEmpty()
+    // 展示层：选中的网络若不在快照里（用户从「全部网络」里挑了其它网络），
+    // 临时提到最前；快照本身不动，所以「在三个之内点击」不会引起重排。
+    val promotedRecent: List<Topic> = run {
+        val snapshot = recentSnapshot ?: return@run recentTopics
+        val selectedId = selectedTopicId ?: return@run snapshot
+        if (selectedId == UnassignedNetworkId || snapshot.any { it.id == selectedId }) {
+            return@run snapshot
+        }
+        val picked = topics.firstOrNull { it.id == selectedId } ?: return@run snapshot
+        (listOf(picked) + snapshot).take(3)
+    }
     val selectedTopic = topics.firstOrNull { it.id == selectedTopicId }
     val selectedIsUnassigned = selectedTopicId == UnassignedNetworkId
     val selectedIsRecent = selectedTopic != null && recentTopics.any { it.id == selectedTopic.id }
@@ -124,8 +152,12 @@ fun WikiListScreen(
     val selectNetwork: (String?) -> Unit = { id ->
         selectedTopicId = id
         selectedTag = null
-        if (id != null && id != UnassignedNetworkId) {
-            scope.launch { topicRepository.markUsed(id) }
+        val networkId: String? = id
+        val topic = topics.firstOrNull { it.id == networkId }
+        if (topic != null && networkId != null && networkId != UnassignedNetworkId) {
+            // 只记录使用时间；顺序由 promotedRecent 这一层「声明式提升」决定，
+            // 不在点击回调里改快照，避免重组时序导致的顺序抖动。
+            scope.launch { topicRepository.markUsed(networkId) }
         }
     }
 
@@ -202,7 +234,7 @@ fun WikiListScreen(
             // 网络再多也从入口进底部抽屉搜索/选择，不再需要横向滑动硬找。
             item(key = "networks") {
                 NetworkFilterRow(
-                    recentTopics = recentTopics,
+                    recentTopics = promotedRecent,
                     selectedTopicId = selectedTopicId,
                     entryText = pickerEntryText,
                     entrySelected = pickerEntrySelected,
@@ -348,6 +380,8 @@ internal fun recentNetworks(topics: List<Topic>, pages: List<WikiPage>, limit: I
     topics
         .map { topic ->
             val latestPageAt = pages.filter { it.topicId == topic.id }.maxOfOrNull { it.updatedAt } ?: 0L
+            // 打开网络本身也标记使用：按页面更新时间参与排序时同样记账，
+            // 否则「点了没用过的网络 → 页面更新时间盖过打开时间 → 再次进入顺序又变」。
             topic to maxOf(topic.lastUsedAt, latestPageAt)
         }
         .sortedWith(
@@ -559,8 +593,19 @@ internal fun NetworkFilterRow(
                 )
             }
         }
+        // 分隔线 + 描边胶囊：全量入口（打开抽屉）不是「第四个网络」，
+        // 用描边/箭头与实心网络 chips 区分开。
+        item(key = "all-networks-divider") {
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = Spacing.xs)
+                    .width(1.dp)
+                    .height(20.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant)
+            )
+        }
         item(key = "all-networks") {
-            TopicChip(
+            NetworkPickerPill(
                 text = entryText,
                 selected = entrySelected,
                 onClick = onOpenPicker
@@ -991,6 +1036,44 @@ private fun OrbitEntryCard(
                 kind = AppIconKind.Forward,
                 size = 16.dp,
                 tint = scheme.onPrimaryContainer.copy(alpha = 0.7f)
+            )
+        }
+    }
+}
+
+/**
+ * 全量网络入口：描边胶囊 + 向下箭头，明确表达「点开是选择器」，不是第四个网络。
+ */
+@Composable
+private fun NetworkPickerPill(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    val container = if (selected) scheme.primaryContainer else Color.Transparent
+    val content = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = container,
+        contentColor = content,
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (selected) scheme.primary.copy(alpha = 0.45f) else scheme.outlineVariant
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+        ) {
+            Text(text = text, style = MaterialTheme.typography.labelLarge)
+            AppIcon(
+                kind = AppIconKind.Forward,
+                size = 12.dp,
+                tint = content.copy(alpha = 0.85f),
+                modifier = Modifier.rotate(90f)
             )
         }
     }
