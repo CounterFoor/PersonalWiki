@@ -180,9 +180,10 @@ val promotedRecent: List<Topic> = run {
 
   真顺序仍以 `lastUsedAt` 为准，**重新进入页面**（`recentSnapshot` 重新为 null）时刷新。
   不在点击回调里改快照，是为了避开 `markUsed → topics 流发射 → LaunchedEffect 重跑` 的重组时序抖动。
-- **全量入口与网络 chip 的视觉区分**：`NetworkFilterRow` 在三个网络之后插一条 1dp `outlineVariant` 竖线，
-  再把「全部网络」换成描边胶囊 `NetworkPickerPill`（`Surface` + `BorderStroke` + 旋转 90° 的箭头图标），
-  与实心 `TopicChip` 形成「筛选值 vs 打开选择器」的区分。
+- **全量入口与网络 chip 的视觉区分**：`NetworkFilterRow` 用 `FlowRow` 排布（`@OptIn(ExperimentalLayoutApi::class)`），
+  「全部网络」是描边胶囊 `NetworkPickerPill`（`Surface` + `BorderStroke` + 旋转 90° 的箭头图标），
+  与实心 `TopicChip` 形成「筛选值 vs 打开选择器」的区分；窄屏放不下时 chips 自动换行、胶囊落到下一行，
+  不会被 `LazyRow` 那样裁掉半截文字（2026-12-02 由 `LazyRow` 改 `FlowRow`，并去掉会在换行时留在上一行尾部的竖分隔线）。
 
 ## 数据流
 
