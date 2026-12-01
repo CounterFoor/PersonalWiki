@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -575,6 +577,7 @@ private fun NetworkOptionRow(
 
 /** 第一行筛选：最近使用的知识网络 + 全量入口。抽成独立 composable，供桌面渲染截图复用。 */
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 internal fun NetworkFilterRow(
     recentTopics: List<Topic>,
     selectedTopicId: String?,
@@ -583,34 +586,27 @@ internal fun NetworkFilterRow(
     onPickRecent: (Topic) -> Unit,
     onOpenPicker: () -> Unit
 ) {
-    ChipRow {
+    // 用 FlowRow 而不是 LazyRow：网络一多就换行，窄屏上不会把最后一枚 chip 切掉半截，
+    // 全量入口（描边胶囊）始终跟在 chips 后面、与实心 TopicChip 形成对比。
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+    ) {
         recentTopics.forEach { topic ->
-            item(key = "recent-${topic.id}") {
-                TopicChip(
-                    text = topic.name,
-                    selected = selectedTopicId == topic.id,
-                    onClick = { onPickRecent(topic) }
-                )
-            }
-        }
-        // 分隔线 + 描边胶囊：全量入口（打开抽屉）不是「第四个网络」，
-        // 用描边/箭头与实心网络 chips 区分开。
-        item(key = "all-networks-divider") {
-            Box(
-                modifier = Modifier
-                    .padding(horizontal = Spacing.xs)
-                    .width(1.dp)
-                    .height(20.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant)
+            TopicChip(
+                text = topic.name,
+                selected = selectedTopicId == topic.id,
+                onClick = { onPickRecent(topic) }
             )
         }
-        item(key = "all-networks") {
-            NetworkPickerPill(
-                text = entryText,
-                selected = entrySelected,
-                onClick = onOpenPicker
-            )
-        }
+        // 窄屏换行时描边胶囊会单独掉到第二行，此时竖分隔线留在上一行尾部会很怪，
+        // 所以不加分隔线——区分靠「描边 + 下拉箭头」本身。
+        NetworkPickerPill(
+            text = entryText,
+            selected = entrySelected,
+            onClick = onOpenPicker
+        )
     }
 }
 
