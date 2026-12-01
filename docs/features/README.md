@@ -7,7 +7,9 @@
 | --- | --- | --- |
 | [app-framework.md](app-framework.md) | 依赖装配、导航与返回栈、底部 Tab、应用入口 | ✅ |
 | [notes.md](notes.md) | 笔记列表、搜索过滤、新建 / 编辑 / 删除、相对时间 | ✅ |
-| [markdown-editor.md](markdown-editor.md) | 端侧 Markdown 编辑 / 预览、语法矩阵、富文本渲染、插入图片与 `ImageStore` 契约（四端实现矩阵） | ✅（iOS / 鸿蒙插入待接入） |
+| [markdown-editor.md](markdown-editor.md) | 端侧 Markdown 编辑 / 预览、语法矩阵、富文本渲染、插入图片与 `ImageStore` 契约（四端实现矩阵） | ✅（iOS 插入待接入） |
+| [editor-mode-switch.md](editor-mode-switch.md) | 编辑器模式条（编辑 / 预览）与 Markdown 标题层级渲染 | ✅ |
+| [harmony-image-picker.md](harmony-image-picker.md) | 鸿蒙端插入图片：PhotoViewPicker → 沙箱复制 → `image://` 引用（Kotlin / C++ / ArkTS 三层桥接） | ✅ 代码 + HAP 构建通过，待真机选图验证 |
 | [persistence.md](persistence.md) | SQLDelight schema、三端驱动、首启动种子、重启不丢 | ✅（鸿蒙 ⏳） |
 | [settings-theme.md](settings-theme.md) | 设置页、主题模式、偏好持久化现状 | ✅ |
 | [platforms.md](platforms.md) | Android / iOS / Desktop / HarmonyOS 接入与打包 | ✅（iOS 🧪） |
@@ -28,12 +30,14 @@
 | 设计系统（主题令牌 / 自绘图标 / 公共组件） | ✅ | ✅ | ✅ | ✅ |
 | 启动验证 | ✅ 模拟器 | 🧪 未验证 | ✅ Windows | ✅ 模拟器 |
 | 本地持久化 | ✅ SQLDelight | ✅ 代码就绪 | ✅ SQLDelight | ✅ 沙箱文件 |
+| Markdown 编辑 / 预览 | ✅ | ✅ | ✅ | ✅ |
+| 插入图片 | ✅ | ⏳ | ✅ | ✅ 代码就绪（待真机选图） |
 | 百科（llm-wiki） | ✅ | ✅ 代码就绪 | ✅ | ✅ 文件仓库 |
 | 知识网络 / 标签 | ✅ | ✅ 代码就绪 | ✅ | ✅ 文件仓库 |
 | 网络筛选：最近使用 + 全量选择器 | ✅ | ✅ 代码就绪 | ✅ | ✅（记录文件 5 列） |
 | 3D 沉浸视图 | ✅ | ✅ 代码就绪 | ✅ | ✅ |
 | Markdown 编辑 / 预览 | ✅ | ✅ 代码就绪 | ✅ | ✅ |
-| 插入图片 | ✅ 系统选择器 | ⏳ 暂不支持（诚实提示） | ✅ 文件选择器 | ⏳ 暂不支持（诚实提示） |
+| 插入图片 | ✅ 系统选择器 | ⏳ 暂不支持（诚实提示） | ✅ 文件选择器 | ✅ 系统相册（PhotoViewPicker） |
 | 华为账号 | — | — | — | ✅（待 AGC 配置） |
 | 系统分享 | — | — | — | ✅ 面板已验证 |
 | 侧滑返回回上层 | ✅ | ✅ | ✅ | ✅ |
