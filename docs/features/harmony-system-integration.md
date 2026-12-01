@@ -125,14 +125,21 @@ ArkTS (Index.ets)
 
 > Push Kit 对 Token 有权益校验：**没在 AGC 开通推送服务时 `getToken()` 拿不到 Token**，这是最常见的「本地调通但收不到推送」原因。
 
-## 本地构建注意（签名材料勿入库）
+## 本地构建注意（签名材料留在本机，不入库、也不删）
 
-DevEco Studio / hvigor 在打开或构建 `harmonyApp` 时会自动往 `harmonyApp/build-profile.json5` 写回 `signingConfigs`（含 `storePassword` / `keyPassword` 与 `.p12`、`.p7b` 的绝对路径），并在 `harmonyApp/.sign/` 生成 `sign-config.json5`。
+DevEco Studio / hvigor 会把自动生成的签名配置写进两处：
 
-- 这些内容**一律禁止提交**（密钥口令）；`.gitignore` 已忽略 `harmonyApp/.sign/` 与 `harmonyApp/sign.bak/`。
-- `build-profile.json5` 是被跟踪文件，DevEco 写回后会变脏；提交前执行
-  `git restore --staged --worktree harmonyApp/build-profile.json5`
-  回到「无签名配置」的干净版本（CLI 产未签名 HAP，装机可用；真机签名在 DevEco 里重新勾选自动签名即可）。
+- `harmonyApp/.sign/sign-config.json5`（已 `.gitignore`）
+- `harmonyApp/build-profile.json5` 的 `signingConfig` + `signingConfigs`（含 `storePassword` / `keyPassword`）
+
+处理约定（**签名信息不能提交，但也不能删**，否则 DevEco 需重新签名）：
+
+1. 提交前确认没有把 `build-profile.json5` 的签名块带进 commit；
+2. 用 `git update-index --skip-worktree harmonyApp/build-profile.json5` 让本地签名改动对 git 不可见（当前仓库已设置，`git ls-files -v` 显示 `S`）；
+3. 以后确实要改这个文件（例如升级 `compatibleSdkVersion`）时，先
+   `git update-index --no-skip-worktree harmonyApp/build-profile.json5`，
+   改完提交，再重新设置 skip-worktree；
+4. 构建产物：带签名时输出 `entry-default-signed.hap`，未签名时输出 `entry-default-unsigned.hap`；更换签名后装机要用 `hdc uninstall` 再装，否则报 `install sign info inconsistent`。
 
 ## 改了共享代码后，鸿蒙必须重新 publish 再打包
 
