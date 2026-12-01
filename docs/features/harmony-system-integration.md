@@ -133,3 +133,16 @@ DevEco Studio / hvigor 在打开或构建 `harmonyApp` 时会自动往 `harmonyA
 - `build-profile.json5` 是被跟踪文件，DevEco 写回后会变脏；提交前执行
   `git restore --staged --worktree harmonyApp/build-profile.json5`
   回到「无签名配置」的干净版本（CLI 产未签名 HAP，装机可用；真机签名在 DevEco 里重新勾选自动签名即可）。
+
+## 改了共享代码后，鸿蒙必须重新 publish 再打包
+
+鸿蒙端不是直接编译 `commonMain`，而是把 Kotlin/Native 静态库 `libkn.so` 预编译进 `harmonyApp/entry/libs/<abi>/`。所以：
+
+1. 改完 `composeApp/src/commonMain`（或 `harmony/shared/src`）后，**只跑 `compileKotlinOhosArm64` 不够**——那只是编译检查，不会更新装机用的 `.so`；
+2. 必须依次执行
+   - `cd harmony && gradlew.bat :shared:publishDebugBinariesToHarmonyApp`
+   - `cd harmonyApp && hvigorw.bat assembleHap --mode module -p product=default -p buildMode=debug`
+   - `hdc install -r entry/build/default/outputs/default/entry-default-unsigned.hap`
+3. 判断是否真的更新了：比对 `harmonyApp/entry/libs/arm64-v8a/libkn.so` 的修改时间与最近一次 `publishDebugBinariesToHarmonyApp` 是否一致。
+
+> 踩坑记录：2026-12-01 在 DevEco 里重打包过一次 HAP，但当时 `libkn.so` 还是 11-27 的版本（早于 3D 与 Markdown 功能），导致装机后「Markdown 编辑/预览不存在、找不到 3D 入口」——代码没丢，是包里是旧字节码。
