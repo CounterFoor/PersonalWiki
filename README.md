@@ -15,6 +15,8 @@
   - [llm-wiki](docs/features/llm-wiki.md)：AI 维护的个人维基（移植自 [lucasastorian/llmwiki](https://github.com/lucasastorian/llmwiki)）
   - [llm-wiki 4+1 视图](docs/features/llm-wiki-4plus1.md)：逻辑 / 进程 / 开发 / 物理 / 场景
   - [设计系统](docs/features/ui-design-system.md)：设计令牌、Canvas 自绘图标、公共组件与界面重构
+  - [Windows 桌面](docs/features/windows-desktop.md)：原生菜单栏、快捷键、数据目录与 jpackage 打包
+  - [Windows 桌面外壳](docs/features/windows-desktop-shell.md)：系统托盘、关闭三态、单实例与 `.md` 转发、文件关联、窗口几何 / DPI / 多显示器
 - [docs/branding/](docs/branding/README.md)：命名（羽记 / Plume）、包名、应用图标与生成脚本
 
 ## 技术栈
@@ -66,6 +68,8 @@ Plume/
 │       ├── androidMain/            # MainActivity、actual 实现、AndroidSqlite 仓库工厂
 │       ├── iosMain/                # MainViewController、actual 实现、NativeSqlite 仓库工厂
 │       ├── desktopMain/            # 桌面窗口入口、actual 实现、JdbcSqlite 仓库工厂
+│       │   ├── main.kt             # 参数解析 → 单实例 → 窗口 / 菜单 / 托盘装配
+│       │   └── shell/              # 托盘、关闭策略、单实例协议、文件关联、几何、导入、拖拽
 │       ├── sqliteMain/             # SQLDelight 实现（schema + 笔记 / 维基 / 网络仓库）
 │       │   ├── kotlin/com/asd/plume/data/SqlDelightNoteRepository.kt
 │       │   ├── kotlin/com/asd/plume/data/SqlDelightWikiRepository.kt
@@ -147,8 +151,41 @@ WIX_PATH="<任一已存在目录>" ./gradlew.bat :composeApp:createDistributable
 ./gradlew.bat :composeApp:packageMsi
 ```
 
-数据目录：`%APPDATA%\ASD\Plume`（老版本 `~/.plume` 首次启动自动迁移）。详见
-[docs/features/windows-desktop.md](docs/features/windows-desktop.md)。
+数据目录：`%APPDATA%\ASD\Plume`（老版本 `~/.plume` 首次启动自动迁移）。平台入口与打包细节见
+[docs/features/windows-desktop.md](docs/features/windows-desktop.md)，托盘 / 单实例 / 文件关联见
+[docs/features/windows-desktop-shell.md](docs/features/windows-desktop-shell.md)。
+
+### 命令行与 `.md` 文件关联
+
+启动器是 GUI 子系统（没有控制台），所以 CLI 结果要写到 `--report <文件>` 再读：
+
+```bat
+rem 打开一个 Markdown 文件（相对路径按当前目录解析；已有实例则转发给它）
+Plume.exe --open "D:\notes\今日.md"
+Plume.exe "D:\notes\今日.md"
+
+rem 查看 / 登记 / 取消关联（HKCU，仅当前用户；--dry-run 只打印计划）
+Plume.exe --status --report "%TEMP%\plume-status.txt"
+Plume.exe --associate --report "%TEMP%\plume-assoc.txt"
+Plume.exe --unassociate --report "%TEMP%\plume-unassoc.txt"
+
+rem 便携版的包装脚本（自动定位 Plume.exe；/y 免确认、/dry-run、/status）
+scripts\associate-windows.cmd /status
+scripts\associate-windows.cmd /dry-run
+scripts\associate-windows.cmd /y
+scripts\unassociate-windows.cmd /y
+```
+
+`Plume.exe` 自己的退出码只有两个：**0 = 成功**（含转发给已运行实例并已完成）、**2 = 转发失败或请求被拒绝**；
+转发失败不弹窗，界面提示由已运行的羽记显示；完整参数与约定见 `Plume.exe --help`。
+
+两个 `.cmd` 负责等报告文件（最多约 90 s），读到后打印并删除。包装脚本自己的退出码：0 成功、1 取消、2 用法错误或找不到 `Plume.exe`、3 超时。
+已有实例时命令会转发给它执行，客户端超时 20 s。
+
+关联写到 `HKCU\Software\Classes` 下的 6 个键（ProgID `Plume.md`、`.md\OpenWithProgids`、`.md` 默认值、
+`Applications\Plume.exe` 等），注册前把原值 `reg export` 备份到 `%APPDATA%\ASD\Plume\assoc-backup\`。
+应用**不会**写 `FileExts\.md\UserChoice`：若系统里已有别的默认程序（例如 Typora），双击仍会打开它，
+需要在「右键 → 打开方式 → 始终使用」里选一次羽记。
 
 ## 本地模拟器（Windows）
 
@@ -272,7 +309,8 @@ hdc.exe -t 127.0.0.1:5555 shell "aa start -a EntryAbility -b com.asd.plume.app"
 - ✅ 百科（llm-wiki 移植）：页面规范 lint、脚注与跨链解析成引用图、分块搜索（页面 / 源 / 批注）、页面详情（引用来源 / 相关页面 / 被引用）、
   图谱视图、体检视图；设计见 [docs/features/llm-wiki.md](docs/features/llm-wiki.md)
 - ✅ 设置页：主题三选（跟随系统 / 浅色 / 深色，实时生效）、存储说明、关于（运行平台取自 `expect val platformName`）
-- ✅ Android（API 36 模拟器）与 Desktop（Windows 窗口）实机启动验证；`desktopTest` **106 个用例**绿
+- ✅ Windows 桌面外壳：系统托盘与关闭三态、单实例与 `.md` 转发、文件关联（HKCU 六键 + 回滚）、窗口几何 / DPI / 多显示器、拖拽与右键菜单；设计、注册表与命令见 [docs/features/windows-desktop-shell.md](docs/features/windows-desktop-shell.md)（已验收：t9 / t10，208 tests；边界见该文 §10.1）
+- ✅ Android（API 36 模拟器）与 Desktop（Windows 窗口）实机启动验证；`desktopTest` 覆盖共享 UI 与桌面外壳，用例总数与最近一次结果见 [docs/features/windows-desktop-shell.md](docs/features/windows-desktop-shell.md) 第 9.1 节
 - ✅ 鸿蒙脚手架：`harmony/` 独立构建（共享 `commonMain`）+ `harmonyApp/` DevEco 工程；
   `compileKotlinOhosArm64` / `linkDebugSharedOhosArm64` / `publishDebugBinariesToHarmonyApp` 全部通过
 - ✅ 鸿蒙打包与运行：hvigor `assembleHap` 产出 67 MB HAP（arm64-v8a + x86_64），在 HarmonyOS 6.1.1(24) 模拟器上安装并启动，

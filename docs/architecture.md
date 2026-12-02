@@ -97,7 +97,7 @@ TopicRepository（interface，commonMain/domain）
 | --- | --- | --- | --- |
 | Android | `AndroidSqliteDriver` | 应用私有目录 `plume.db` | `createAndroidAppContainer(context)` |
 | iOS | `NativeSqliteDriver` | 应用沙盒（Documents） | `createIosAppContainer()` |
-| Desktop | `JdbcSqliteDriver` | Windows `%APPDATA%\ASD\Plume\plume.db`；macOS `~/Library/Application Support/Plume/plume.db`；Linux `$XDG_DATA_HOME/plume/plume.db`（老库 `~/.plume` 首次启动自动迁移） | `createDesktopAppContainer()` |
+| Desktop | `JdbcSqliteDriver` | Windows `%APPDATA%\ASD\Plume\plume.db`；macOS `~/Library/Application Support/Plume/plume.db`；Linux `$XDG_DATA_HOME/plume/plume.db`（老库 `~/.plume` 首次启动自动迁移） | `createDesktopShellContainer()`（内部 `createDesktopAppContainer()`）；容器可 `close()`，「退出」时先关库、再放单实例锁 |
 | HarmonyOS | 无（内存） | — | `InMemoryNoteRepository` / `InMemoryWikiRepository`（`AppContainer` 默认值） |
 
 - 三个平台的容器工厂各自只建**一个** `SqlDriver`，笔记 / 维基 / 网络三个仓库共用；
@@ -121,13 +121,20 @@ TopicRepository（interface，commonMain/domain）
 - 主题：`AppSettings.themeMode`（`System / Light / Dark`）→ `PlumeTheme(darkTheme)`，切换即时生效；系统栏配色由 `SystemBarsEffect(darkTheme)`（expect/actual）同步到宿主窗口。
 - **知识网络 vs 标签**：`Topic` 是「一个知识网络」（一个图谱空间），`WikiPage.topicId` 表示所属网络；文档的多重归类用 `tags`（百科页来自 frontmatter，笔记来自编辑页输入）。笔记不再持有 `topicId`。
 - **3D 视图**：`WikiOrbitScreen` 用 Compose Canvas 手写旋转/透视管线（`Vec3` + `rotate` + `perspective`），节点布在立方体 26 个壳点上，纯表现层、不依赖 3D 引擎。
+- **桌面外壳（Windows，`desktopMain/kotlin/com/asd/plume/shell/`）**：入口 `main.kt` 先解析命令行（`DesktopArgs`）、再抢单实例（`SingleInstance`：数据目录 `instance.lock` 的 `FileLock` + `127.0.0.1` 随机端口的 TCP 控制通道 + `instance.json`），
+  然后建 `createDesktopShellContainer()`，把 UI 的生命周期交给 `DesktopShell`（托盘 `TrayController` + `platform/DesktopTray.kt`、
+  关闭策略 `ClosePolicy`、几何 `WindowGeometry` + `DesktopPrefs`、拖拽 `DropFiles`、`.md` 导入 `MarkdownImport`、关联 `FileAssociationRegistrar`、
+  协议 `ControlProtocol`、关闭对话框 `CloseRequestDialog`）。外壳 → 共享 UI 的唯一通道是 `ShellBridge`（`DraftRequests` 投递草稿、`Notices` 投递提示），
+  托盘菜单复用 `AppCommands`，所以 `commonMain` 只有 `expect val isDesktopPlatform` 一处新增。
+- **线程模型（桌面）**：AWT / Compose 主线程（EDT）只做 UI 与窗口状态；`SingleInstance` 的 accept 线程只解析请求，窗口动作统一交回 EDT 执行；
+  文件读取与 `reg.exe` / `reg export` 在调用线程同步执行但都有超时（单文件 8 MB 上限，`reg` 8 s、`ie4uinit` 3 s）；`quitApp()` 用 `AtomicBoolean` 守门，只会执行一次。
 
 ## 5. 构建矩阵
 
 | 任务 | 作用 | 备注 |
 | --- | --- | --- |
 | `:androidApp:assembleDebug` | Android APK | 依赖 `:composeApp` 的 AAR |
-| `:composeApp:desktopTest` | 共享单测（JVM） | 106 个用例（内存笔记 4 / SQLDelight 笔记 5 / 维基 32 / 时间格式 5 / Markdown 解析 10 / 图片引用 11 / 编辑插入 7 / ImageStore 契约 7 / 桌面图片仓库 7 / 桌面全链路 1） |
+| `:composeApp:desktopTest` | 共享单测与桌面外壳单测（JVM） | 共享部分：内存笔记 4 / SQLDelight 笔记 5 / 维基 32 / 时间格式 5 / Markdown 解析 10 / 图片引用 11 / 编辑插入 7 / ImageStore 契约 7 / 桌面图片仓库 7 / 桌面全链路 1；外壳部分：`desktopTest/kotlin/com/asd/plume/shell/` 下 10 个测试类（几何、单实例协议、参数、关联、导入、拖拽、关闭策略），总数与最近一次 `--rerun` 结果见 [features/windows-desktop-shell.md](features/windows-desktop-shell.md) 第 9.1 节 |
 | `:composeApp:run` | 桌面窗口 | 480x820 |
 | `harmony/:shared:compileKotlinOhosArm64` | 鸿蒙源码编译 | fork 工具链，无需额外 NDK |
 | `harmony/:shared:linkDebugSharedOhosArm64` | 链接 `libkn.so` | 首次会下载 `kotlin-native-prebuilt` |

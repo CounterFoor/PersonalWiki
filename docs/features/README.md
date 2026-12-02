@@ -12,7 +12,8 @@
 | [harmony-image-picker.md](harmony-image-picker.md) | 鸿蒙端插入图片：PhotoViewPicker → 沙箱复制 → `image://` 引用（Kotlin / C++ / ArkTS 三层桥接） | ✅ 代码 + HAP 构建通过，待真机选图验证 |
 | [persistence.md](persistence.md) | SQLDelight schema、三端驱动、首启动种子、重启不丢 | ✅（鸿蒙 ⏳） |
 | [settings-theme.md](settings-theme.md) | 设置页、主题模式、偏好持久化现状 | ✅ |
-| [windows-desktop.md](windows-desktop.md) | Windows 桌面适配：原生菜单栏、快捷键（Ctrl+N/S/F/1/2/逗号、Esc）、三平台数据目录与迁移、剪贴板分享、jpackage 打包与 jlink 模块 | ✅ 便携版已验证 |
+| [windows-desktop.md](windows-desktop.md) | Windows 桌面适配的平台入口与打包：原生菜单栏、快捷键、三平台数据目录与迁移、剪贴板分享、jpackage 打包与 jlink 模块（外壳能力见下一行） | ✅ 便携版已验证 |
+| [windows-desktop-shell.md](windows-desktop-shell.md) | Windows 桌面外壳：系统托盘与关闭三态、单实例与 `.md` 转发、文件关联（HKCU 六键 / 便携版 `.cmd` / 回滚）、Win10 兼容与 DPI、PC 交互范式（窗口记忆 / 右键菜单 / 拖拽 / 状态栏），含 30 条决策与验收走查记录 | ✅ 已实现（t9/t10 复验通过，208 tests） |
 | [platforms.md](platforms.md) | Android / iOS / Desktop / HarmonyOS 接入与打包 | ✅（iOS 🧪） |
 | [llm-wiki.md](llm-wiki.md) | AI 维护的个人维基（llmwiki 移植）：页面规范、脚注/跨链解析、引用图、lint、搜索 | ✅（鸿蒙内存 ⏳） |
 | [llm-wiki-4plus1.md](llm-wiki-4plus1.md) | 维基特性的 4+1 视图：逻辑 / 进程 / 开发 / 物理 / 场景 | ✅ |
@@ -43,8 +44,13 @@
 | 系统分享 | — | — | — | ✅ 面板已验证 |
 | 侧滑返回回上层 | ✅ | ✅ | ✅ | ✅ |
 | 打包产物 | APK | framework + Xcode 壳 | Windows 便携版 `Plume.exe`（137 MB，内置 JRE）；MSI 需 WiX 3.11 | HAP（未签名可装） |
-| 原生菜单栏 / 快捷键 | — | — | ✅ Windows（`文件/编辑/视图/帮助`，Ctrl+N/S/F/1/2/逗号、Esc） | — |
-| 测试 | ✅ 单元测试 | — | ✅ 106 个用例 | — |
+| 原生菜单栏 / 快捷键 | — | — | ✅ Windows（`文件/编辑/视图/帮助`；快捷键总表见 [windows-desktop-shell.md](windows-desktop-shell.md) §3.3） | — |
+| 系统托盘 | — | — | ✅ Windows（AWT `SystemTray`；macOS / Linux 未适配，实现见 [windows-desktop-shell.md](windows-desktop-shell.md) §4.1） | — |
+| 关闭到托盘（三态 ask / minimize / quit） | — | — | ✅ Windows（无托盘的系统自动退化为「关闭即退出」） | — |
+| 窗口几何记忆 / DPI / 多显示器 | —（移动端无窗口） | — | ✅ Windows（AWT 像素 bounds + 工作区校验 + 90% 夹取，跨屏重算最小尺寸；越界恢复 t9 复验通过） | — |
+| `.md` 文件关联 + 单实例转发 | — | — | ✅ Windows（HKCU 六键，安装版与便携版共用；`--open` 与裸路径都收；MSI 侧仅 DSL 声明，未构建） | — |
+| 拖拽 `.md` 打开 / 右键菜单 / 编辑器状态栏 | — | — | ✅ Windows（拖拽为 AWT `DropTarget`，右键为 Compose 卡片菜单） | — |
+| 测试 | ✅ 单元测试 | — | 见 [windows-desktop-shell.md](windows-desktop-shell.md) §9.1（`desktopTest --rerun` **208 tests / 0 failures**，t9 复验） | — |
 
 ## 后续路线
 
