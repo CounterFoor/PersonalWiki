@@ -113,6 +113,30 @@ compose.desktop {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "Plume"
             packageVersion = "1.0.0"
+            description = "羽记 · 本地优先的个人知识库"
+            // SQLDelight 的 JDBC 驱动要 java.sql；jlink 默认不包含，缺了会在启动时抛
+            // NoClassDefFoundError: java/sql/DriverManager（便携版表现为闪退）
+            modules("java.sql", "jdk.unsupported")
+            vendor = "ASD"
+            copyright = "© 2026 ASD"
+            // Windows：开始菜单分组 + 桌面快捷方式 + 可选安装目录 + 按用户安装（免管理员）
+            windows {
+                iconFile.set(project.file("icons/plume.ico"))
+                menuGroup = "羽记"
+                shortcut = true
+                dirChooser = true
+                perUserInstall = true
+                upgradeUuid = "6f1c9d3a-5b2e-4c47-9a9d-0e5d7c3b21a4"
+                console = false
+            }
+            macOS {
+                bundleID = "com.asd.plume"
+            }
+            linux {
+                packageName = "plume"
+                debMaintainer = "dev@asd.local"
+                menuGroup = "Office"
+            }
         }
     }
 }

@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -21,6 +22,8 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.backhandler.BackHandler
 import com.asd.plume.di.AppContainer
 import com.asd.plume.di.rememberAppContainer
+import com.asd.plume.navigation.AppCommand
+import com.asd.plume.navigation.AppCommands
 import com.asd.plume.navigation.BackDispatcher
 import com.asd.plume.navigation.Navigator
 import com.asd.plume.navigation.Screen
@@ -67,6 +70,21 @@ fun App(
 
         // 系统返回键/手势：非根页面时出栈，根页面交还系统（Android 上是退出 App）
         BackHandler(enabled = navigator.canGoBack) { navigator.pop() }
+
+        // 应用级命令：桌面端原生菜单栏与快捷键（Ctrl+N / Ctrl+, / Ctrl+1 …）从这里进来。
+        // Save / Search 由对应屏幕自己收集，这里只负责导航类命令。
+        LaunchedEffect(navigator) {
+            AppCommands.commands.collect { command ->
+                when (command) {
+                    AppCommand.Back -> navigator.pop()
+                    AppCommand.NewNote -> navigator.push(Screen.NoteEditor(null))
+                    AppCommand.OpenNotes -> navigator.switchTab(Screen.Notes)
+                    AppCommand.OpenWiki -> navigator.switchTab(Screen.Wiki)
+                    AppCommand.OpenSettings -> navigator.switchTab(Screen.Settings)
+                    AppCommand.Save, AppCommand.Search -> Unit
+                }
+            }
+        }
 
         // 鸿蒙的返回手势由 ArkTS 页面栈处理，必须显式告诉宿主「这次返回被 Compose 消费了」，
         // 否则宿主会直接结束页面（表现为：在笔记里侧滑返回 → 回到桌面）。

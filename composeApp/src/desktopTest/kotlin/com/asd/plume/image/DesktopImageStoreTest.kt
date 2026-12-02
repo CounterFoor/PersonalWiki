@@ -88,9 +88,12 @@ class DesktopImageStoreTest {
     }
 
     @Test
-    fun defaultDirectoryIsUnderPlumeHome() {
+    fun defaultDirectoryIsInsideAppDataDir() {
+        // Windows 适配：图片目录跟随数据库，落在各系统惯例的应用数据目录（%APPDATA%\ASD\Plume\images），
+        // 不再是老的 ~/.plume/images
         val dir = DesktopImageStore.defaultImagesDir()
+        val normalized = dir.path.replace('\\', '/')
 
-        assertTrue(dir.path.replace('\\', '/').endsWith(".plume/images"))
+        assertTrue(normalized.endsWith("/Plume/images") || normalized.endsWith("/plume/images"), normalized)
     }
 }

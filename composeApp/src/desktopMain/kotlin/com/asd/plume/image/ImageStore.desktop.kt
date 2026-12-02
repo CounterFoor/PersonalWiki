@@ -9,9 +9,11 @@ import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
 import java.io.FilenameFilter
+import com.asd.plume.platform.DesktopPaths
 
 /**
- * 桌面端图片仓库：图片复制到 `~/.plume/images/`，与数据库 `~/.plume/plume.db` 同级。
+ * 桌面端图片仓库：图片复制到应用数据目录下的 `images/`，与数据库同级
+ * （Windows 为 `%APPDATA%\ASD\Plume\images`，见 [com.asd.plume.platform.DesktopPaths]）。
  * 文件名就是 markdown 里的 id，重启后仍按 id 读回。
  */
 class DesktopImageStore(
@@ -55,7 +57,7 @@ class DesktopImageStore(
 
     companion object {
         /** 与桌面端数据库同一个应用目录。 */
-        fun defaultImagesDir(): File = File(System.getProperty("user.home"), ".plume/images")
+        fun defaultImagesDir(): File = DesktopPaths.imagesDir()
     }
 }
 

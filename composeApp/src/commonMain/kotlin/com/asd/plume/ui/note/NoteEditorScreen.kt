@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,6 +50,8 @@ import com.asd.plume.image.MarkdownImageService
 import com.asd.plume.image.rememberImagePicker
 import com.asd.plume.image.rememberImageStore
 import com.asd.plume.markdown.MarkdownEditing
+import com.asd.plume.navigation.AppCommand
+import com.asd.plume.navigation.AppCommands
 import com.asd.plume.platform.nowMillis
 import com.asd.plume.ui.components.AppIcon
 import com.asd.plume.ui.components.AppIconKind
@@ -161,6 +164,14 @@ fun NoteEditorScreen(
     }
 
     val canSave = loaded && title.isNotBlank()
+
+    // 桌面端 Ctrl+S：标题非空才保存（与右上角「保存」同一个函数，避免两条路径行为分叉）
+    val latestCanSave by rememberUpdatedState(canSave)
+    LaunchedEffect(Unit) {
+        AppCommands.commands.collect { command ->
+            if (command == AppCommand.Save && latestCanSave) save()
+        }
+    }
 
     Scaffold(
         containerColor = scheme.background,

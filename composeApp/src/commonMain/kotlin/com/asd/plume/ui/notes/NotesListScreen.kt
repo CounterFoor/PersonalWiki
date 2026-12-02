@@ -22,6 +22,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,12 +33,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.asd.plume.domain.Note
 import com.asd.plume.domain.NoteRepository
 import com.asd.plume.domain.TopicRepository
+import com.asd.plume.navigation.AppCommand
+import com.asd.plume.navigation.AppCommands
 import com.asd.plume.navigation.Screen
 import com.asd.plume.platform.nowMillis
 import com.asd.plume.ui.components.AppBottomBar
@@ -72,6 +76,11 @@ fun NotesListScreen(
     val scope = rememberCoroutineScope()
     var query by rememberSaveable { mutableStateOf("") }
     var selectedTag by rememberSaveable { mutableStateOf<String?>(null) }
+    // 桌面端 Ctrl+F：把焦点送进搜索框（移动端没有这个入口，逻辑无害）
+    val searchFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        AppCommands.commands.collect { if (it == AppCommand.Search) searchFocus.requestFocus() }
+    }
 
     // 标签是文档的归类方式：每条笔记可以有多个标签，列表按标签筛选。
     val allTags = remember(notes) { notes.flatMap { it.tags }.distinct().sorted() }
@@ -122,7 +131,8 @@ fun NotesListScreen(
                 PillSearchField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = "搜索标题、正文或标签"
+                    placeholder = "搜索标题、正文或标签",
+                    focusRequester = searchFocus
                 )
             }
             if (allTags.isNotEmpty()) {

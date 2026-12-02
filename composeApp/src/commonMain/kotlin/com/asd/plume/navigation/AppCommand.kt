@@ -1,0 +1,54 @@
+package com.asd.plume.navigation
+
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+
+/**
+ * 跨平台的「应用级命令」。
+ *
+ * 移动端的入口是按钮与手势；桌面端还多出**原生菜单栏与快捷键**（Windows 的主菜单、
+ * `Ctrl+N` / `Ctrl+S` / `Ctrl+F` / `Alt+←`）。这些入口在 JVM 侧由 AWT 菜单栏触发，
+ * 但它们要操作的是共享 UI 里的导航栈、编辑器与搜索框，所以统一收口成一个进程级事件流：
+ *
+ * ```
+ * 桌面菜单 / 快捷键 ──send()──▶ AppCommands ──collect──▶ App（导航）
+ *                                                   └──▶ NotesListScreen（聚焦搜索）
+ *                                                   └──▶ NoteEditorScreen（保存）
+ * ```
+ *
+ * [MutableSharedFlow] 用 `extraBufferCapacity = 8` + `tryEmit`：菜单点击发生在 UI 线程，
+ * 没有收集者时（例如启动瞬间）丢弃比挂起更安全，也不会阻塞 AWT 事件线程。
+ */
+sealed interface AppCommand {
+    /** 返回上一页（桌面：Esc / Alt+←）。 */
+    data object Back : AppCommand
+
+    /** 新建笔记（桌面：Ctrl+N）。 */
+    data object NewNote : AppCommand
+
+    /** 保存当前笔记（桌面：Ctrl+S）；只有编辑器在线时才会响应。 */
+    data object Save : AppCommand
+
+    /** 聚焦搜索框（桌面：Ctrl+F）。 */
+    data object Search : AppCommand
+
+    /** 切到笔记 Tab（桌面：Ctrl+1）。 */
+    data object OpenNotes : AppCommand
+
+    /** 切到百科 Tab（桌面：Ctrl+2）。 */
+    data object OpenWiki : AppCommand
+
+    /** 打开设置（桌面：Ctrl+,）。 */
+    data object OpenSettings : AppCommand
+}
+
+object AppCommands {
+
+    private val _commands = MutableSharedFlow<AppCommand>(extraBufferCapacity = 8)
+
+    val commands: SharedFlow<AppCommand> = _commands
+
+    fun send(command: AppCommand) {
+        _commands.tryEmit(command)
+    }
+}
