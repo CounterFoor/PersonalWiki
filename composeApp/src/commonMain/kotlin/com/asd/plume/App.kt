@@ -9,23 +9,36 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.unit.dp
 import com.asd.plume.di.AppContainer
 import com.asd.plume.di.rememberAppContainer
 import com.asd.plume.navigation.AppCommand
 import com.asd.plume.navigation.AppCommands
 import com.asd.plume.navigation.BackDispatcher
+import com.asd.plume.navigation.DraftRequests
 import com.asd.plume.navigation.Navigator
+import com.asd.plume.navigation.Notices
 import com.asd.plume.navigation.Screen
 import com.asd.plume.platform.SystemBarsEffect
 import com.asd.plume.settings.ThemeMode
@@ -84,6 +97,23 @@ fun App(
                     AppCommand.Save, AppCommand.Search -> Unit
                 }
             }
+        }
+
+        // 打开通道（design D19，t3）：桌面外壳把 `--open`/双击/拖拽得到的 Markdown 读成草稿后
+        // 通过 [DraftRequests] 投递过来。这里不用 AppCommands：它没有 replay，窗口刚显示时
+        // 投递的命令会丢；DraftRequests 带 replay=1，首帧也能收到。
+        LaunchedEffect(navigator) {
+            DraftRequests.requests.collect { drafts ->
+                if (drafts.isEmpty()) return@collect
+                DraftRequests.consume()
+                drafts.forEach { draft -> navigator.push(Screen.NoteEditor(noteId = null, draft = draft)) }
+            }
+        }
+
+        // 打开失败 / 关联结果的轻提示（>8MB、编码识别失败、注册表部分失败…）。
+        var notice by remember { mutableStateOf<String?>(null) }
+        LaunchedEffect(Unit) {
+            Notices.messages.collect { notice = it.ifBlank { null } }
         }
 
         // 鸿蒙的返回手势由 ArkTS 页面栈处理，必须显式告诉宿主「这次返回被 Compose 消费了」，
@@ -171,8 +201,39 @@ fun App(
                 is Screen.NoteEditor -> NoteEditorScreen(
                     repository = container.noteRepository,
                     noteId = screen.noteId,
+                    draftTitle = screen.draft?.title,
+                    draftBody = screen.draft?.body,
+                    draftSource = screen.draft?.sourcePath,
                     onDone = { navigator.pop() }
                 )
+            }
+        }
+
+        // 一次性提示：底部横幅，点了才消失。放在 Box 的最后，盖在内容之上但不拦截点击。
+        notice?.let { text ->
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(16.dp),
+                color = MaterialTheme.colorScheme.inverseSurface,
+                shape = MaterialTheme.shapes.medium,
+                tonalElevation = 3.dp,
+            ) {
+                Row(
+                    modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = text,
+                        color = MaterialTheme.colorScheme.inverseOnSurface,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    TextButton(onClick = { notice = null }) {
+                        Text("知道了", color = MaterialTheme.colorScheme.inversePrimary)
+                    }
+                }
             }
         }
         }

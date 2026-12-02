@@ -17,7 +17,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -33,7 +37,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -96,6 +105,8 @@ fun NotesListScreen(
     }
     val now = remember(notes) { nowMillis() }
     val tagCount = allTags.size
+    // 删除是破坏性操作：卡片右键与垃圾桶图标都走同一个二次确认（D26）。
+    var pendingDelete by remember { mutableStateOf<Note?>(null) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -186,11 +197,28 @@ fun NotesListScreen(
                         note = note,
                         now = now,
                         onOpen = { onOpenNote(note.id) },
-                        onDelete = { scope.launch { repository.delete(note.id) } }
+                        onRequestDelete = { pendingDelete = note }
                     )
                 }
             }
         }
+    }
+
+    pendingDelete?.let { target ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("删除这条笔记？") },
+            text = { Text("「${target.title}」将从本地数据库删除，无法撤销。") },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch { repository.delete(target.id) }
+                    pendingDelete = null
+                }) { Text("删除") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) { Text("取消") }
+            }
+        )
     }
 }
 
@@ -219,17 +247,20 @@ private fun CreateNoteFab(onClick: () -> Unit) {
 @Composable
 private fun NoteCard(
     note: Note,
-
     now: Long,
     onOpen: () -> Unit,
-    onDelete: () -> Unit
+    onRequestDelete: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(Radius.card))
-            .clickable(onClick = onOpen),
+    val clipboard = LocalClipboardManager.current
+    var menuExpanded by remember { mutableStateOf(false) }
+    Box {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(Radius.card))
+                .onSecondaryClick { menuExpanded = true }
+                .clickable(onClick = onOpen),
         shape = RoundedCornerShape(Radius.card),
         color = scheme.surface,
         tonalElevation = 0.dp,
@@ -261,7 +292,7 @@ private fun NoteCard(
                     RoundIconAction(
                         kind = AppIconKind.Trash,
                         contentDescription = "删除笔记",
-                        onClick = onDelete,
+                        onClick = onRequestDelete,
                         tint = scheme.onSurfaceVariant.copy(alpha = 0.7f)
                     )
                 }
@@ -291,6 +322,45 @@ private fun NoteCard(
                         color = scheme.onSurfaceVariant
                     )
                 }
+            }
+        }
+        }
+
+        // 右键菜单（D26）：与页面主题一致的 DropdownMenu，不用 AWT ContextMenuArea。
+        DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+            DropdownMenuItem(
+                text = { Text("打开") },
+                onClick = {
+                    menuExpanded = false
+                    onOpen()
+                }
+            )
+            DropdownMenuItem(
+                text = { Text("复制标题") },
+                onClick = {
+                    menuExpanded = false
+                    clipboard.setText(AnnotatedString(note.title))
+                }
+            )
+            DropdownMenuItem(
+                text = { Text("删除…") },
+                onClick = {
+                    menuExpanded = false
+                    onRequestDelete()
+                }
+            )
+        }
+    }
+}
+
+/** 桌面右键（次要键按下）：弹卡片上下文菜单；移动端没有右键，事件不会触发。 */
+private fun Modifier.onSecondaryClick(onClick: () -> Unit): Modifier = this.pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent()
+            if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                event.changes.forEach { it.consume() }
+                onClick()
             }
         }
     }

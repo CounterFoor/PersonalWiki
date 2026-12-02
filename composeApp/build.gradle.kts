@@ -116,7 +116,11 @@ compose.desktop {
             description = "羽记 · 本地优先的个人知识库"
             // SQLDelight 的 JDBC 驱动要 java.sql；jlink 默认不包含，缺了会在启动时抛
             // NoClassDefFoundError: java/sql/DriverManager（便携版表现为闪退）
-            modules("java.sql", "jdk.unsupported")
+            // jdk.charsets：非 UTF-8 的 .md（中文 Windows 常见 GBK/GB18030）解码全靠它；
+            //   缺了 Charset.forName("GBK") 直接 UnsupportedCharsetException，表现为「双击 .md 没反应」。
+            // jdk.localedata：中文/其它区域的日期与文案格式，缺了会退回英文并可能影响格式化输出。
+            // java.management：JVM/Compose 运行期的运行状态探测，缺了部分版本会告警。
+            modules("java.sql", "jdk.unsupported", "jdk.charsets", "jdk.localedata", "java.management")
             vendor = "ASD"
             copyright = "© 2026 ASD"
             // Windows：开始菜单分组 + 桌面快捷方式 + 可选安装目录 + 按用户安装（免管理员）
@@ -128,6 +132,16 @@ compose.desktop {
                 perUserInstall = true
                 upgradeUuid = "6f1c9d3a-5b2e-4c47-9a9d-0e5d7c3b21a4"
                 console = false
+                // `.md` 关联（design D15/D16）：jpackage 在 MSI 里写的是与应用内
+                // `--associate` 完全相同的 HKCU\Software\Classes 键，两者同时存在是幂等的；
+                // 便携版没有安装器，只能靠 scripts/associate-windows.cmd → `Plume.exe --associate`。
+                // 注意：Compose 1.12 的 DSL 是方法 `fileAssociation(...)`，
+                // 没有 `fileAssociations { ... }` 块（已用 javap 核实插件签名）。
+                fileAssociation(
+                    extension = "md",
+                    mimeType = "text/markdown",
+                    description = "羽记 Markdown",
+                )
             }
             macOS {
                 bundleID = "com.asd.plume"

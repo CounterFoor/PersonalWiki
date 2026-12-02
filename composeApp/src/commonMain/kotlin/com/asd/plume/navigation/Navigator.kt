@@ -8,8 +8,13 @@ sealed interface Screen {
     data object Wiki : Screen
     data object Settings : Screen
 
-    /** [noteId] 为 null 表示新建。 */
-    data class NoteEditor(val noteId: String?) : Screen
+    /**
+     * [noteId] 为 null 表示新建。
+     *
+     * [draft] 非空表示「从 `.md` 文件导入的未保存草稿」（设计 D19）：正文已经读进内存，
+     * 编辑器把它当初始内容，保存后才是普通笔记。默认 null，既有调用点无需改动。
+     */
+    data class NoteEditor(val noteId: String?, val draft: NoteDraft? = null) : Screen
 
     /** 维基页阅读；[path] 是 wiki 根相对路径。 */
     data class WikiPage(val path: String) : Screen

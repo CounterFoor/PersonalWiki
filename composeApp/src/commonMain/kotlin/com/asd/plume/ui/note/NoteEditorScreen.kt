@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.asd.plume.domain.Note
@@ -52,6 +53,7 @@ import com.asd.plume.image.rememberImageStore
 import com.asd.plume.markdown.MarkdownEditing
 import com.asd.plume.navigation.AppCommand
 import com.asd.plume.navigation.AppCommands
+import com.asd.plume.platform.isDesktopPlatform
 import com.asd.plume.platform.nowMillis
 import com.asd.plume.ui.components.AppIcon
 import com.asd.plume.ui.components.AppIconKind
@@ -76,7 +78,15 @@ import kotlinx.coroutines.launch
 fun NoteEditorScreen(
     repository: NoteRepository,
     noteId: String?,
-    onDone: () -> Unit
+    onDone: () -> Unit,
+    /**
+     * 打开 `.md` 时的预填草稿（design D19）。只有 `noteId == null` 时生效，
+     * 每个页面实例消费一次；真正的文件解析在打开通道里做，这里只接文本。
+     */
+    draftTitle: String? = null,
+    draftBody: String? = null,
+    /** 草稿来源文件名，显示在底部状态栏（D28）。 */
+    draftSource: String? = null
 ) {
     val scope = rememberCoroutineScope()
     val scheme = MaterialTheme.colorScheme
@@ -84,10 +94,14 @@ fun NoteEditorScreen(
     val imageStore = rememberImageStore()
     val imageService = remember(imageStore) { MarkdownImageService(imageStore) }
 
+    // 页面内的「当前笔记 id」：新建后保存会拿到 id，第二次保存必须更新同一条而不是再插一条。
+    var workingId by remember(noteId) { mutableStateOf(noteId) }
+    var savedAt by remember(noteId) { mutableStateOf<Long?>(null) }
+    var draftConsumed by remember(noteId) { mutableStateOf(false) }
     var title by remember(noteId) { mutableStateOf("") }
     var content by remember(noteId) { mutableStateOf(TextFieldValue("")) }
     var tagsText by remember(noteId) { mutableStateOf("") }
-    var loaded by remember(noteId) { mutableStateOf(noteId == null) }
+    var loaded by remember(noteId) { mutableStateOf(noteId == null && draftTitle == null) }
     var mode by remember(noteId) { mutableStateOf(EditorMode.Edit) }
     var importing by remember(noteId) { mutableStateOf(false) }
 
@@ -103,6 +117,16 @@ fun NoteEditorScreen(
                 tagsText = note.tags.joinToString(", ")
             }
             loaded = true
+        }
+    }
+
+    // 草稿只消费一次：旋转/重组不会把用户已经改动过的内容覆盖回去。
+    LaunchedEffect(noteId, draftTitle, draftBody) {
+        if (noteId == null && !draftConsumed && draftTitle != null) {
+            title = draftTitle
+            content = TextFieldValue(draftBody.orEmpty())
+            loaded = true
+            draftConsumed = true
         }
     }
 
@@ -141,24 +165,32 @@ fun NoteEditorScreen(
         val timestamp = nowMillis()
         val currentContent = content.text
         scope.launch {
+            val id = workingId ?: "note-$timestamp"
             repository.upsert(
                 Note(
-                    id = noteId ?: "note-$timestamp",
+                    id = id,
                     title = title.trim(),
                     content = currentContent.trim(),
                     updatedAt = timestamp,
                     tags = parseTags(tagsText)
                 )
             )
-            onDone()
+            workingId = id
+            savedAt = timestamp
+            if (isDesktopPlatform) {
+                // D10（仅桌面）：保存后停留在编辑器，用户通常还要接着写；移动端仍返回列表。
+                notify("已保存")
+            } else {
+                onDone()
+            }
         }
     }
 
     fun delete() {
-        if (noteId == null) return
+        val id = workingId ?: return
         // 图片不随笔记删除：同一个 id 可能被多处引用，孤儿图片留给后续清理任务。
         scope.launch {
-            repository.delete(noteId)
+            repository.delete(id)
             onDone()
         }
     }
@@ -181,7 +213,7 @@ fun NoteEditorScreen(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = scheme.background),
                 title = {
                     Text(
-                        text = if (noteId == null) "新建笔记" else "编辑笔记",
+                        text = if (workingId == null) "新建笔记" else "编辑笔记",
                         style = MaterialTheme.typography.titleSmall,
                         color = scheme.onSurfaceVariant
                     )
@@ -190,7 +222,7 @@ fun NoteEditorScreen(
                     IconAction(kind = AppIconKind.Back, onClick = onDone)
                 },
                 actions = {
-                    if (noteId != null) {
+                    if (workingId != null) {
                         IconAction(
                             kind = AppIconKind.Trash,
                             onClick = ::delete
@@ -203,8 +235,13 @@ fun NoteEditorScreen(
         },
         bottomBar = {
             EditorFooter(
-                charCount = content.text.length,
-                updatedLabel = if (noteId == null) "尚未保存" else "已载入本地数据库"
+                charCount = codePointLength(content.text),
+                updatedLabel = when {
+                    savedAt != null -> "已保存"
+                    workingId != null -> "已载入本地数据库"
+                    else -> "尚未保存"
+                },
+                sourceLabel = draftSource
             )
         }
     ) { innerPadding ->
@@ -516,7 +553,7 @@ private fun SaveButton(enabled: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun EditorFooter(charCount: Int, updatedLabel: String) {
+private fun EditorFooter(charCount: Int, updatedLabel: String, sourceLabel: String? = null) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -542,6 +579,16 @@ private fun EditorFooter(charCount: Int, updatedLabel: String) {
                 style = MaterialTheme.typography.labelSmall,
                 color = scheme.onSurfaceVariant
             )
+            if (sourceLabel != null) {
+                // 导入草稿时标明来源：用户知道这一条还没有回写原文件（D19）。
+                Text(
+                    text = "  ·  来自 ${middleEllipsize(sourceLabel, 28)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant.copy(alpha = 0.8f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             Spacer(modifier = Modifier.weight(1f))
             Text(
                 text = "$charCount 字",
@@ -565,3 +612,24 @@ private fun parseTags(raw: String): List<String> =
         .filter { it.isNotEmpty() }
         .distinct()
 
+/** 状态栏字数按 Unicode code point 计（中文每字 1，emoji 也不算 2）。 */
+internal fun codePointLength(text: String): Int {
+    var count = 0
+    var index = 0
+    while (index < text.length) {
+        val isPair = text[index].isHighSurrogate() &&
+            index + 1 < text.length &&
+            text[index + 1].isLowSurrogate()
+        index += if (isPair) 2 else 1
+        count++
+    }
+    return count
+}
+
+/** 长路径/文件名中间省略：保留头尾，避免状态栏被撑爆。 */
+internal fun middleEllipsize(text: String, maxChars: Int): String {
+    if (maxChars <= 1 || text.length <= maxChars) return text
+    val head = (maxChars - 1) / 2
+    val tail = maxChars - 1 - head
+    return text.take(head) + "…" + text.takeLast(tail)
+}

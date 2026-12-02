@@ -5,6 +5,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.KeyShortcut
 import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
@@ -12,160 +13,632 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.input.key.KeyShortcut
 import androidx.compose.ui.window.MenuBar
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPlacement
+import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
-import com.asd.plume.data.createDesktopAppContainer
+import com.asd.plume.data.createDesktopShellContainer
 import com.asd.plume.navigation.AppCommand
 import com.asd.plume.navigation.AppCommands
+import com.asd.plume.navigation.DraftRequests
+import com.asd.plume.navigation.NoteDraft
+import com.asd.plume.navigation.Notices
 import com.asd.plume.navigation.Screen
 import com.asd.plume.platform.DesktopPaths
-import java.awt.Desktop
+import com.asd.plume.shell.AcquireResult
+import com.asd.plume.shell.BlockedReason
+import com.asd.plume.shell.CloseRequestDialog
+import com.asd.plume.shell.ControlProtocol
+import com.asd.plume.shell.DesktopArgs
+import com.asd.plume.shell.DesktopPrefs
+import com.asd.plume.shell.DesktopShell
+import com.asd.plume.shell.DraftImporter
+import com.asd.plume.shell.FileAssociationRegistrar
+import com.asd.plume.shell.LauncherPaths
+import com.asd.plume.shell.MarkdownImport
+import com.asd.plume.shell.SingleInstance
+import com.asd.plume.shell.WindowBounds
+import com.asd.plume.shell.WindowGeometry
 import java.awt.Dimension
+import java.awt.GraphicsEnvironment
 import java.io.File
-import java.util.prefs.Preferences
+import javax.swing.JOptionPane
+
+private const val APP_VERSION = "1.0.0"
+private const val APP_TITLE = "羽记 · 本地优先的个人知识库"
+
+/** `--help`：只列会改变行为的开关与退出码约定（t10 要求「0 成功、非 0 失败」有据可查）。 */
+private val USAGE = """
+    羽记 $APP_VERSION
+
+    用法：Plume.exe [选项] [文件.md ...]
+
+      --open <路径>    在已运行的羽记里打开文件（没有实例就自己打开）
+      --associate      登记为 .md 的默认打开方式（HKCU，仅当前用户）
+      --unassociate    取消 .md 关联
+      --status         查看当前关联状态
+      --dry-run        只打印将写入的注册表命令
+      --report <文件>  把 CLI 结果写到文件（启动器没有控制台时用）
+      --version, -v    打印版本
+      --help, -h       显示本帮助
+
+    退出码：0 = 成功（含转发给已运行实例并已完成）；$EXIT_FORWARD_FAILED = 转发失败或请求被拒绝。
+    转发失败时第二实例不会弹窗，只把原因写到 stderr，界面提示由已运行的羽记显示。
+""".trimIndent()
 
 /**
  * 桌面端入口（Windows / macOS / Linux 共用一套 JVM 产物）。
  *
- * 相比移动端，桌面端多了三样**平台原生入口**，都通过 [AppCommands] 汇入共享 UI：
- * - 原生菜单栏：文件 / 编辑 / 视图 / 帮助（Windows 用户的第一预期）；
- * - 快捷键：`Ctrl+N` 新建、`Ctrl+S` 保存、`Ctrl+F` 搜索、`Ctrl+1/2` 切 Tab、`Ctrl+,` 设置、`Alt+←`/`Esc` 返回；
- * - 记住窗口尺寸（Windows 上反复调窗口是常态，尺寸写进 `java.util.prefs`，随用户配置漫游）。
+ * 启动顺序（design §4.2）：
+ * 1. 解析 CLI 参数（`--version` / `--associate` / `--unassociate` / 裸 `.md` 路径）；
+ * 2. 单实例协调（[SingleInstance]）：拿到锁 = 主实例；拿不到就把意图转发给已有实例后退出；
+ * 3. 主实例：开库 → 装托盘 → Compose 窗口。
  *
- * 数据落位见 [DesktopPaths]：Windows 是 `%APPDATA%\ASD\Plume`，老版本 `~/.plume` 会一次性迁移。
+ * 关闭不是退出：托盘可用时窗口隐藏、进程常驻，真退出只走 [DesktopShell.quitApp]。
  */
 @OptIn(ExperimentalComposeUiApi::class)
-fun main() = application {
-    val container = remember { createDesktopAppContainer() }
-    val startScreen = remember { desktopStartScreen() }
-    val savedSize = remember { WindowPrefs.loadSize() }
-    val windowState = rememberWindowState(size = savedSize)
-
-    Window(
-        onCloseRequest = {
-            WindowPrefs.saveSize(windowState.size)
-            exitApplication()
-        },
-        title = "羽记 · 本地优先的个人知识库",
-        icon = painterResource("icon.png"),
-        state = windowState,
-        onKeyEvent = { event ->
-            if (event.type != KeyEventType.KeyDown) {
-                false
-            } else {
-                // 菜单栏加速键之外再兜一层：焦点在输入框里时（例如 Ctrl+F 之后），
-                // AWT 菜单加速键可能被 Compose 的文本框吃掉，这里保证导航键始终可用。
-                when {
-                    event.key == Key.Escape ||
-                        (event.isAltPressed && event.key == Key.DirectionLeft) -> {
-                        AppCommands.send(AppCommand.Back)
-                        true
-                    }
-
-                    event.isCtrlPressed && event.key == Key.One -> {
-                        AppCommands.send(AppCommand.OpenNotes)
-                        true
-                    }
-
-                    event.isCtrlPressed && event.key == Key.Two -> {
-                        AppCommands.send(AppCommand.OpenWiki)
-                        true
-                    }
-
-                    event.isCtrlPressed && event.key == Key.Comma -> {
-                        AppCommands.send(AppCommand.OpenSettings)
-                        true
-                    }
-
-                    else -> false
-                }
-            }
-        }
-    ) {
-        LaunchedEffect(Unit) {
-            window.minimumSize = Dimension(380, 560)
-        }
-
-        MenuBar {
-            Menu("文件", mnemonic = 'F') {
-                Item("新建笔记", shortcut = KeyShortcut(Key.N, ctrl = true)) {
-                    AppCommands.send(AppCommand.NewNote)
-                }
-                Item("保存", shortcut = KeyShortcut(Key.S, ctrl = true)) {
-                    AppCommands.send(AppCommand.Save)
-                }
-                Separator()
-                Item("设置", shortcut = KeyShortcut(Key.Comma, ctrl = true)) {
-                    AppCommands.send(AppCommand.OpenSettings)
-                }
-                Item("打开数据目录") { openDataDir() }
-                Separator()
-                Item("退出") { exitApplication() }
-            }
-            Menu("编辑", mnemonic = 'E') {
-                Item("搜索", shortcut = KeyShortcut(Key.F, ctrl = true)) {
-                    AppCommands.send(AppCommand.Search)
-                }
-                Item("返回到上一页", shortcut = KeyShortcut(Key.DirectionLeft, alt = true)) {
-                    AppCommands.send(AppCommand.Back)
-                }
-            }
-            Menu("视图", mnemonic = 'V') {
-                Item("笔记", shortcut = KeyShortcut(Key.One, ctrl = true)) {
-                    AppCommands.send(AppCommand.OpenNotes)
-                }
-                Item("百科", shortcut = KeyShortcut(Key.Two, ctrl = true)) {
-                    AppCommands.send(AppCommand.OpenWiki)
-                }
-            }
-            Menu("帮助", mnemonic = 'H') {
-                Item("数据存放在哪里") { openDataDir() }
-            }
-        }
-
-        App(container, startScreen)
+fun main(args: Array<String>) {
+    // `--help` 不交给 DesktopArgs：它只关心「打开什么/登记什么」，帮助文本与退出码约定
+    // 属于入口，放在这里能让纯解析器保持无 UI 文案。
+    if (args.any { it == "--help" || it == "-h" }) {
+        println(USAGE)
+        return
     }
-}
+    val parsed = DesktopArgs.parse(args)
+    if (parsed.version) {
+        emitReport(parsed, "羽记 $APP_VERSION")
+        return
+    }
+    if (parsed.isCli) {
+        runCliCommand(parsed)
+        return
+    }
 
-/** 用系统文件管理器打开数据目录；导航失败时静默（不影响主流程）。 */
-private fun openDataDir() {
-    runCatching {
-        val dir = DesktopPaths.dataDir()
-        if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
-            Desktop.getDesktop().open(dir)
+    // 启动参数里的 .md（双击关联 / `--open`）不进命令流：此时 App 还没开始收集命令，
+    // 直接决定起始界面最稳（D19）。多个文件时第一个进编辑器，其余等窗口起来再补开。
+    val startup = startupDrafts(parsed.paths)
+    if (startup.problems.isNotEmpty()) Notices.show(startup.problems.joinToString("\n"))
+    if (startup.rest.isNotEmpty()) DraftRequests.deliver(startup.rest)
+
+    // 只有确认自己是主实例之后才开库：第二实例在转发前绝不能碰 SQLite，
+    // 否则会和首实例抢同一个库文件（design §4.2 的顺序）。
+    val instance = when (val acquired = acquireSingleInstance(parsed)) {
+        is StartupAcquire.Primary -> acquired.instance
+        // 转发完成或用户取消：必须显式结束进程。AWT/启动器线程不是守护线程，
+        // main 返回后进程不会自己退出，会在任务管理器里留一个没有窗口的僵尸。
+        // 退出码：0 = 首实例已接手（或用户主动取消）；EXIT_FORWARD_FAILED = 首实例拒绝/处理失败。
+        else -> kotlin.system.exitProcess(acquired.exitCode)
+    }
+    val container = createDesktopShellContainer()
+
+    application {
+        val shell = remember {
+            DesktopShell(
+                container = container,
+                instance = instance,
+                exit = { exitApplication() }
+            )
+        }
+        remember { shell.installTray() }
+        remember {
+            Runtime.getRuntime().addShutdownHook(Thread({ shell.cleanupForShutdown() }, "plume-shutdown"))
+            true
+        }
+
+        val startupWindowInfo = remember { startupWindow() }
+        val startScreen = remember { startup.start ?: desktopStartScreen() }
+        val windowState = rememberWindowState(
+            placement = if (startupWindowInfo.maximized) WindowPlacement.Maximized else WindowPlacement.Floating,
+            size = startupWindowInfo.size,
+            position = startupWindowInfo.position
+        )
+
+        Window(
+            onCloseRequest = { shell.onCloseRequest() },
+            title = APP_TITLE,
+            icon = painterResource("icon.png"),
+            state = windowState,
+            onKeyEvent = { event ->
+                if (event.type != KeyEventType.KeyDown) {
+                    false
+                } else {
+                    // 菜单栏加速键之外再兜一层：焦点在输入框里时（例如 Ctrl+F 之后），
+                    // AWT 菜单加速键可能被 Compose 的文本框吃掉，这里保证导航键始终可用。
+                    when {
+                        event.key == Key.Escape ||
+                            (event.isAltPressed && event.key == Key.DirectionLeft) -> {
+                            AppCommands.send(AppCommand.Back)
+                            true
+                        }
+
+                        event.isCtrlPressed && event.key == Key.One -> {
+                            AppCommands.send(AppCommand.OpenNotes)
+                            true
+                        }
+
+                        event.isCtrlPressed && event.key == Key.Two -> {
+                            AppCommands.send(AppCommand.OpenWiki)
+                            true
+                        }
+
+                        event.isCtrlPressed && event.key == Key.Comma -> {
+                            AppCommands.send(AppCommand.OpenSettings)
+                            true
+                        }
+
+                        else -> false
+                    }
+                }
+            }
+        ) {
+            LaunchedEffect(Unit) {
+                // 最小尺寸按缩放换算（D23）：380×560 是 100% 缩放下的物理像素；
+                // 窗口被拖到另一块 DPI 不同的屏幕后要重算一次，否则 150% 下内容会挤爆。
+                fun applyMinimumSize() {
+                    val scale = window.graphicsConfiguration
+                        ?.defaultTransform?.scaleX?.toFloat() ?: 1f
+                    val min = WindowGeometry.minSizeFor(scale)
+                    val wanted = Dimension(min.width, min.height)
+                    if (window.minimumSize != wanted) window.minimumSize = wanted
+                }
+
+                applyMinimumSize()
+                window.addComponentListener(object : java.awt.event.ComponentAdapter() {
+                    override fun componentMoved(e: java.awt.event.ComponentEvent) {
+                        applyMinimumSize()
+                    }
+
+                    override fun componentResized(e: java.awt.event.ComponentEvent) {
+                        applyMinimumSize()
+                    }
+                })
+                shell.attachWindow(window)
+
+                // 拖拽 .md 打开（D27）：AWT DropTarget 能拿到真实文件路径，与单实例 OPEN 共用
+                // shell 的待打开通道，这里不重复解析 Markdown。
+                window.dropTarget = java.awt.dnd.DropTarget(
+                    window,
+                    java.awt.dnd.DnDConstants.ACTION_COPY,
+                    object : java.awt.dnd.DropTargetAdapter() {
+                        override fun drop(event: java.awt.dnd.DropTargetDropEvent) {
+                            val files = runCatching {
+                                @Suppress("UNCHECKED_CAST")
+                                event.transferable.getTransferData(
+                                    java.awt.datatransfer.DataFlavor.javaFileListFlavor
+                                ) as? List<java.io.File>
+                            }.getOrNull().orEmpty()
+                            if (files.isNotEmpty()) {
+                                shell.receiveDroppedPaths(files.map { it.absolutePath })
+                            }
+                        }
+                    },
+                    true
+                )
+            }
+
+            MenuBar {
+                Menu("文件", mnemonic = 'F') {
+                    Item("新建笔记", shortcut = KeyShortcut(Key.N, ctrl = true)) {
+                        AppCommands.send(AppCommand.NewNote)
+                    }
+                    Item("保存", shortcut = KeyShortcut(Key.S, ctrl = true)) {
+                        AppCommands.send(AppCommand.Save)
+                    }
+                    Separator()
+                    Item("设置", shortcut = KeyShortcut(Key.Comma, ctrl = true)) {
+                        AppCommands.send(AppCommand.OpenSettings)
+                    }
+                    Item("打开数据目录", shortcut = KeyShortcut(Key.D, ctrl = true, shift = true)) {
+                        shell.openDataFolder()
+                    }
+                    Separator()
+                    Item("退出", shortcut = KeyShortcut(Key.Q, ctrl = true)) { shell.quitApp() }
+                }
+                Menu("编辑", mnemonic = 'E') {
+                    Item("搜索", shortcut = KeyShortcut(Key.F, ctrl = true)) {
+                        AppCommands.send(AppCommand.Search)
+                    }
+                    Item("返回到上一页", shortcut = KeyShortcut(Key.DirectionLeft, alt = true)) {
+                        AppCommands.send(AppCommand.Back)
+                    }
+                }
+                Menu("视图", mnemonic = 'V') {
+                    Item("笔记", shortcut = KeyShortcut(Key.One, ctrl = true)) {
+                        AppCommands.send(AppCommand.OpenNotes)
+                    }
+                    Item("百科", shortcut = KeyShortcut(Key.Two, ctrl = true)) {
+                        AppCommands.send(AppCommand.OpenWiki)
+                    }
+                }
+                Menu("帮助", mnemonic = 'H') {
+                    Item("数据存放在哪里", shortcut = KeyShortcut(Key.D, ctrl = true, shift = true)) {
+                        shell.openDataFolder()
+                    }
+                }
+            }
+
+            App(container.app, startScreen)
+
+            CloseRequestDialog(
+                visible = shell.showCloseDialog,
+                rememberChoice = shell.rememberCloseChoice,
+                onRememberChange = { shell.rememberCloseChoice = it },
+                onMinimize = { shell.chooseMinimize() },
+                onQuit = { shell.chooseQuit() },
+                onDismiss = { shell.dismissCloseDialog() }
+            )
         }
     }
 }
 
 /**
- * 窗口尺寸记忆：`java.util.prefs` 在 Windows 写注册表（`HKCU\Software\JavaSoft\Prefs`），
- * Android / iOS / 鸿蒙不参与编译，只有桌面端会用到。
+ * 启动阶段的 .md 导入（D19）：第一个文件直接当起始界面，其余等窗口显示后补开。
+ * 读文件失败/超限/编码不识别不阻断启动，转成可读提示显示在界面上（R9）。
  */
-private object WindowPrefs {
-    private const val KEY_W = "window.width"
-    private const val KEY_H = "window.height"
-    private val prefs: Preferences by lazy {
-        Preferences.userNodeForPackage(WindowPrefs::class.java)
-    }
+private data class StartupDrafts(
+    val start: Screen.NoteEditor? = null,
+    val rest: List<NoteDraft> = emptyList(),
+    val problems: List<String> = emptyList(),
+)
 
-    fun loadSize(): DpSize {
-        val w = prefs.getInt(KEY_W, 480)
-        val h = prefs.getInt(KEY_H, 820)
-        // 屏幕换小或分辨率变化时别把窗口开到屏幕外
-        val screen = java.awt.Toolkit.getDefaultToolkit().screenSize
-        val safeW = w.coerceIn(380, maxOf(380, screen.width - 80))
-        val safeH = h.coerceIn(560, maxOf(560, screen.height - 80))
-        return DpSize(safeW.dp, safeH.dp)
+private fun startupDrafts(paths: List<String>): StartupDrafts {
+    if (paths.isEmpty()) return StartupDrafts()
+    val batch = MarkdownImport.loadAll(paths)
+    val problems = buildList {
+        addAll(batch.problems)
+        if (batch.duplicates.isNotEmpty()) add("已跳过 ${batch.duplicates.size} 个重复文件。")
+        if (batch.ignored > 0) add("已忽略 ${batch.ignored} 个非 Markdown 文件（只支持 .md）。")
     }
+    return StartupDrafts(
+        start = batch.drafts.firstOrNull()?.let { Screen.NoteEditor(noteId = null, draft = it) },
+        rest = batch.drafts.drop(1),
+        problems = problems,
+    )
+}
 
-    fun saveSize(size: DpSize) {
-        prefs.putInt(KEY_W, size.width.value.toInt())
-        prefs.putInt(KEY_H, size.height.value.toInt())
+/**
+ * 单实例协调：阻塞最多约 2 秒等待「正在启动」的实例公布端口（D13）。
+ *
+ * 返回值带退出码：第二实例把意图转发出去之后，无论首实例成功与否都必须立刻结束进程——
+ * 失败信息只走 stderr（见 [handleForwardedResponse]），用户看到的失败原因由首实例的
+ * Notices 横幅呈现，避免同一条错误出现两遍、也避免模态框把第二实例挂住。
+ */
+private fun acquireSingleInstance(parsed: DesktopArgs.Parsed): StartupAcquire {
+    while (true) {
+        when (val result = SingleInstance.acquireOrForward(
+            args = parsed,
+            dataDir = DesktopPaths.dataDir(),
+            appVersion = APP_VERSION
+        )) {
+            is AcquireResult.Primary -> return StartupAcquire.Primary(result.instance)
+
+            is AcquireResult.Forwarded ->
+                return StartupAcquire.Forwarded(handleForwardedResponse(result.response))
+
+            is AcquireResult.Blocked -> {
+                if (!resolveBlocked(result)) return StartupAcquire.Cancelled
+            }
+        }
     }
 }
+
+/** 转发失败（首实例明确回 ok=false）时第二实例的退出码；0 表示首实例已接手。 */
+internal const val EXIT_FORWARD_FAILED = 2
+
+/** 转发失败的「怎么退出、说什么」——纯数据，便于单测覆盖。 */
+internal data class ForwardReport(val exitCode: Int, val message: String?)
+
+/**
+ * 把首实例的响应翻译成退出码与一行错误说明。
+ *
+ * 成功时 `message == null`（第二实例静默退出）；失败时 message 一定非空，
+ * 且只是**一行** stderr 文案：真正的用户可见提示由首实例的 Notices 横幅负责（单一通道）。
+ * `reason` 来自 [DesktopShell.openFiles] 的摘要，与 t8 的 `MarkdownImport.decodeDetailed`
+ * 失败原因同源，因此两边说的是同一句话。
+ */
+internal fun describeForwardResponse(response: ControlProtocol.Response): ForwardReport {
+    if (response.ok) return ForwardReport(exitCode = 0, message = null)
+    // 首实例的 reason 是多行摘要（每个失败文件一行）；折成一行再交给 stderr：
+    // 日志/脚本按行读更稳，也提醒后来者这里不该长成一段对话框文案。
+    val reason = response.reason
+        ?.trim()
+        ?.replace(Regex("\\s*[\\r\\n]+\\s*"), " · ")
+        ?.takeIf { it.isNotEmpty() }
+        ?: "未知原因"
+    val hint = "羽记没有完成这次请求：$reason"
+    return ForwardReport(exitCode = EXIT_FORWARD_FAILED, message = hint)
+}
+
+/**
+ * 处理转发响应并返回第二实例的退出码：**绝不弹模态框**。
+ *
+ * 失败只写 stderr（jpackage 启动器无控制台时这行是给 `--report`/调试构建看的），
+ * 随后调用方 `exitProcess(exitCode)` 立刻退出，不留下等待点击的进程。
+ */
+internal fun handleForwardedResponse(
+    response: ControlProtocol.Response,
+    printError: (String) -> Unit = { System.err.println(it) }
+): Int {
+    val report = describeForwardResponse(response)
+    if (report.exitCode == 0) return 0
+    printError(report.message.orEmpty())
+    return report.exitCode
+}
+
+/** 单实例协调的结果：主实例继续启动，其余分支都带退出码、由 main 结束进程。 */
+internal sealed interface StartupAcquire {
+    val exitCode: Int
+
+    data class Primary(val instance: SingleInstance) : StartupAcquire {
+        override val exitCode: Int get() = 0
+    }
+
+    data class Forwarded(override val exitCode: Int) : StartupAcquire
+
+    data object Cancelled : StartupAcquire {
+        override val exitCode: Int get() = 0
+    }
+}
+
+/**
+ * CLI 子命令（D18）：不建窗口、不开库。
+ *
+ * - `--status` 与 `--dry-run` **永远本地执行**：只读，不需要打扰运行中的实例；
+ * - `--associate`/`--unassociate` 优先转发给运行中的实例（它执行完能立刻刷新自己的状态），
+ *   拿不到实例才本地执行——两条路径调用的是同一个 [FileAssociationRegistrar]，结果一致。
+ *
+ * jpackage 启动器是 GUI 子系统、没有控制台，所以报告同时写到 `--report` 指定的文件，
+ * `.cmd` 靠等这个文件把结果显示给用户；`println` 保留给 `console=true` 的调试构建。
+ */
+private fun runCliCommand(parsed: DesktopArgs.Parsed) {
+    val dataDir = DesktopPaths.dataDir()
+    val launcher = LauncherPaths.requireLauncher()
+    val registrar = launcher?.let { FileAssociationRegistrar(it, dataDir) }
+    val text = buildString {
+        appendLine("羽记 $APP_VERSION · 文件关联（HKCU，仅当前用户）")
+        appendLine("启动器：${launcher?.absolutePath ?: "未找到（当前进程不是 Plume.exe）"}")
+        appendLine()
+        if (parsed.dryRun) {
+            appendLine("dry-run：不会写入任何注册表键。")
+            appendLine()
+        }
+        when {
+            parsed.status -> {
+                appendLine(registrar?.status()?.render() ?: "找不到羽记启动器，无法确定关联指向哪个程序。")
+            }
+
+            parsed.dryRun -> {
+                if (registrar == null) {
+                    appendLine("找不到羽记启动器，无法生成注册表命令。")
+                } else {
+                    val outcome = if (parsed.associate) registrar.associate(dryRun = true) else registrar.unassociate(dryRun = true)
+                    append(outcome.render(if (parsed.associate) "登记 .md 打开方式" else "取消 .md 关联"))
+                }
+            }
+
+            else -> {
+                val op = if (parsed.associate) ControlProtocol.Op.ASSOCIATE else ControlProtocol.Op.UNASSOCIATE
+                val forwarded = forwardAssociation(op, dataDir)
+                when {
+                    forwarded != null -> {
+                        appendLine(if (forwarded.ok) "已在运行中的羽记里完成：" else "运行中的羽记处理失败：")
+                        appendLine()
+                        append(forwarded.reason.orEmpty().ifBlank { "（没有返回说明）" })
+                    }
+
+                    registrar == null -> {
+                        appendLine("找不到羽记启动器，无法写入关联。请通过安装版或便携版目录里的 Plume.exe 运行本命令。")
+                    }
+
+                    else -> {
+                        val outcome = if (parsed.associate) registrar.associate(dryRun = false) else registrar.unassociate(dryRun = false)
+                        append(outcome.render(if (parsed.associate) "登记 .md 打开方式" else "取消 .md 关联"))
+                    }
+                }
+            }
+        }
+    }
+    emitReport(parsed, text)
+}
+
+/**
+ * 把关联命令交给已运行的实例执行，最多等 20 秒（要跑 6 条 reg.exe + 两次备份导出，
+ * 默认的 800ms 响应超时不够）。没有实例、实例无响应、版本不一致都返回 null 交回本地执行。
+ */
+private fun forwardAssociation(
+    op: ControlProtocol.Op,
+    dataDir: File
+): ControlProtocol.Response? {
+    val info = SingleInstance.readInstanceInfo(dataDir) ?: return null
+    val request = ControlProtocol.Request(token = info.token, op = op)
+    return kotlin.runCatching {
+        @Suppress("UNUSED_VARIABLE")
+        val response = SingleInstance.sendOnce(info, request, timeoutMillis = 20_000L)
+        response
+    }.getOrNull()
+}
+
+/** 报告落盘：先写文件（`.cmd` 轮询这个文件），再 stdout（`console=true` 时有意义）。 */
+private fun emitReport(parsed: DesktopArgs.Parsed, text: String) {
+    println(text)
+    val target = parsed.reportPath?.let { File(it) } ?: return
+    runCatching {
+        target.absoluteFile.parentFile?.mkdirs()
+        target.writeText(text, Charsets.UTF_8)
+    }
+}
+
+/** 返回 true = 用户选择重试（原地重新 tryLock，不重启进程，D13）。 */
+private fun resolveBlocked(result: AcquireResult.Blocked): Boolean = when (result.reason) {
+    BlockedReason.STARTING -> askRetry(
+        "另一个羽记正在启动，请稍候。",
+        result.detail
+    )
+
+    BlockedReason.UNRESPONSIVE -> askUnresponsive(result)
+
+    BlockedReason.VERSION_MISMATCH -> {
+        showInfo("检测到正在运行的羽记版本不一致（PID ${result.info?.pid ?: "未知"}）。\n请先退出旧版本，再启动当前版本。")
+        false
+    }
+
+    BlockedReason.SESSION_MISMATCH -> {
+        showInfo("另一个羽记运行在不同的 Windows 会话中，无法共享窗口。\n请在该会话中打开羽记。")
+        false
+    }
+
+    BlockedReason.LOCK_ERROR -> {
+        showInfo("无法初始化单实例锁：${result.detail.ifBlank { "未知错误" }}")
+        false
+    }
+}
+
+private fun askRetry(message: String, detail: String): Boolean {
+    val options = arrayOf("重试", "取消")
+    val choice = JOptionPane.showOptionDialog(
+        null,
+        buildString {
+            append(message)
+            if (detail.isNotBlank()) append("\n\n").append(detail)
+        },
+        APP_TITLE,
+        JOptionPane.DEFAULT_OPTION,
+        JOptionPane.WARNING_MESSAGE,
+        null,
+        options,
+        options[0]
+    )
+    return choice == 0
+}
+
+/**
+ * 「卡死」的三种选择（D13）：重试 / 先结束无响应实例（给 PID 与数据目录）/ 取消。
+ * 我们绝不替他杀进程——那是 IDE 或任务管理器的事，杀错进程的代价太大。
+ */
+private fun askUnresponsive(result: AcquireResult.Blocked): Boolean {
+    val info = result.info
+    val hint = if (info != null) {
+        SingleInstance.hintForHang(info, DesktopPaths.dataDir())
+    } else {
+        result.detail.ifBlank { "未知实例" }
+    }
+    val options = arrayOf("重试", "如何结束它…", "取消")
+    while (true) {
+        val choice = JOptionPane.showOptionDialog(
+            null,
+            "羽记正在运行但没有响应。\n$hint",
+            APP_TITLE,
+            JOptionPane.DEFAULT_OPTION,
+            JOptionPane.WARNING_MESSAGE,
+            null,
+            options,
+            options[0]
+        )
+        when (choice) {
+            0 -> return true
+            1 -> JOptionPane.showMessageDialog(
+                null,
+                "打开任务管理器（Ctrl+Shift+Esc），找到 PID ${info?.pid ?: "未知"} 的进程并结束，然后回来点「重试」。\n数据目录：${DesktopPaths.dataDir()}",
+                APP_TITLE,
+                JOptionPane.INFORMATION_MESSAGE
+            )
+
+            else -> return false
+        }
+    }
+}
+
+private fun showInfo(message: String) {
+    JOptionPane.showMessageDialog(null, message, APP_TITLE, JOptionPane.INFORMATION_MESSAGE)
+}
+
+/**
+ * 启动时窗口几何的唯一事实源（D22）。
+ *
+ * 输入全部来自偏好与 AWT 工作区，输出是「已经过 [WindowGeometry.restore] 校验」的像素 bounds：
+ * - 保存值完全/大部分在屏幕外 → 回落主屏居中；
+ * - 保存值仍在屏幕上 → 原样保留，但夹进工作区的 90%；
+ * - 没有保存值 → 居中。
+ *
+ * 纯函数：不读 AWT、不读 preferences，方便单测覆盖「越界 / 正常 / 空 / 最大化」四类输入。
+ */
+internal fun planStartupWindow(
+    saved: WindowBounds?,
+    savedValid: Boolean,
+    maximized: Boolean,
+    workAreas: List<WindowBounds>,
+    defaultBounds: WindowBounds
+): StartupWindowPlan {
+    val effectiveSaved = if (savedValid) saved else null
+    val bounds = WindowGeometry.restore(
+        saved = effectiveSaved,
+        workAreas = workAreas,
+        defaultBounds = defaultBounds
+    )
+    // 保存的窗口已经不在任何屏幕上时，不要保留最大化：恢复成普通窗口更不容易让人「找不到窗口」。
+    val keepMaximized = maximized &&
+        effectiveSaved != null &&
+        WindowGeometry.isVisibleEnough(effectiveSaved, workAreas)
+    return StartupWindowPlan(bounds = bounds, maximized = keepMaximized)
+}
+
+/**
+ * 首次构图用的尺寸/位置：把已校验的像素 bounds 换算成 Dp。
+ *
+ * **dp/px 只在这里换算一次**：restore 的输入输出都是像素，除以 scale 之后交给 Compose，
+ * 由 Compose 按同一 scale 再乘回像素；绝不能在 restore 前后各乘一次。
+ */
+private fun startupWindow(): StartupWindow {
+    val scale = runCatching {
+        GraphicsEnvironment.getLocalGraphicsEnvironment()
+            .defaultScreenDevice.defaultConfiguration.defaultTransform.scaleX
+    }.getOrDefault(1.0).coerceAtLeast(1.0)
+
+    val saved = runCatching { DesktopPrefs.readWindowBounds() }.getOrNull()
+    val savedValid = runCatching { DesktopPrefs.readWindowValid() }.getOrDefault(false)
+    val workAreas = runCatching { WindowGeometry.screenWorkAreas() }.getOrDefault(emptyList())
+    val defaultBounds = runCatching { WindowGeometry.defaultBounds() }.getOrNull()
+        ?: WindowBounds(0, 0, WindowGeometry.DEFAULT_WIDTH, WindowGeometry.DEFAULT_HEIGHT)
+
+    val plan = planStartupWindow(
+        saved = saved,
+        savedValid = savedValid,
+        maximized = runCatching { DesktopPrefs.readMaximized() }.getOrDefault(false),
+        workAreas = workAreas,
+        defaultBounds = defaultBounds
+    )
+
+    return StartupWindow(
+        size = startupWindowDpSize(plan.bounds, scale),
+        position = startupWindowDpPosition(plan.bounds, scale),
+        maximized = plan.maximized
+    )
+}
+
+internal data class StartupWindowPlan(val bounds: WindowBounds, val maximized: Boolean)
+
+/**
+ * 像素 bounds → Compose 的 DpSize。**整条启动链路上只允许在这里除以一次 scale**；
+ * Compose 会用同一个 scale 乘回像素，重复换算会让窗口在 125%/150% 下偏移。
+ */
+internal fun startupWindowDpSize(bounds: WindowBounds, scale: Double): DpSize {
+    val safeScale = if (scale.isFinite() && scale >= 1.0) scale else 1.0
+    return DpSize((bounds.width / safeScale).dp, (bounds.height / safeScale).dp)
+}
+
+/** 像素 bounds → Compose 的绝对位置（同样只换算一次）。 */
+internal fun startupWindowDpPosition(bounds: WindowBounds, scale: Double): WindowPosition {
+    val safeScale = if (scale.isFinite() && scale >= 1.0) scale else 1.0
+    return WindowPosition.Absolute((bounds.x / safeScale).dp, (bounds.y / safeScale).dp)
+}
+
+internal data class StartupWindow(
+    val size: DpSize,
+    val position: WindowPosition,
+    val maximized: Boolean = false
+)
 
 /**
  * 桌面端预览/截图入口：`PLUME_START=wiki|graph|lint|settings|page|orbit` 可直接打开对应屏幕。

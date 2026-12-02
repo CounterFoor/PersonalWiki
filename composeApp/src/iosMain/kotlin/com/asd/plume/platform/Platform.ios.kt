@@ -8,3 +8,5 @@ actual val platformName: String
     get() = "${UIDevice.currentDevice.systemName()} ${UIDevice.currentDevice.systemVersion}"
 
 actual fun nowMillis(): Long = (NSDate().timeIntervalSince1970 * 1000.0).toLong()
+
+actual val isDesktopPlatform: Boolean = false
