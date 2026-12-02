@@ -12,6 +12,7 @@
 | [harmony-image-picker.md](harmony-image-picker.md) | 鸿蒙端插入图片：PhotoViewPicker → 沙箱复制 → `image://` 引用（Kotlin / C++ / ArkTS 三层桥接） | ✅ 代码 + HAP 构建通过，待真机选图验证 |
 | [persistence.md](persistence.md) | SQLDelight schema、三端驱动、首启动种子、重启不丢 | ✅（鸿蒙 ⏳） |
 | [settings-theme.md](settings-theme.md) | 设置页、主题模式、偏好持久化现状 | ✅ |
+| [windows-desktop.md](windows-desktop.md) | Windows 桌面适配：原生菜单栏、快捷键（Ctrl+N/S/F/1/2/逗号、Esc）、三平台数据目录与迁移、剪贴板分享、jpackage 打包与 jlink 模块 | ✅ 便携版已验证 |
 | [platforms.md](platforms.md) | Android / iOS / Desktop / HarmonyOS 接入与打包 | ✅（iOS 🧪） |
 | [llm-wiki.md](llm-wiki.md) | AI 维护的个人维基（llmwiki 移植）：页面规范、脚注/跨链解析、引用图、lint、搜索 | ✅（鸿蒙内存 ⏳） |
 | [llm-wiki-4plus1.md](llm-wiki-4plus1.md) | 维基特性的 4+1 视图：逻辑 / 进程 / 开发 / 物理 / 场景 | ✅ |
@@ -41,8 +42,9 @@
 | 华为账号 | — | — | — | ✅（待 AGC 配置） |
 | 系统分享 | — | — | — | ✅ 面板已验证 |
 | 侧滑返回回上层 | ✅ | ✅ | ✅ | ✅ |
-| 打包产物 | APK | framework + Xcode 壳 | JVM 运行 | HAP（未签名可装） |
-| 测试 | ✅ 单元测试 | — | ✅ 单元测试 | — |
+| 打包产物 | APK | framework + Xcode 壳 | Windows 便携版 `Plume.exe`（137 MB，内置 JRE）；MSI 需 WiX 3.11 | HAP（未签名可装） |
+| 原生菜单栏 / 快捷键 | — | — | ✅ Windows（`文件/编辑/视图/帮助`，Ctrl+N/S/F/1/2/逗号、Esc） | — |
+| 测试 | ✅ 单元测试 | — | ✅ 106 个用例 | — |
 
 ## 后续路线
 

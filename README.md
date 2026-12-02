@@ -1,6 +1,6 @@
 # 羽记 · Plume
 
-移动端个人知识管理 App（Android / iOS / Desktop / HarmonyOS），使用 **Kotlin Multiplatform + Compose Multiplatform**，UI 与业务逻辑跨平台共享。
+个人知识管理 App（Android / iOS / Windows 桌面 / HarmonyOS），使用 **Kotlin Multiplatform + Compose Multiplatform**，UI 与业务逻辑跨平台共享。
 
 > 团队 **ASD**（Advanced Software Development）。命名与图标见 [docs/branding/README.md](docs/branding/README.md)，
 > 包名统一为 `com.asd.plume`（鸿蒙 `com.asd.plume.app`）。
@@ -110,7 +110,7 @@ Windows 上 `./gradlew`（sh 脚本）会被 MSYS 路径转换搞坏，请直接
 :: Android：构建 debug APK → androidApp/build/outputs/apk/debug/
 gradlew.bat :androidApp:assembleDebug
 
-:: Desktop：本机直接运行（480x820 窗口）
+:: Windows / macOS / Linux：本机直接运行（480x820 窗口，Windows 带原生菜单栏与快捷键）
 gradlew.bat :composeApp:run
 
 :: Desktop 视觉走查 / 截图：直接打开指定屏幕（笔记 / 百科 / 图谱 / 体检 / 设置 / 页面详情）
@@ -134,6 +134,21 @@ macOS / Linux 上把 `gradlew.bat` 换成 `./gradlew` 即可。
 
 iOS：在 macOS 上用 Xcode 打开 `iosApp/iosApp.xcodeproj` 直接运行；Xcode 的构建阶段会调用
 `./gradlew :composeApp:embedAndSignAppleFrameworkForXcode` 编译并嵌入 Kotlin framework。
+
+### Windows 桌面打包
+
+```bash
+# 便携版（Plume.exe + 内置 JRE，137 MB，免安装）
+WIX_PATH="<任一已存在目录>" ./gradlew.bat :composeApp:createDistributable \
+  -Pcompose.desktop.application.downloadWix=false
+# 产物：composeApp/build/compose/binaries/main/app/Plume/Plume.exe
+
+# MSI 安装包（需要 WiX 3.11：安装后设 WIX_PATH，或不设让它自动下载）
+./gradlew.bat :composeApp:packageMsi
+```
+
+数据目录：`%APPDATA%\ASD\Plume`（老版本 `~/.plume` 首次启动自动迁移）。详见
+[docs/features/windows-desktop.md](docs/features/windows-desktop.md)。
 
 ## 本地模拟器（Windows）
 
@@ -257,7 +272,7 @@ hdc.exe -t 127.0.0.1:5555 shell "aa start -a EntryAbility -b com.asd.plume.app"
 - ✅ 百科（llm-wiki 移植）：页面规范 lint、脚注与跨链解析成引用图、分块搜索（页面 / 源 / 批注）、页面详情（引用来源 / 相关页面 / 被引用）、
   图谱视图、体检视图；设计见 [docs/features/llm-wiki.md](docs/features/llm-wiki.md)
 - ✅ 设置页：主题三选（跟随系统 / 浅色 / 深色，实时生效）、存储说明、关于（运行平台取自 `expect val platformName`）
-- ✅ Android（API 36 模拟器）与 Desktop（Windows 窗口）实机启动验证；`desktopTest` **89 个用例**绿
+- ✅ Android（API 36 模拟器）与 Desktop（Windows 窗口）实机启动验证；`desktopTest` **106 个用例**绿
 - ✅ 鸿蒙脚手架：`harmony/` 独立构建（共享 `commonMain`）+ `harmonyApp/` DevEco 工程；
   `compileKotlinOhosArm64` / `linkDebugSharedOhosArm64` / `publishDebugBinariesToHarmonyApp` 全部通过
 - ✅ 鸿蒙打包与运行：hvigor `assembleHap` 产出 67 MB HAP（arm64-v8a + x86_64），在 HarmonyOS 6.1.1(24) 模拟器上安装并启动，

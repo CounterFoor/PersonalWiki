@@ -97,7 +97,7 @@ TopicRepository（interface，commonMain/domain）
 | --- | --- | --- | --- |
 | Android | `AndroidSqliteDriver` | 应用私有目录 `plume.db` | `createAndroidAppContainer(context)` |
 | iOS | `NativeSqliteDriver` | 应用沙盒（Documents） | `createIosAppContainer()` |
-| Desktop | `JdbcSqliteDriver` | `~/.plume/plume.db` | `createDesktopAppContainer()` |
+| Desktop | `JdbcSqliteDriver` | Windows `%APPDATA%\ASD\Plume\plume.db`；macOS `~/Library/Application Support/Plume/plume.db`；Linux `$XDG_DATA_HOME/plume/plume.db`（老库 `~/.plume` 首次启动自动迁移） | `createDesktopAppContainer()` |
 | HarmonyOS | 无（内存） | — | `InMemoryNoteRepository` / `InMemoryWikiRepository`（`AppContainer` 默认值） |
 
 - 三个平台的容器工厂各自只建**一个** `SqlDriver`，笔记 / 维基 / 网络三个仓库共用；
@@ -127,7 +127,7 @@ TopicRepository（interface，commonMain/domain）
 | 任务 | 作用 | 备注 |
 | --- | --- | --- |
 | `:androidApp:assembleDebug` | Android APK | 依赖 `:composeApp` 的 AAR |
-| `:composeApp:desktopTest` | 共享单测（JVM） | 89 个用例（内存笔记 4 / SQLDelight 笔记 5 / 维基 32 / 时间格式 5 / Markdown 解析 10 / 图片引用 11 / 编辑插入 7 / ImageStore 契约 7 / 桌面图片仓库 7 / 桌面全链路 1） |
+| `:composeApp:desktopTest` | 共享单测（JVM） | 106 个用例（内存笔记 4 / SQLDelight 笔记 5 / 维基 32 / 时间格式 5 / Markdown 解析 10 / 图片引用 11 / 编辑插入 7 / ImageStore 契约 7 / 桌面图片仓库 7 / 桌面全链路 1） |
 | `:composeApp:run` | 桌面窗口 | 480x820 |
 | `harmony/:shared:compileKotlinOhosArm64` | 鸿蒙源码编译 | fork 工具链，无需额外 NDK |
 | `harmony/:shared:linkDebugSharedOhosArm64` | 链接 `libkn.so` | 首次会下载 `kotlin-native-prebuilt` |
