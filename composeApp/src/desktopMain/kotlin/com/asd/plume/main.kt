@@ -168,6 +168,11 @@ fun main(args: Array<String>) {
                             true
                         }
 
+                        event.isCtrlPressed && event.key == Key.I -> {
+                            AppCommands.send(AppCommand.ToggleInspector)
+                            true
+                        }
+
                         else -> false
                     }
                 }
@@ -250,6 +255,11 @@ fun main(args: Array<String>) {
                     }
                     Item("百科", shortcut = KeyShortcut(Key.Two, ctrl = true)) {
                         AppCommands.send(AppCommand.OpenWiki)
+                    }
+
+                    Separator()
+                    Item("信息栏", shortcut = KeyShortcut(Key.I, ctrl = true)) {
+                        AppCommands.send(AppCommand.ToggleInspector)
                     }
                 }
                 Menu("帮助", mnemonic = 'H') {

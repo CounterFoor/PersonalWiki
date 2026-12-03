@@ -38,6 +38,9 @@ sealed interface AppCommand {
     /** 切到百科 Tab（桌面：Ctrl+2）。 */
     data object OpenWiki : AppCommand
 
+    /** 显示/隐藏右侧信息栏（桌面：Ctrl+I / 视图菜单）。 */
+    data object ToggleInspector : AppCommand
+
     /** 打开设置（桌面：Ctrl+,）。 */
     data object OpenSettings : AppCommand
 }

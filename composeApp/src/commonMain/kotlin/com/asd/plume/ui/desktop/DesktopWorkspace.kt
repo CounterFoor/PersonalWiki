@@ -1,0 +1,501 @@
+package com.asd.plume.ui.desktop
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.asd.plume.di.AppContainer
+import com.asd.plume.domain.Note
+import com.asd.plume.domain.Topic
+import com.asd.plume.navigation.AppCommand
+import com.asd.plume.navigation.AppCommands
+import com.asd.plume.navigation.DraftRequests
+import com.asd.plume.navigation.NoteDraft
+import com.asd.plume.ui.components.AppIcon
+import com.asd.plume.ui.components.AppIconKind
+import com.asd.plume.ui.theme.Radius
+import com.asd.plume.ui.theme.Spacing
+import com.asd.plume.ui.wiki.WikiGraphScreen
+import com.asd.plume.ui.wiki.WikiLintScreen
+import com.asd.plume.ui.wiki.WikiOrbitScreen
+
+/** 桌面工具页：在内容区整屏接管，返回后回到三栏。 */
+private sealed interface DesktopTool {
+    data object Graph : DesktopTool
+    data object Lint : DesktopTool
+    data class Orbit(val topicId: String?) : DesktopTool
+}
+
+/**
+ * Windows 桌面工作区：左导航 / 中列表 / 右详情 + 可开关信息侧栏。
+ *
+ * 设计取向与手机版相反：
+ * - 手机是「一屏一件事」的栈式导航；桌面是「三栏常驻、只换内容」的编辑器范式。
+ * - 选择发生在列表里，详情区不提供返回；关掉详情不是离开页面，只是取消选中。
+ * - 侧栏承载导航（标签/知识网络）与工具（图谱/体检/3D），不抢占主内容宽度。
+ */
+@Composable
+fun DesktopWorkspace(
+    container: AppContainer,
+    modifier: Modifier = Modifier
+) {
+    val scheme = MaterialTheme.colorScheme
+    val notes by container.noteRepository.observeNotes().collectAsState(initial = emptyList())
+    val pages by container.wikiRepository.observePages().collectAsState()
+    val graph by container.wikiRepository.observeGraph().collectAsState()
+    val topics by container.topicRepository.observeTopics().collectAsState(initial = emptyList())
+
+    var section by remember { mutableStateOf(DesktopSectionView.Notes) }
+    var sidebarOpen by remember { mutableStateOf(true) }
+    var inspectorOpen by remember { mutableStateOf(false) }
+
+    var selectedNoteId by remember { mutableStateOf<String?>(null) }
+    var composerKey by remember { mutableStateOf(0) }
+    var draft by remember { mutableStateOf<NoteDraft?>(null) }
+
+    var selectedPage by remember { mutableStateOf<String?>(null) }
+    var selectedTopic by remember { mutableStateOf<String?>(null) }
+    var tagFilter by remember { mutableStateOf<String?>(null) }
+    var search by remember { mutableStateOf("") }
+
+    var tool by remember { mutableStateOf<DesktopTool?>(null) }
+
+    LaunchedEffect(Unit) {
+        AppCommands.commands.collect { command ->
+            when (command) {
+                AppCommand.ToggleInspector -> {
+                    inspectorOpen = !inspectorOpen
+                }
+                else -> Unit
+            }
+        }
+    }
+
+    // 首屏自动选中最新笔记：桌面范式是「列表 + 详情」常驻，空白详情会让窗口显得没加载完。
+    var autoSelected by remember { mutableStateOf(false) }
+    LaunchedEffect(notes) {
+        if (!autoSelected && selectedNoteId == null && draft == null && section == DesktopSectionView.Notes) {
+            notes.firstOrNull()?.let {
+                selectedNoteId = it.id
+                autoSelected = true
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        DraftRequests.requests.collect { drafts ->
+            if (drafts.isEmpty()) return@collect
+            DraftRequests.consume()
+            drafts.firstOrNull()?.let { incoming ->
+                section = DesktopSectionView.Notes
+                selectedNoteId = null
+                composerKey += 1
+                draft = incoming
+            }
+        }
+    }
+
+    val current = tool
+    if (current != null) {
+        Box(modifier = modifier.fillMaxSize().background(scheme.background)) {
+            when (current) {
+                DesktopTool.Graph -> WikiGraphScreen(
+                    repository = container.wikiRepository,
+                    onBack = { tool = null },
+                    onOpenPage = { path ->
+                        section = DesktopSectionView.Wiki
+                        selectedPage = path
+                        tool = null
+                    }
+                )
+
+                DesktopTool.Lint -> WikiLintScreen(
+                    repository = container.wikiRepository,
+                    onBack = { tool = null },
+                    onOpenPage = { path ->
+                        section = DesktopSectionView.Wiki
+                        selectedPage = path
+                        tool = null
+                    }
+                )
+
+                is DesktopTool.Orbit -> WikiOrbitScreen(
+                    repository = container.wikiRepository,
+                    topics = topics,
+                    topicId = current.topicId,
+                    onBack = { tool = null },
+                    onOpenPage = { path ->
+                        section = DesktopSectionView.Wiki
+                        selectedPage = path
+                        tool = null
+                    }
+                )
+            }
+        }
+        return
+    }
+
+    Row(modifier = modifier.fillMaxSize().background(scheme.background)) {
+        if (sidebarOpen) {
+            DesktopSidebar(
+                section = section,
+                onSection = { next ->
+                    section = next
+                    if (next != DesktopSectionView.Notes) draft = null
+                },
+                notes = notes,
+                topics = topics,
+                selectedTopic = selectedTopic,
+                onSelectTopic = { selectedTopic = it; section = DesktopSectionView.Wiki },
+                noteTags = notes.flatMap { it.tags }.distinct().sorted(),
+                tagFilter = tagFilter,
+                onTag = { tag -> tagFilter = tag; section = DesktopSectionView.Notes },
+                onOpenGraph = { tool = DesktopTool.Graph },
+                onOpenLint = { tool = DesktopTool.Lint },
+                onOpenOrbit = { tool = DesktopTool.Orbit(selectedTopic) },
+                onNewNote = {
+                    section = DesktopSectionView.Notes
+                    selectedNoteId = null
+                    draft = null
+                    composerKey += 1
+                },
+                onCollapse = { sidebarOpen = false }
+            )
+            VerticalRule()
+        }
+
+        if (section != DesktopSectionView.Settings) {
+            Column(modifier = Modifier.width(344.dp).fillMaxHeight()) {
+                DesktopListPane(
+                    section = section,
+                    notes = notes,
+                    pages = pages,
+                    topics = topics,
+                    selectedNoteId = selectedNoteId,
+                    selectedPage = selectedPage,
+                    selectedTopic = selectedTopic,
+                    tagFilter = tagFilter,
+                    search = search,
+                    onSearch = { search = it },
+                    onOpenSidebar = { sidebarOpen = true },
+                    onPickNote = { note ->
+                        section = DesktopSectionView.Notes
+                        selectedNoteId = note.id
+                        draft = null
+                    },
+                    onPickPage = { page ->
+                        section = DesktopSectionView.Wiki
+                        selectedPage = page.path
+                    },
+                    onNewNote = {
+                        section = DesktopSectionView.Notes
+                        selectedNoteId = null
+                        draft = null
+                        composerKey += 1
+                    },
+                    onClearFilters = { selectedTopic = null; tagFilter = null; search = "" },
+                    onToggleInspector = { inspectorOpen = !inspectorOpen }
+                )
+            }
+            VerticalRule()
+        }
+
+        Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+            when (section) {
+                DesktopSectionView.Notes -> DesktopNotesDetail(
+                    container = container,
+                    selectedNoteId = selectedNoteId,
+                    draft = draft,
+                    composerKey = composerKey,
+                    onSaved = { id -> selectedNoteId = id },
+                    onDeleted = { selectedNoteId = null; composerKey += 1 },
+                    onDraftConsumed = { draft = null },
+                    onNewNote = {
+                        selectedNoteId = null
+                        draft = null
+                        composerKey += 1
+                    }
+                )
+
+                DesktopSectionView.Wiki -> {
+                    val path = selectedPage
+                    if (path == null) {
+                        DesktopEmptyDetail(
+                            icon = AppIconKind.Wiki,
+                            title = "选择一篇文档",
+                            message = "左侧是知识网络，中间是文档列表；选中后在这里阅读全文、引用与反链。"
+                        )
+                    } else {
+                        DesktopWikiPagePane(
+                            repository = container.wikiRepository,
+                            path = path,
+                            shareService = container.shareService
+                        )
+                    }
+                }
+
+                DesktopSectionView.Settings -> DesktopSettingsPane(container)
+            }
+        }
+
+        if (inspectorOpen && section != DesktopSectionView.Settings) {
+            VerticalRule()
+            DesktopInspector(
+                section = section,
+                note = notes.firstOrNull { it.id == selectedNoteId },
+                page = pages.firstOrNull { it.path == selectedPage },
+                pageCount = pages.size,
+                edgeCount = graph.edges.size,
+                topics = topics,
+                onToggle = { inspectorOpen = false }
+            )
+        }
+    }
+}
+
+@Composable
+private fun VerticalRule() {
+    Box(
+        modifier = Modifier
+            .fillMaxHeight()
+            .width(1.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+    )
+}
+
+@Composable
+private fun DesktopSidebar(
+    section: DesktopSectionView,
+    onSection: (DesktopSectionView) -> Unit,
+    notes: List<Note>,
+    topics: List<Topic>,
+    selectedTopic: String?,
+    onSelectTopic: (String?) -> Unit,
+    noteTags: List<String>,
+    tagFilter: String?,
+    onTag: (String) -> Unit,
+    onOpenGraph: () -> Unit,
+    onOpenLint: () -> Unit,
+    onOpenOrbit: () -> Unit,
+    onNewNote: () -> Unit,
+    onCollapse: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier
+            .width(228.dp)
+            .fillMaxHeight()
+            .background(scheme.surfaceContainerLow)
+            .padding(vertical = Spacing.md)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.md),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(scheme.primary),
+                contentAlignment = Alignment.Center
+            ) {
+                AppIcon(kind = AppIconKind.Wiki, size = 15.dp, tint = scheme.onPrimary)
+            }
+            Spacer(modifier = Modifier.width(Spacing.sm))
+            Text(
+                text = "羽记",
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            DesktopIconButton(kind = AppIconKind.Back, onClick = onCollapse)
+        }
+
+        Spacer(modifier = Modifier.height(Spacing.md))
+
+        SidebarItem(
+            icon = AppIconKind.Notes,
+            label = "笔记",
+            trailing = notes.size.toString(),
+            selected = section == DesktopSectionView.Notes,
+            onClick = { onSection(DesktopSectionView.Notes) }
+        )
+        SidebarItem(
+            icon = AppIconKind.Wiki,
+            label = "百科",
+            trailing = null,
+            selected = section == DesktopSectionView.Wiki,
+            onClick = { onSection(DesktopSectionView.Wiki) }
+        )
+        SidebarItem(
+            icon = AppIconKind.Settings,
+            label = "设置",
+            trailing = null,
+            selected = section == DesktopSectionView.Settings,
+            onClick = { onSection(DesktopSectionView.Settings) }
+        )
+
+        SidebarGroup("新建")
+        SidebarAction(icon = AppIconKind.Plus, label = "新建笔记", onClick = onNewNote)
+
+        // 标签与知识网络共用一段滚动区：标签少时不会把知识网络顶到窗口中部留下空洞。
+        Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+            SidebarGroup("标签")
+            noteTags.forEach { tag ->
+                SidebarItem(
+                    icon = null,
+                    label = "#$tag",
+                    trailing = notes.count { tag in it.tags }.toString(),
+                    selected = tagFilter == tag && section == DesktopSectionView.Notes,
+                    onClick = { onTag(tag) },
+                    dense = true
+                )
+            }
+            if (noteTags.isEmpty()) {
+                Text(
+                    text = "还没有标签",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm)
+                )
+            }
+
+            SidebarGroup("知识网络")
+            SidebarItem(
+                icon = null,
+                label = "全部网络",
+                trailing = null,
+                selected = selectedTopic == null && section == DesktopSectionView.Wiki,
+                onClick = { onSelectTopic(null) },
+                dense = true
+            )
+            topics.forEach { topic ->
+                SidebarItem(
+                    icon = null,
+                    label = topic.name,
+                    trailing = null,
+                    selected = selectedTopic == topic.id && section == DesktopSectionView.Wiki,
+                    onClick = { onSelectTopic(topic.id) },
+                    dense = true
+                )
+            }
+        }
+
+        HorizontalDivider(
+            modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm),
+            color = scheme.outlineVariant.copy(alpha = 0.4f)
+        )
+        SidebarAction(icon = AppIconKind.Graph, label = "引用图谱", onClick = onOpenGraph)
+        SidebarAction(icon = AppIconKind.Lint, label = "结构体检", onClick = onOpenLint)
+        SidebarAction(icon = AppIconKind.Sparkle, label = "3D 知识网络", onClick = onOpenOrbit)
+    }
+}
+
+@Composable
+private fun SidebarGroup(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+        modifier = Modifier.padding(start = Spacing.lg, top = Spacing.md, bottom = Spacing.xs)
+    )
+}
+
+@Composable
+private fun SidebarItem(
+    icon: AppIconKind?,
+    label: String,
+    trailing: String?,
+    selected: Boolean,
+    onClick: () -> Unit,
+    dense: Boolean = false
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.sm, vertical = 1.dp)
+            .clip(RoundedCornerShape(Radius.sm))
+            .background(if (selected) scheme.primary.copy(alpha = 0.12f) else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(
+                horizontal = Spacing.sm,
+                vertical = if (dense) 6.dp else 8.dp
+            ),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (icon != null) {
+            AppIcon(
+                kind = icon,
+                size = 15.dp,
+                tint = if (selected) scheme.primary else scheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.width(Spacing.sm))
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (selected) scheme.primary else scheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        if (trailing != null) {
+            Text(
+                text = trailing,
+                style = MaterialTheme.typography.labelSmall,
+                color = scheme.onSurfaceVariant.copy(alpha = 0.75f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SidebarAction(icon: AppIconKind, label: String, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.sm, vertical = 1.dp)
+            .clip(RoundedCornerShape(Radius.sm))
+            .clickable(onClick = onClick)
+            .padding(horizontal = Spacing.sm, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AppIcon(kind = icon, size = 15.dp, tint = scheme.onSurfaceVariant)
+        Spacer(modifier = Modifier.width(Spacing.sm))
+        Text(text = label, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface)
+    }
+}

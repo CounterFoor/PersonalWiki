@@ -44,7 +44,8 @@ enum class AppIconKind {
     Source,
     Clock,
     Share,
-    Account
+    Account,
+    Info
 }
 
 @Composable
@@ -78,6 +79,7 @@ fun AppIcon(
             AppIconKind.Clock -> drawClock(tint, stroke)
             AppIconKind.Share -> drawShare(tint, stroke)
             AppIconKind.Account -> drawAccount(tint, stroke)
+            AppIconKind.Info -> drawInfo(tint, stroke)
         }
     }
 }
@@ -275,5 +277,27 @@ private fun DrawScope.drawAccount(tint: Color, stroke: Stroke) {
         topLeft = at(0.2f, 0.52f),
         size = Size(size.width * 0.6f, size.height * 0.36f),
         style = stroke
+    )
+}
+
+/** 信息图标：圆圈里一个小圆点与一条竖线。 */
+private fun DrawScope.drawInfo(tint: Color, stroke: Stroke) {
+    drawCircle(
+        color = tint,
+        radius = size.minDimension * 0.36f,
+        center = center,
+        style = stroke
+    )
+    drawCircle(
+        color = tint,
+        radius = size.minDimension * 0.055f,
+        center = at(0.5f, 0.34f)
+    )
+    drawLine(
+        color = tint,
+        start = at(0.5f, 0.47f),
+        end = at(0.5f, 0.68f),
+        strokeWidth = stroke.width,
+        cap = androidx.compose.ui.graphics.StrokeCap.Round
     )
 }

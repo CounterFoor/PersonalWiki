@@ -41,7 +41,9 @@ import com.asd.plume.navigation.Navigator
 import com.asd.plume.navigation.Notices
 import com.asd.plume.navigation.Screen
 import com.asd.plume.platform.SystemBarsEffect
+import com.asd.plume.platform.isDesktopPlatform
 import com.asd.plume.settings.ThemeMode
+import com.asd.plume.ui.desktop.DesktopWorkspace
 import com.asd.plume.ui.note.NoteEditorScreen
 import com.asd.plume.ui.notes.NotesListScreen
 import com.asd.plume.ui.settings.SettingsScreen
@@ -94,7 +96,9 @@ fun App(
                     AppCommand.OpenNotes -> navigator.switchTab(Screen.Notes)
                     AppCommand.OpenWiki -> navigator.switchTab(Screen.Wiki)
                     AppCommand.OpenSettings -> navigator.switchTab(Screen.Settings)
-                    AppCommand.Save, AppCommand.Search -> Unit
+                    // ToggleInspector 只对桌面工作区有意义，由 DesktopWorkspace 自己消费；
+                    // 移动端收到就忽略，避免这里再分叉一套 UI 状态。
+                    AppCommand.Save, AppCommand.Search, AppCommand.ToggleInspector -> Unit
                 }
             }
         }
@@ -102,7 +106,8 @@ fun App(
         // 打开通道（design D19，t3）：桌面外壳把 `--open`/双击/拖拽得到的 Markdown 读成草稿后
         // 通过 [DraftRequests] 投递过来。这里不用 AppCommands：它没有 replay，窗口刚显示时
         // 投递的命令会丢；DraftRequests 带 replay=1，首帧也能收到。
-        LaunchedEffect(navigator) {
+        LaunchedEffect(navigator, isDesktopPlatform) {
+            if (isDesktopPlatform) return@LaunchedEffect
             DraftRequests.requests.collect { drafts ->
                 if (drafts.isEmpty()) return@collect
                 DraftRequests.consume()
@@ -135,77 +140,81 @@ fun App(
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
         ) {
-        AnimatedContent(
-            targetState = navigator.current,
-            transitionSpec = {
-                // 进入：淡入 + 从右侧轻推；退出：淡出。时长很短，避免「拖沓」。
-                (fadeIn(tween(durationMillis = 200)) +
-                    slideInHorizontally(tween(durationMillis = 260)) { full -> full / 14 })
-                    .togetherWith(fadeOut(tween(durationMillis = 120)))
-            },
-            label = "screenTransition"
-        ) { screen ->
-            when (screen) {
-                Screen.Notes -> NotesListScreen(
-                    repository = container.noteRepository,
-                    onCreateNote = { navigator.push(Screen.NoteEditor(null)) },
-                    onOpenNote = { navigator.push(Screen.NoteEditor(it)) },
-                    onSelectTab = { navigator.switchTab(it) }
-                )
+        if (isDesktopPlatform) {
+            DesktopWorkspace(container = container)
+        } else {
+            AnimatedContent(
+                targetState = navigator.current,
+                transitionSpec = {
+                    // 进入：淡入 + 从右侧轻推；退出：淡出。时长很短，避免「拖沓」。
+                    (fadeIn(tween(durationMillis = 200)) +
+                        slideInHorizontally(tween(durationMillis = 260)) { full -> full / 14 })
+                        .togetherWith(fadeOut(tween(durationMillis = 120)))
+                },
+                label = "screenTransition"
+            ) { screen ->
+                when (screen) {
+                    Screen.Notes -> NotesListScreen(
+                        repository = container.noteRepository,
+                        onCreateNote = { navigator.push(Screen.NoteEditor(null)) },
+                        onOpenNote = { navigator.push(Screen.NoteEditor(it)) },
+                        onSelectTab = { navigator.switchTab(it) }
+                    )
 
-                Screen.Wiki -> WikiListScreen(
-                    repository = container.wikiRepository,
-                    topicRepository = container.topicRepository,
-                    onOpenPage = { navigator.push(Screen.WikiPage(it)) },
-                    onOpenGraph = { navigator.push(Screen.WikiGraph) },
-                    onOpenLint = { navigator.push(Screen.WikiLint) },
-                    onOpenOrbit = { navigator.push(Screen.WikiOrbit(it)) },
-                    onSelectTab = { navigator.switchTab(it) }
-                )
+                    Screen.Wiki -> WikiListScreen(
+                        repository = container.wikiRepository,
+                        topicRepository = container.topicRepository,
+                        onOpenPage = { navigator.push(Screen.WikiPage(it)) },
+                        onOpenGraph = { navigator.push(Screen.WikiGraph) },
+                        onOpenLint = { navigator.push(Screen.WikiLint) },
+                        onOpenOrbit = { navigator.push(Screen.WikiOrbit(it)) },
+                        onSelectTab = { navigator.switchTab(it) }
+                    )
 
-                is Screen.WikiPage -> WikiPageScreen(
-                    repository = container.wikiRepository,
-                    topicRepository = container.topicRepository,
-                    shareService = container.shareService,
-                    path = screen.path,
-                    onBack = { navigator.pop() },
-                    onOpenPage = { navigator.push(Screen.WikiPage(it)) }
-                )
+                    is Screen.WikiPage -> WikiPageScreen(
+                        repository = container.wikiRepository,
+                        topicRepository = container.topicRepository,
+                        shareService = container.shareService,
+                        path = screen.path,
+                        onBack = { navigator.pop() },
+                        onOpenPage = { navigator.push(Screen.WikiPage(it)) }
+                    )
 
-                Screen.WikiGraph -> WikiGraphScreen(
-                    repository = container.wikiRepository,
-                    onBack = { navigator.pop() },
-                    onOpenPage = { navigator.push(Screen.WikiPage(it)) }
-                )
+                    Screen.WikiGraph -> WikiGraphScreen(
+                        repository = container.wikiRepository,
+                        onBack = { navigator.pop() },
+                        onOpenPage = { navigator.push(Screen.WikiPage(it)) }
+                    )
 
-                is Screen.WikiOrbit -> WikiOrbitScreen(
-                    repository = container.wikiRepository,
-                    topics = topics,
-                    topicId = screen.topicId,
-                    onBack = { navigator.pop() },
-                    onOpenPage = { navigator.push(Screen.WikiPage(it)) }
-                )
+                    is Screen.WikiOrbit -> WikiOrbitScreen(
+                        repository = container.wikiRepository,
+                        topics = topics,
+                        topicId = screen.topicId,
+                        onBack = { navigator.pop() },
+                        onOpenPage = { navigator.push(Screen.WikiPage(it)) }
+                    )
 
-                Screen.WikiLint -> WikiLintScreen(
-                    repository = container.wikiRepository,
-                    onBack = { navigator.pop() },
-                    onOpenPage = { navigator.push(Screen.WikiPage(it)) }
-                )
+                    Screen.WikiLint -> WikiLintScreen(
+                        repository = container.wikiRepository,
+                        onBack = { navigator.pop() },
+                        onOpenPage = { navigator.push(Screen.WikiPage(it)) }
+                    )
 
-                Screen.Settings -> SettingsScreen(
-                    settings = container.settings,
-                    accountService = container.accountService,
-                    onSelectTab = { navigator.switchTab(it) }
-                )
+                    Screen.Settings -> SettingsScreen(
+                        settings = container.settings,
+                        accountService = container.accountService,
+                        onSelectTab = { navigator.switchTab(it) }
+                    )
 
-                is Screen.NoteEditor -> NoteEditorScreen(
-                    repository = container.noteRepository,
-                    noteId = screen.noteId,
-                    draftTitle = screen.draft?.title,
-                    draftBody = screen.draft?.body,
-                    draftSource = screen.draft?.sourcePath,
-                    onDone = { navigator.pop() }
-                )
+                    is Screen.NoteEditor -> NoteEditorScreen(
+                        repository = container.noteRepository,
+                        noteId = screen.noteId,
+                        draftTitle = screen.draft?.title,
+                        draftBody = screen.draft?.body,
+                        draftSource = screen.draft?.sourcePath,
+                        onDone = { navigator.pop() }
+                    )
+                }
             }
         }
 
