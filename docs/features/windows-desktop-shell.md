@@ -552,10 +552,17 @@ fileAssociation(
 **D28 状态栏：选「所有平台统一加一条单行状态栏」，否「只在桌面端显示」。**
 因为多一个 `expect/actual` 就多一处构建风险。*实现*：`NoteEditorScreen` 底部 `EditorFooter(charCount, updatedLabel, sourceLabel)`：字数（按 Unicode code point，代理对算 1）· 保存状态 ·「来自 <文件名>」（长路径中间省略）。
 
+面板宽度可拖拽：三栏之间的分隔线是 7dp 命中区，悬停变主色，拖完立即记住（`pane.sidebar/list/inspector`，见 D31 与 §6.1）；`Ctrl+I` 开关右侧信息栏。
+
 **D29 空状态：选「在现有空状态副文案里补一句引导」，否「新建一套桌面专属引导页」。** 复用 `EmptyState`，成本最低，移动端看到也无害。
 
 **D30 设置分组：设计为「向 `AppContainer` 注入可空的 `DesktopShellSettings`，非空才渲染『桌面』分组」。**
 理由（不让 `AppSettings` 塞桌面字段）成立，但**本期未实现**：设置页没有「桌面」分组，关闭行为目前只能通过删除 prefs 键 `close.behavior` 回到 `ask`。列入 §10。
+
+**D31 面板宽度可拖拽且记忆：选「三个手柄 + `java.util.prefs` 存 dp」，否「固定宽度」或「存像素」。**
+理由：桌面用户会在 27" 与 13" 之间切换，固定 228/344/272 总有一边不顺手；存 dp 才能在不同 DPI 下保持视觉比例。区间 `sidebar 180–320`、`list 280–560`、`inspector 220–420`，`clamped()` 兜住越界与 `NaN`。
+*实现*：`DesktopPaneWidths.kt`（expect + 四个 actual：桌面读写 prefs，Android/iOS/鸿蒙空实现）、`DesktopWorkspace.kt` 的 `ResizeHandle`（视觉 1dp 线、命中区 7dp、悬停变主色、只在 `onDragEnd` flush 一次）。
+*教训*：`pointerInput(density)` 的手势块在重组时**不会重建**，块里直接捕获 `onDelta`/`onDragEnd` 会一直读到首次组合时的宽度，表现为「拖不动、不累积」；回调必须经 `rememberUpdatedState` 转发。
 
 ---
 
@@ -575,6 +582,9 @@ fileAssociation(
 | `assoc.prevDefault` | string | 空 | 注册前 `.md` 的默认值，反关联时还原用 | ✅ |
 | `assoc.prompt` | string | — | 预留给「首启动是否询问关联」，**本期未使用** | — |
 | `open.lastDir` | string | 用户主目录 | 预留给打开文件对话框，**本期未使用** | — |
+| `pane.sidebar` | int（dp） | 228 | 左导航宽度，180–320 | ✅ |
+| `pane.list` | int（dp） | 344 | 中间列表宽度，280–560 | ✅ |
+| `pane.inspector` | int（dp） | 272 | 右侧信息栏宽度，220–420 | ✅ |
 
 ### 6.2 窗口几何存取
 
@@ -663,9 +673,10 @@ fileAssociation(
 | `FileAssociationRegistrarTest` | 六条键的命令形状、`"<exe>" "%1"`、绝不写 `java.exe`、不覆盖已有默认值、备份与对称还原 |
 | `DropFilesTest` | 真实存在的 `.md`/`.markdown` 通过，目录 / 不存在 / 其他扩展名被拒，去重与计数 |
 | `DesktopShellTest` | 关闭三态、`quitApp()` 幂等（只执行一次、释放锁、删 `instance.json`）、打开请求、缺文件、未就绪 |
+| `DesktopPaneWidthsTest` | 默认值在区间内、越界夹取、合法值原样保留、连续拖拽停在 320dp、信息栏加宽到 392dp |
 
-**口径**：最终验收（t9）用 `./gradlew :composeApp:desktopTest --rerun` 全量执行得到 **208 tests / 0 failures**（JUnit XML 汇总；含共享与外壳用例）。
-过程中各阶段分别报告过 153 / 161 / 184 / 208 的不同数字（每次修复都新增用例），以**最终 208** 为准，D22 / D20 的修复用例已包含在内。
+**口径**：最终验收用 `./gradlew :composeApp:desktopTest --rerun` 全量执行得到 **213 tests / 0 failures**（含面板宽度 5 例）（JUnit XML 汇总；含共享与外壳用例）。
+过程中各阶段分别报告过 153 / 161 / 184 / 208 的不同数字（每次修复都新增用例），以**最终 213** 为准，D22 / D20 的修复用例已包含在内。
 
 ### 9.2 手工走查矩阵
 

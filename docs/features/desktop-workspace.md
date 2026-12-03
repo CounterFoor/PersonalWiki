@@ -1,6 +1,6 @@
 # 桌面三栏工作区（Windows / macOS / Linux）
 
-> 状态：✅ 已实现（`desktopTest` 208 tests / 0 failures），Windows 实机走查通过。
+> 状态：✅ 已实现（`desktopTest` 213 tests / 0 failures），Windows 实机走查通过（含分栏拖拽与宽度记忆）。
 >
 > 关联文档：[windows-desktop-shell.md](windows-desktop-shell.md)（托盘 / 单实例 / 文件关联）、
 > [windows-desktop.md](windows-desktop.md)（打包与数据目录）、[ui-design-system.md](ui-design-system.md)（设计令牌）。
@@ -28,6 +28,7 @@ Windows 版不再复用手机端的「单页 + 底部 Tab」交互，而是按�
 | 设置页 | 左说明 + 右控件的行式布局（主题分段、数据位置、文件关联、关于） |
 | 首次进入 | 自动选中最新一篇笔记，避免右栏空白像「没加载完」 |
 | 折叠侧栏 | 侧栏收起后列表头出现「展开」按钮；折叠状态只在本次会话内保留 |
+| 分栏宽度 | 三处 1dp 分隔线是 7dp 命中区，悬停变主色；拖动即改宽，松手立刻记入 `pane.sidebar/list/inspector`，重启恢复（默认 228 / 344 / 272dp） |
 
 快捷键沿用外壳层：`Ctrl+N` 新建、`Ctrl+S` 保存、`Ctrl+F` 搜索、`Ctrl+1/2` 切换笔记/百科、
 `Ctrl+I` 开关信息栏、`Alt+←` / `Esc` 返回、`Ctrl+Shift+D` 打开数据目录、`Ctrl+Q` 退出。
@@ -104,7 +105,7 @@ Ctrl+N / 菜单「新建笔记」 ──▶ AppCommand.NewNote ──▶ App 忽
 ## 5. 边界与已知取舍
 
 - **不做多窗口**：一个窗口承载三栏；分屏请用系统贴靠。
-- **不做面板宽度拖拽**：固定 228 / 344 / 272dp 与自适应详情，宽度记忆留待后续。
+- **分栏宽度可拖拽**：区间 `180–320 / 280–560 / 220–420`，`clamped()` 兜住越界与 `NaN`；只在 `onDragEnd` 写一次 prefs，避免拖动过程频繁 `flush`。
 - **折叠侧栏不持久化**：重启回到展开态（避免用户误折叠后找不到导航）。
 - **信息栏默认关闭**：首次进入优先把宽度给详情；`Ctrl+I` 或 ⓘ 打开。
 - **两套 UI 并存**：`isDesktopPlatform` 是唯一开关；不要在两个分支里复制业务逻辑，数据与命令必须共用。
@@ -116,12 +117,12 @@ Ctrl+N / 菜单「新建笔记」 ──▶ AppCommand.NewNote ──▶ App 忽
 | 项 | 结果 |
 | --- | --- |
 | `:composeApp:compileKotlinDesktop` | BUILD SUCCESSFUL |
-| `:composeApp:desktopTest` | 29 个测试类，**208 tests / 0 failures** |
+| `:composeApp:desktopTest` | 30 个测试类，**213 tests / 0 failures** |
 | Windows 实机（1280×900） | 三栏渲染正常；自动选中最新笔记；点 ⓘ / `Ctrl+I` 开关信息栏；点「百科」切列表与文档正文（表格、引用来源、被引用）；状态栏显示「已保存 · 61 字 · Ctrl+S 保存」 |
-| 截图 | `docs/screenshots/desktop-workspace-notes.png`、`desktop-workspace-wiki-page.png`、`desktop-workspace-inspector.png` |
+| 截图 | `docs/screenshots/desktop-workspace-notes.png`、`desktop-workspace-wiki.png`、`desktop-workspace-wiki-page.png`、`desktop-workspace-inspector.png`、`desktop-workspace-resize.png` |
+| 分栏拖拽实机 | 侧栏 +70 → `pane.sidebar=297`；列表 +70 → `pane.list=413`；信息栏 −60 → `pane.inspector=331`；重启后三者恢复（截图 `desktop-workspace-resize.png`） |
 
 ## 7. 后续
 
-1. 面板宽度拖拽 + 持久化（`DesktopPrefs` 已有节点，可直接加键）。
-2. 多标签页 / 多窗口。
-3. 列表虚拟化在万级笔记下的表现（当前 `LazyColumn` 已够用，待压测）。
+1. 多标签页（同一窗口切换多个笔记/文档）、多窗口（`Window` 多开 + 每窗独立导航）。
+2. 列表虚拟化在万级笔记下的表现（当前 `LazyColumn` 已够用，待压测）。
