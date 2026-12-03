@@ -29,8 +29,9 @@ Windows 版不再复用手机端的「单页 + 底部 Tab」交互，而是按�
 | 首次进入 | 自动选中最新一篇笔记，避免右栏空白像「没加载完」 |
 | 折叠侧栏 | 侧栏收起后列表头出现「展开」按钮；折叠状态只在本次会话内保留 |
 | 分栏宽度 | 三处 1dp 分隔线是 7dp 命中区，悬停变主色；拖动即改宽，松手立刻记入 `pane.sidebar/list/inspector`，重启恢复（默认 228 / 344 / 272dp） |
+| 多标签页 | 详情区顶部一条标签：打开过的笔记/文档各占一格，`×` 或 `Ctrl+W` 关闭；关闭当前项回落到最后一个；保存草稿后标签原位换成笔记标题 |
 
-快捷键沿用外壳层：`Ctrl+N` 新建、`Ctrl+S` 保存、`Ctrl+F` 搜索、`Ctrl+1/2` 切换笔记/百科、
+快捷键沿用外壳层：`Ctrl+N` 新建、`Ctrl+S` 保存、`Ctrl+F` 搜索、`Ctrl+W` 关闭标签、`Ctrl+1/2` 切换笔记/百科、
 `Ctrl+I` 开关信息栏、`Alt+←` / `Esc` 返回、`Ctrl+Shift+D` 打开数据目录、`Ctrl+Q` 退出。
 
 ## 3. 代码设计
@@ -106,6 +107,7 @@ Ctrl+N / 菜单「新建笔记」 ──▶ AppCommand.NewNote ──▶ App 忽
 
 - **不做多窗口**：一个窗口承载三栏；分屏请用系统贴靠。
 - **分栏宽度可拖拽**：区间 `180–320 / 280–560 / 220–420`，`clamped()` 兜住越界与 `NaN`；只在 `onDragEnd` 写一次 prefs，避免拖动过程频繁 `flush`。
+- **标签不持久化**：重启回到「自动选中最新一篇」；标签上限未设，超过一屏可横向滚动。
 - **折叠侧栏不持久化**：重启回到展开态（避免用户误折叠后找不到导航）。
 - **信息栏默认关闭**：首次进入优先把宽度给详情；`Ctrl+I` 或 ⓘ 打开。
 - **两套 UI 并存**：`isDesktopPlatform` 是唯一开关；不要在两个分支里复制业务逻辑，数据与命令必须共用。
@@ -119,7 +121,8 @@ Ctrl+N / 菜单「新建笔记」 ──▶ AppCommand.NewNote ──▶ App 忽
 | `:composeApp:compileKotlinDesktop` | BUILD SUCCESSFUL |
 | `:composeApp:desktopTest` | 30 个测试类，**213 tests / 0 failures** |
 | Windows 实机（1280×900） | 三栏渲染正常；自动选中最新笔记；点 ⓘ / `Ctrl+I` 开关信息栏；点「百科」切列表与文档正文（表格、引用来源、被引用）；状态栏显示「已保存 · 61 字 · Ctrl+S 保存」 |
-| 截图 | `docs/screenshots/desktop-workspace-notes.png`、`desktop-workspace-wiki.png`、`desktop-workspace-wiki-page.png`、`desktop-workspace-inspector.png`、`desktop-workspace-resize.png` |
+| 截图 | `docs/screenshots/desktop-workspace-notes.png`、`desktop-workspace-wiki.png`、`desktop-workspace-wiki-page.png`、`desktop-workspace-inspector.png`、`desktop-workspace-resize.png`、`desktop-workspace-tabs.png` |
+| 多标签实机 | 打开两篇笔记各占一格、切回/关闭（`Ctrl+W`）正常；打开百科文档追加第三格且与笔记标签并存（截图 `desktop-workspace-tabs.png`） |
 | 分栏拖拽实机 | 侧栏 +70 → `pane.sidebar=297`；列表 +70 → `pane.list=413`；信息栏 −60 → `pane.inspector=331`；重启后三者恢复（截图 `desktop-workspace-resize.png`） |
 
 ## 7. 后续

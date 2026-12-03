@@ -564,6 +564,11 @@ fileAssociation(
 *实现*：`DesktopPaneWidths.kt`（expect + 四个 actual：桌面读写 prefs，Android/iOS/鸿蒙空实现）、`DesktopWorkspace.kt` 的 `ResizeHandle`（视觉 1dp 线、命中区 7dp、悬停变主色、只在 `onDragEnd` flush 一次）。
 *教训*：`pointerInput(density)` 的手势块在重组时**不会重建**，块里直接捕获 `onDelta`/`onDragEnd` 会一直读到首次组合时的宽度，表现为「拖不动、不累积」；回调必须经 `rememberUpdatedState` 转发。
 
+**D32 多标签页：选「详情区顶部一条可滚动标签条」，否「每个笔记一个窗口」或「列表直接切换不留痕」。**
+理由：桌面编辑器的心智是「先开着，回头再切」；列表切换会丢上下文，独立窗口又会把任务栏塞满。标签只承载**已打开**的笔记/文档，列表仍负责「打开」这个动作。
+*实现*：`DesktopWorkspace.kt` 的 `DesktopTab { Note(id) / Page(path) / Draft(composerKey) }`；打开列表项 `activate()` 一次，重复打开只切不新增；`×` 或 `Ctrl+W` 关闭，关闭当前项时回落到最后一个；保存草稿后把 `Draft` 标签原位换成 `Note(id)`；删除笔记时关掉对应标签。
+*取舍*：标签不持久化（重启回到「自动选中最新笔记」）；标签上限未设——超过一屏可横向滚动。
+
 ---
 
 ## 6. 状态与存储
