@@ -101,6 +101,9 @@ WIX_PATH="<any existing directory>" ./gradlew.bat :composeApp:createDistributabl
 # output: composeApp/build/compose/binaries/main/app/Plume/Plume.exe
 ```
 
+- **Three-pane workspace**: navigation rail, list, detail — all three dividers are draggable and their
+  widths are remembered (`Ctrl+I` toggles the inspector).
+- **Tabs**: every opened note or wiki page stays in the tab strip (`Ctrl+W` closes the active one).
 - **Data**: `%APPDATA%\ASD\Plume` (an older `~/.plume` directory is migrated on first start).
 - **Close button**: ask / minimize to tray / quit, remembered per user.
 - **`.md` association**: `scripts\associate-windows.cmd /status | /dry-run | /y`, rollback with
