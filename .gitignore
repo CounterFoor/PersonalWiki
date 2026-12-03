@@ -61,3 +61,6 @@ harmonyApp/.clang-format
 .agent-teams/
 harmonyApp/.sign/
 harmonyApp/sign.bak/
+
+# 本地打包产物（体积大，不入库；用 gradlew :composeApp:createDistributable 生成）
+dist/
