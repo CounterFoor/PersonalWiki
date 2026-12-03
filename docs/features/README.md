@@ -14,6 +14,7 @@
 | [settings-theme.md](settings-theme.md) | 设置页、主题模式、偏好持久化现状 | ✅ |
 | [windows-desktop.md](windows-desktop.md) | Windows 桌面适配的平台入口与打包：原生菜单栏、快捷键、三平台数据目录与迁移、剪贴板分享、jpackage 打包与 jlink 模块（外壳能力见下一行） | ✅ 便携版已验证 |
 | [windows-desktop-shell.md](windows-desktop-shell.md) | Windows 桌面外壳：系统托盘与关闭三态、单实例与 `.md` 转发、文件关联（HKCU 六键 / 便携版 `.cmd` / 回滚）、Win10 兼容与 DPI、PC 交互范式（窗口记忆 / 右键菜单 / 拖拽 / 状态栏），含 30 条决策与验收走查记录 | ✅ 已实现（t9/t10 复验通过，208 tests） |
+| [desktop-workspace.md](desktop-workspace.md) | 桌面三栏工作区：左导航 / 中列表 / 右详情 + 可开关信息栏、自动选中、草稿与拖拽通道、与手机端 Navigator 的分界（`isDesktopPlatform`） | ✅ 已实现（208 tests） |
 | [platforms.md](platforms.md) | Android / iOS / Desktop / HarmonyOS 接入与打包 | ✅（iOS 🧪） |
 | [llm-wiki.md](llm-wiki.md) | AI 维护的个人维基（llmwiki 移植）：页面规范、脚注/跨链解析、引用图、lint、搜索 | ✅（鸿蒙内存 ⏳） |
 | [llm-wiki-4plus1.md](llm-wiki-4plus1.md) | 维基特性的 4+1 视图：逻辑 / 进程 / 开发 / 物理 / 场景 | ✅ |

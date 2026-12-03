@@ -1,0 +1,127 @@
+# 桌面三栏工作区（Windows / macOS / Linux）
+
+> 状态：✅ 已实现（`desktopTest` 208 tests / 0 failures），Windows 实机走查通过。
+>
+> 关联文档：[windows-desktop-shell.md](windows-desktop-shell.md)（托盘 / 单实例 / 文件关联）、
+> [windows-desktop.md](windows-desktop.md)（打包与数据目录）、[ui-design-system.md](ui-design-system.md)（设计令牌）。
+
+## 1. 目标
+
+Windows 版不再复用手机端的「单页 + 底部 Tab」交互，而是按桌面软件的一般范式提供
+**常驻三栏**工作区：左侧导航、中间列表、右侧详情，并允许右侧再加一条可开关的信息栏。
+
+判定标准（用户视角）：
+
+1. 打开窗口即可看到「导航 / 列表 / 详情」，不需要先点进某个页面。
+2. 切换导航、筛选标签、切换知识网络都不离开窗口，也不丢当前详情。
+3. 详情区不提供「返回」按钮 —— 关掉详情只是取消选中，不是离开页面。
+4. 右侧信息栏可随时开关，状态不打断编辑。
+
+## 2. 用户可见行为
+
+| 区域 | 行为 |
+| --- | --- |
+| 左导航 228dp | 品牌行（羽记 + 折叠按钮）；导航三项（笔记带条数 / 百科 / 设置）；「新建笔记」；标签列表（`#tag` + 条数，点击即筛笔记）；知识网络列表（全部网络 + 各网络，点击即筛文档）；底部工具：引用图谱、结构体检、3D 知识网络 |
+| 中列表 344dp | 标题 + 条数 + 「+新建」+ 信息栏开关（ⓘ）；搜索框；筛选条件可一键清除；笔记行（标题 / 相对时间 / 首行摘要 / 最多 3 个标签），文档行（Kind 色块 / 标题 / 一句话描述） |
+| 右详情 自适应 | 笔记：编辑器（编辑 / 预览切换、插入图片、删除、保存、状态栏「已保存 / 尚未保存 + 字数 + Ctrl+S」）；文档：Kind 徽标 + 路径 + 分享、正文 Markdown、引用来源、被引用；未选中时显示引导性空态 |
+| 信息栏 272dp | 笔记：标题、字数、更新时间、标识、标签；文档：文档数、引用边、知识网络数、当前路径与 Kind；设置页不显示 |
+| 设置页 | 左说明 + 右控件的行式布局（主题分段、数据位置、文件关联、关于） |
+| 首次进入 | 自动选中最新一篇笔记，避免右栏空白像「没加载完」 |
+| 折叠侧栏 | 侧栏收起后列表头出现「展开」按钮；折叠状态只在本次会话内保留 |
+
+快捷键沿用外壳层：`Ctrl+N` 新建、`Ctrl+S` 保存、`Ctrl+F` 搜索、`Ctrl+1/2` 切换笔记/百科、
+`Ctrl+I` 开关信息栏、`Alt+←` / `Esc` 返回、`Ctrl+Shift+D` 打开数据目录、`Ctrl+Q` 退出。
+
+## 3. 代码设计
+
+### 3.1 文件
+
+| 文件 | 作用 |
+| --- | --- |
+| `composeApp/src/commonMain/kotlin/com/asd/plume/ui/desktop/DesktopWorkspace.kt` | 三栏骨架、状态（section/选中项/草稿/工具页）、`DesktopSidebar`、`VerticalRule` |
+| `…/ui/desktop/DesktopWorkspacePanes.kt` | `DesktopSectionView`、`DesktopListPane`（含 `NoteRow` / `PageRow`）、`DesktopNotesDetail`、`DesktopWikiPagePane`、`DesktopInspector`、`DesktopSettingsPane`、`DesktopEmptyDetail` |
+| `…/ui/desktop/DesktopNoteEditor.kt` | `DesktopNoteEditorPane` 与工具栏 / 正文 / 状态栏、`DesktopSegmented`、`DesktopIconButton`、`DesktopConfirmDialog` |
+| `composeApp/src/desktopMain/kotlin/com/asd/plume/main.kt` | 菜单栏（视图 → 信息栏）、`onKeyEvent` 兜底（含 `Ctrl+I`） |
+| `…/navigation/AppCommand.kt` | 新增 `AppCommand.ToggleInspector` |
+
+### 3.2 为什么绕过 Navigator
+
+手机端是栈式导航（`Screen` + `Navigator` + `BackDispatcher`），一次只呈现一件事；
+桌面端三栏是**并列状态**（选中项、筛选、工具页），如果硬塞进 Navigator，会出现
+「返回上一页」与「取消选中」两套语义打架的问题。因此：
+
+```kotlin
+if (isDesktopPlatform) {
+    DesktopWorkspace(container = container)
+} else {
+    AnimatedContent(targetState = navigator.current) { … }
+}
+```
+
+- 桌面：不进入 Navigator；`Ctrl+1/2` 走 `AppCommands`，由工作区自己切换 section。
+- 移动端（Android / iOS / 鸿蒙）：路径完全不变，`LaunchedEffect` 里 `isDesktopPlatform` 直接 return。
+- 工具页（图谱 / 体检 / 3D）作为 `DesktopTool` 覆盖内容区，返回后恢复三栏，不压栈。
+
+### 3.3 状态
+
+```
+DesktopWorkspace
+├─ section: DesktopSectionView            // Notes / Wiki / Settings
+├─ selectedNoteId / selectedPage / selectedTopic
+├─ tagFilter / search                     // 列表筛选，跨 section 保留
+├─ composerKey + draft: NoteDraft?        // 新建与「拖入 .md」共用
+├─ sidebarOpen / inspectorOpen
+└─ tool: DesktopTool?                     // Graph / Lint / Orbit(topicId)
+```
+
+草稿通道复用外壳的 `DraftRequests`（replay = 1）：`DesktopWorkspace` 先订阅，移动端
+`App` 的订阅在 `isDesktopPlatform` 时直接 return，避免两个消费者抢同一条草稿。
+
+### 3.4 与外壳的边界
+
+| 关注点 | 归属 |
+| --- | --- |
+| 窗口几何 / 托盘 / 单实例 / 文件关联 | `desktopMain/shell/`（见 windows-desktop-shell.md） |
+| 菜单栏与快捷键的菜单项 | `desktopMain/main.kt` |
+| 三栏布局与面板状态 | `commonMain/ui/desktop/` |
+| 数据读写 | `NoteRepository` / `WikiRepository`（与移动端同一套） |
+
+## 4. 数据流
+
+```
+点击列表行 ──▶ selectedNoteId/selectedPage ──▶ DesktopNotesDetail / DesktopWikiPagePane
+                                              └─ repository.get(...)（桌面实现带缓存）
+
+侧栏标签 ──▶ tagFilter ──▶ DesktopListPane 过滤 ──▶ 只影响列表，不改选中项
+侧栏知识网络 ──▶ selectedTopic ──▶ 文档列表过滤 ──▶ 图谱/3D 入口带上 topicId
+
+Ctrl+N / 菜单「新建笔记」 ──▶ AppCommand.NewNote ──▶ App 忽略（桌面）→
+     工作区 composerKey++、draft=null、selectedNoteId=null ──▶ 空白编辑器
+
+拖入 .md ──▶ 外壳解析 ──▶ DraftRequests.emit ──▶ 工作区 section=Notes、draft=草稿、composerKey++
+```
+
+## 5. 边界与已知取舍
+
+- **不做多窗口**：一个窗口承载三栏；分屏请用系统贴靠。
+- **不做面板宽度拖拽**：固定 228 / 344 / 272dp 与自适应详情，宽度记忆留待后续。
+- **折叠侧栏不持久化**：重启回到展开态（避免用户误折叠后找不到导航）。
+- **信息栏默认关闭**：首次进入优先把宽度给详情；`Ctrl+I` 或 ⓘ 打开。
+- **两套 UI 并存**：`isDesktopPlatform` 是唯一开关；不要在两个分支里复制业务逻辑，数据与命令必须共用。
+- **绘图注意**：`DesktopIconButton` 的 `modifier` 参数用于在列表头 / 详情右上角定位；
+  覆盖层与内容要按「后绘制在上」的顺序摆放。
+
+## 6. 验证
+
+| 项 | 结果 |
+| --- | --- |
+| `:composeApp:compileKotlinDesktop` | BUILD SUCCESSFUL |
+| `:composeApp:desktopTest` | 29 个测试类，**208 tests / 0 failures** |
+| Windows 实机（1280×900） | 三栏渲染正常；自动选中最新笔记；点 ⓘ / `Ctrl+I` 开关信息栏；点「百科」切列表与文档正文（表格、引用来源、被引用）；状态栏显示「已保存 · 61 字 · Ctrl+S 保存」 |
+| 截图 | `docs/screenshots/desktop-workspace-notes.png`、`desktop-workspace-wiki-page.png`、`desktop-workspace-inspector.png` |
+
+## 7. 后续
+
+1. 面板宽度拖拽 + 持久化（`DesktopPrefs` 已有节点，可直接加键）。
+2. 多标签页 / 多窗口。
+3. 列表虚拟化在万级笔记下的表现（当前 `LazyColumn` 已够用，待压测）。

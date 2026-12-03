@@ -126,6 +126,9 @@ TopicRepository（interface，commonMain/domain）
   关闭策略 `ClosePolicy`、几何 `WindowGeometry` + `DesktopPrefs`、拖拽 `DropFiles`、`.md` 导入 `MarkdownImport`、关联 `FileAssociationRegistrar`、
   协议 `ControlProtocol`、关闭对话框 `CloseRequestDialog`）。外壳 → 共享 UI 的唯一通道是 `ShellBridge`（`DraftRequests` 投递草稿、`Notices` 投递提示），
   托盘菜单复用 `AppCommands`，所以 `commonMain` 只有 `expect val isDesktopPlatform` 一处新增。
+- **桌面三栏工作区**：`commonMain/ui/desktop/`（`DesktopWorkspace` + `DesktopWorkspacePanes` + `DesktopNoteEditor`）在 `isDesktopPlatform` 时**整体替换** Navigator，
+  呈现「左导航 228dp / 中列表 344dp / 右详情自适应 / 信息栏 272dp（可开关）」；手机端仍走 `Screen` + `Navigator` + 底部 Tab，两条路径共用仓储与 `AppCommands`。
+  草稿通道复用 `DraftRequests`（replay=1），`App` 在桌面分支直接 return，避免双重消费。
 - **线程模型（桌面）**：AWT / Compose 主线程（EDT）只做 UI 与窗口状态；`SingleInstance` 的 accept 线程只解析请求，窗口动作统一交回 EDT 执行；
   文件读取与 `reg.exe` / `reg export` 在调用线程同步执行但都有超时（单文件 8 MB 上限，`reg` 8 s、`ie4uinit` 3 s）；`quitApp()` 用 `AtomicBoolean` 守门，只会执行一次。
 
