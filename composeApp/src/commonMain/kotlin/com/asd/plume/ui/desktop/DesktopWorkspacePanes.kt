@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.asd.plume.di.AppContainer
 import com.asd.plume.domain.Note
@@ -373,12 +374,13 @@ internal fun DesktopInspector(
     pageCount: Int,
     edgeCount: Int,
     topics: List<Topic>,
+    width: Dp,
     onToggle: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(
         modifier = Modifier
-            .width(272.dp)
+            .width(width)
             .fillMaxHeight()
             .background(scheme.surfaceContainerLow)
             .padding(Spacing.md)

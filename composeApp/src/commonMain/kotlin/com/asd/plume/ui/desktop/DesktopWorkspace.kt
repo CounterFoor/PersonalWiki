@@ -2,6 +2,10 @@ package com.asd.plume.ui.desktop
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +37,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -78,6 +86,7 @@ fun DesktopWorkspace(
     val graph by container.wikiRepository.observeGraph().collectAsState()
     val topics by container.topicRepository.observeTopics().collectAsState(initial = emptyList())
 
+    var paneWidths by remember { mutableStateOf(loadDesktopPaneWidths()) }
     var section by remember { mutableStateOf(DesktopSectionView.Notes) }
     var sidebarOpen by remember { mutableStateOf(true) }
     var inspectorOpen by remember { mutableStateOf(false) }
@@ -192,13 +201,16 @@ fun DesktopWorkspace(
                     draft = null
                     composerKey += 1
                 },
-                onCollapse = { sidebarOpen = false }
+                onCollapse = { sidebarOpen = false },
+                width = paneWidths.sidebar
             )
-            VerticalRule()
+            ResizeHandle(onDelta = { delta ->
+                paneWidths = paneWidths.copy(sidebar = paneWidths.sidebar + delta).clamped()
+            }, onDragEnd = { saveDesktopPaneWidths(paneWidths) })
         }
 
         if (section != DesktopSectionView.Settings) {
-            Column(modifier = Modifier.width(344.dp).fillMaxHeight()) {
+            Column(modifier = Modifier.width(paneWidths.list).fillMaxHeight()) {
                 DesktopListPane(
                     section = section,
                     notes = notes,
@@ -230,7 +242,9 @@ fun DesktopWorkspace(
                     onToggleInspector = { inspectorOpen = !inspectorOpen }
                 )
             }
-            VerticalRule()
+            ResizeHandle(onDelta = { delta ->
+                paneWidths = paneWidths.copy(list = paneWidths.list + delta).clamped()
+            }, onDragEnd = { saveDesktopPaneWidths(paneWidths) })
         }
 
         Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
@@ -272,7 +286,9 @@ fun DesktopWorkspace(
         }
 
         if (inspectorOpen && section != DesktopSectionView.Settings) {
-            VerticalRule()
+            ResizeHandle(onDelta = { delta ->
+                paneWidths = paneWidths.copy(inspector = paneWidths.inspector - delta).clamped()
+            }, onDragEnd = { saveDesktopPaneWidths(paneWidths) })
             DesktopInspector(
                 section = section,
                 note = notes.firstOrNull { it.id == selectedNoteId },
@@ -280,9 +296,54 @@ fun DesktopWorkspace(
                 pageCount = pages.size,
                 edgeCount = graph.edges.size,
                 topics = topics,
+                width = paneWidths.inspector,
                 onToggle = { inspectorOpen = false }
             )
         }
+    }
+}
+
+/**
+ * 可拖拽的分栏手柄：视觉上是 1dp 线，命中区 7dp，方便鼠标抓住。
+ *
+ * - 悬停时线变主色，给出「这里能拖」的提示（桌面端没有触屏的按下反馈）。
+ * - 每个拖动结束才写偏好，避免拖动过程里频繁 flush。
+ */
+@Composable
+private fun ResizeHandle(onDelta: (Dp) -> Unit, onDragEnd: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val density = LocalDensity.current
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    // pointerInput 的 key 只有 density：拖拽期间 UI 重组不会重建手势块，
+    // 所以回调必须经过 rememberUpdatedState，否则读到的是首次组合时旧宽度。
+    val latestDelta by rememberUpdatedState(onDelta)
+    val latestEnd by rememberUpdatedState(onDragEnd)
+    Box(
+        modifier = Modifier
+            .fillMaxHeight()
+            .width(7.dp)
+            .hoverable(interaction)
+            .pointerInput(density) {
+                detectHorizontalDragGestures(
+                    onDragEnd = { latestEnd() },
+                    onDragCancel = { latestEnd() }
+                ) { change, dragAmount ->
+                    change.consume()
+                    latestDelta(with(density) { dragAmount.toDp() })
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .width(if (hovered) 2.dp else 1.dp)
+                .background(
+                    if (hovered) scheme.primary.copy(alpha = 0.55f)
+                    else scheme.outlineVariant.copy(alpha = 0.35f)
+                )
+        )
     }
 }
 
@@ -311,12 +372,13 @@ private fun DesktopSidebar(
     onOpenLint: () -> Unit,
     onOpenOrbit: () -> Unit,
     onNewNote: () -> Unit,
-    onCollapse: () -> Unit
+    onCollapse: () -> Unit,
+    width: Dp
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(
         modifier = Modifier
-            .width(228.dp)
+            .width(width)
             .fillMaxHeight()
             .background(scheme.surfaceContainerLow)
             .padding(vertical = Spacing.md)

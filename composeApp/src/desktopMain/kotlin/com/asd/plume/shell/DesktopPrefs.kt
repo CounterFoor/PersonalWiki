@@ -24,6 +24,9 @@ object DesktopPrefs {
     const val KEY_ASSOC_PROMPT = "assoc.prompt"
     const val KEY_ASSOC_PREV_DEFAULT = "assoc.prevDefault"
     const val KEY_LAST_DIR = "open.lastDir"
+    const val KEY_PANE_SIDEBAR = "pane.sidebar"
+    const val KEY_PANE_LIST = "pane.list"
+    const val KEY_PANE_INSPECTOR = "pane.inspector"
 
     /** 测试可传入自己的节点，避免污染真实用户偏好。 */
     fun node(preferences: Preferences = Preferences.userRoot().node(NODE)): Preferences = preferences
@@ -64,4 +67,21 @@ object DesktopPrefs {
 
     fun readMaximized(preferences: Preferences = node()): Boolean =
         preferences.getBoolean(KEY_WINDOW_MAXIMIZED, false)
+
+    /**
+     * 三栏宽度：只在拖拽结束时写一次，读回时 clamp，避免脏数据把布局算塌。
+     * 0 视为「没存过」，回落到默认值。
+     */
+    fun readPaneWidths(preferences: Preferences = node()): Triple<Int, Int, Int> = Triple(
+        preferences.getInt(KEY_PANE_SIDEBAR, 0),
+        preferences.getInt(KEY_PANE_LIST, 0),
+        preferences.getInt(KEY_PANE_INSPECTOR, 0)
+    )
+
+    fun writePaneWidths(sidebar: Int, list: Int, inspector: Int, preferences: Preferences = node()) {
+        preferences.putInt(KEY_PANE_SIDEBAR, sidebar)
+        preferences.putInt(KEY_PANE_LIST, list)
+        preferences.putInt(KEY_PANE_INSPECTOR, inspector)
+        preferences.flush()
+    }
 }
