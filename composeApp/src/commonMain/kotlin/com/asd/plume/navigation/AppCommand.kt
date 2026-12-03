@@ -41,6 +41,9 @@ sealed interface AppCommand {
     /** 显示/隐藏右侧信息栏（桌面：Ctrl+I / 视图菜单）。 */
     data object ToggleInspector : AppCommand
 
+    /** 关闭当前标签页（桌面：Ctrl+W）。 */
+    data object CloseTab : AppCommand
+
     /** 打开设置（桌面：Ctrl+,）。 */
     data object OpenSettings : AppCommand
 }

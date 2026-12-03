@@ -98,7 +98,8 @@ fun App(
                     AppCommand.OpenSettings -> navigator.switchTab(Screen.Settings)
                     // ToggleInspector 只对桌面工作区有意义，由 DesktopWorkspace 自己消费；
                     // 移动端收到就忽略，避免这里再分叉一套 UI 状态。
-                    AppCommand.Save, AppCommand.Search, AppCommand.ToggleInspector -> Unit
+                    AppCommand.Save, AppCommand.Search, AppCommand.ToggleInspector,
+                    AppCommand.CloseTab -> Unit
                 }
             }
         }

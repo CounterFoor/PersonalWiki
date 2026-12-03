@@ -3,6 +3,7 @@ package com.asd.plume.ui.desktop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -19,12 +20,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,6 +62,24 @@ import com.asd.plume.ui.theme.Spacing
 import com.asd.plume.ui.wiki.WikiGraphScreen
 import com.asd.plume.ui.wiki.WikiLintScreen
 import com.asd.plume.ui.wiki.WikiOrbitScreen
+
+/** 详情区的标签页：一篇笔记 / 一篇文档 / 一篇尚未保存的草稿。 */
+private sealed interface DesktopTab {
+    val key: String
+
+    data class Note(val id: String) : DesktopTab {
+        override val key: String get() = "note:$id"
+    }
+
+    data class Page(val path: String) : DesktopTab {
+        override val key: String get() = "page:$path"
+    }
+
+    /** 草稿用 composerKey 区分，同一时刻最多一个。 */
+    data class Draft(val composerKey: Int) : DesktopTab {
+        override val key: String get() = "draft"
+    }
+}
 
 /** 桌面工具页：在内容区整屏接管，返回后回到三栏。 */
 private sealed interface DesktopTool {
@@ -95,6 +116,10 @@ fun DesktopWorkspace(
     var composerKey by remember { mutableStateOf(0) }
     var draft by remember { mutableStateOf<NoteDraft?>(null) }
 
+    // 标签页：打开过的笔记/文档都留在条上，关闭才移除（D32）。
+    var tabs by remember { mutableStateOf<List<DesktopTab>>(emptyList()) }
+    var activeTab by remember { mutableStateOf<DesktopTab?>(null) }
+
     var selectedPage by remember { mutableStateOf<String?>(null) }
     var selectedTopic by remember { mutableStateOf<String?>(null) }
     var tagFilter by remember { mutableStateOf<String?>(null) }
@@ -102,12 +127,89 @@ fun DesktopWorkspace(
 
     var tool by remember { mutableStateOf<DesktopTool?>(null) }
 
+    fun activate(tab: DesktopTab) {
+        if (tabs.none { it.key == tab.key }) tabs = tabs + tab
+        activeTab = tab
+        when (tab) {
+            is DesktopTab.Note -> {
+                section = DesktopSectionView.Notes
+                selectedNoteId = tab.id
+                selectedPage = null
+                draft = null
+            }
+
+            is DesktopTab.Page -> {
+                section = DesktopSectionView.Wiki
+                selectedPage = tab.path
+            }
+
+            is DesktopTab.Draft -> {
+                section = DesktopSectionView.Notes
+                selectedNoteId = null
+                selectedPage = null
+            }
+        }
+    }
+
+    fun openNote(id: String) = activate(DesktopTab.Note(id))
+
+    fun openPage(path: String) = activate(DesktopTab.Page(path))
+
+    fun openDraft(incoming: NoteDraft) {
+        composerKey += 1
+        draft = incoming
+        activate(DesktopTab.Draft(composerKey))
+    }
+
+    fun startNewNote() {
+        composerKey += 1
+        draft = null
+        activate(DesktopTab.Draft(composerKey))
+    }
+
+    fun closeTab(tab: DesktopTab) {
+        val remaining = tabs.filterNot { it.key == tab.key }
+        tabs = remaining
+        if (activeTab?.key != tab.key) return
+        val next = remaining.lastOrNull()
+        activeTab = next
+        when (next) {
+            null -> {
+                selectedNoteId = null
+                selectedPage = null
+                draft = null
+            }
+
+            is DesktopTab.Note -> {
+                section = DesktopSectionView.Notes
+                selectedNoteId = next.id
+                selectedPage = null
+                draft = null
+            }
+
+            is DesktopTab.Page -> {
+                section = DesktopSectionView.Wiki
+                selectedPage = next.path
+            }
+
+            is DesktopTab.Draft -> {
+                selectedNoteId = null
+                selectedPage = null
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
         AppCommands.commands.collect { command ->
             when (command) {
                 AppCommand.ToggleInspector -> {
                     inspectorOpen = !inspectorOpen
                 }
+
+                AppCommand.NewNote -> startNewNote()
+
+                AppCommand.CloseTab -> activeTab?.let { closeTab(it) }
+
                 else -> Unit
             }
         }
@@ -118,7 +220,7 @@ fun DesktopWorkspace(
     LaunchedEffect(notes) {
         if (!autoSelected && selectedNoteId == null && draft == null && section == DesktopSectionView.Notes) {
             notes.firstOrNull()?.let {
-                selectedNoteId = it.id
+                openNote(it.id)
                 autoSelected = true
             }
         }
@@ -128,12 +230,7 @@ fun DesktopWorkspace(
         DraftRequests.requests.collect { drafts ->
             if (drafts.isEmpty()) return@collect
             DraftRequests.consume()
-            drafts.firstOrNull()?.let { incoming ->
-                section = DesktopSectionView.Notes
-                selectedNoteId = null
-                composerKey += 1
-                draft = incoming
-            }
+            drafts.firstOrNull()?.let { incoming -> openDraft(incoming) }
         }
     }
 
@@ -145,8 +242,7 @@ fun DesktopWorkspace(
                     repository = container.wikiRepository,
                     onBack = { tool = null },
                     onOpenPage = { path ->
-                        section = DesktopSectionView.Wiki
-                        selectedPage = path
+                        openPage(path)
                         tool = null
                     }
                 )
@@ -155,8 +251,7 @@ fun DesktopWorkspace(
                     repository = container.wikiRepository,
                     onBack = { tool = null },
                     onOpenPage = { path ->
-                        section = DesktopSectionView.Wiki
-                        selectedPage = path
+                        openPage(path)
                         tool = null
                     }
                 )
@@ -167,8 +262,7 @@ fun DesktopWorkspace(
                     topicId = current.topicId,
                     onBack = { tool = null },
                     onOpenPage = { path ->
-                        section = DesktopSectionView.Wiki
-                        selectedPage = path
+                        openPage(path)
                         tool = null
                     }
                 )
@@ -195,12 +289,7 @@ fun DesktopWorkspace(
                 onOpenGraph = { tool = DesktopTool.Graph },
                 onOpenLint = { tool = DesktopTool.Lint },
                 onOpenOrbit = { tool = DesktopTool.Orbit(selectedTopic) },
-                onNewNote = {
-                    section = DesktopSectionView.Notes
-                    selectedNoteId = null
-                    draft = null
-                    composerKey += 1
-                },
+                onNewNote = { startNewNote() },
                 onCollapse = { sidebarOpen = false },
                 width = paneWidths.sidebar
             )
@@ -223,21 +312,9 @@ fun DesktopWorkspace(
                     search = search,
                     onSearch = { search = it },
                     onOpenSidebar = { sidebarOpen = true },
-                    onPickNote = { note ->
-                        section = DesktopSectionView.Notes
-                        selectedNoteId = note.id
-                        draft = null
-                    },
-                    onPickPage = { page ->
-                        section = DesktopSectionView.Wiki
-                        selectedPage = page.path
-                    },
-                    onNewNote = {
-                        section = DesktopSectionView.Notes
-                        selectedNoteId = null
-                        draft = null
-                        composerKey += 1
-                    },
+                    onPickNote = { note -> openNote(note.id) },
+                    onPickPage = { page -> openPage(page.path) },
+                    onNewNote = { startNewNote() },
                     onClearFilters = { selectedTopic = null; tagFilter = null; search = "" },
                     onToggleInspector = { inspectorOpen = !inspectorOpen }
                 )
@@ -247,21 +324,40 @@ fun DesktopWorkspace(
             }, onDragEnd = { saveDesktopPaneWidths(paneWidths) })
         }
 
-        Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+        Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+            DesktopTabStrip(
+                tabs = tabs,
+                activeTab = activeTab,
+                titleOf = { tab ->
+                    when (tab) {
+                        is DesktopTab.Note -> notes.firstOrNull { it.id == tab.id }?.title ?: "笔记"
+                        is DesktopTab.Page -> pages.firstOrNull { it.path == tab.path }?.title ?: "文档"
+                        is DesktopTab.Draft -> draft?.title?.takeIf { it.isNotBlank() } ?: "新笔记"
+                    }
+                },
+                onActivate = { tab -> if (tab.key != activeTab?.key) activate(tab) },
+                onClose = { tab -> closeTab(tab) }
+            )
+
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when (section) {
                 DesktopSectionView.Notes -> DesktopNotesDetail(
                     container = container,
                     selectedNoteId = selectedNoteId,
                     draft = draft,
                     composerKey = composerKey,
-                    onSaved = { id -> selectedNoteId = id },
-                    onDeleted = { selectedNoteId = null; composerKey += 1 },
-                    onDraftConsumed = { draft = null },
-                    onNewNote = {
-                        selectedNoteId = null
+                    onSaved = { id ->
+                        selectedNoteId = id
                         draft = null
-                        composerKey += 1
-                    }
+                        tabs = tabs.map { if (it is DesktopTab.Draft) DesktopTab.Note(id) else it }
+                        activeTab = DesktopTab.Note(id)
+                    },
+                    onDeleted = {
+                        val tab = activeTab
+                        if (tab != null) closeTab(tab) else { selectedNoteId = null; composerKey += 1 }
+                    },
+                    onDraftConsumed = { draft = null },
+                    onNewNote = { startNewNote() }
                 )
 
                 DesktopSectionView.Wiki -> {
@@ -282,6 +378,7 @@ fun DesktopWorkspace(
                 }
 
                 DesktopSectionView.Settings -> DesktopSettingsPane(container)
+            }
             }
         }
 
@@ -559,5 +656,68 @@ private fun SidebarAction(icon: AppIconKind, label: String, onClick: () -> Unit)
         AppIcon(kind = icon, size = 15.dp, tint = scheme.onSurfaceVariant)
         Spacer(modifier = Modifier.width(Spacing.sm))
         Text(text = label, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface)
+    }
+}
+
+/**
+ * 详情区的标签条：打开过的笔记/文档留在条上，点一下切回，× 关闭。
+ *
+ * 桌面编辑器的习惯是「先开着，回头再切」；所以标签只在显式关闭、删除笔记或窗口关闭时移除。
+ */
+@Composable
+private fun DesktopTabStrip(
+    tabs: List<DesktopTab>,
+    activeTab: DesktopTab?,
+    titleOf: (DesktopTab) -> String,
+    onActivate: (DesktopTab) -> Unit,
+    onClose: (DesktopTab) -> Unit
+) {
+    if (tabs.isEmpty()) return
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(38.dp)
+            .background(scheme.surfaceVariant.copy(alpha = 0.45f))
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+    ) {
+        tabs.forEach { tab ->
+            val active = tab.key == activeTab?.key
+            Surface(
+                shape = RoundedCornerShape(Radius.sm),
+                color = if (active) scheme.primaryContainer else Color.Transparent,
+                tonalElevation = if (active) 1.dp else 0.dp,
+                modifier = Modifier
+                    .height(28.dp)
+                    .clip(RoundedCornerShape(Radius.sm))
+                    .clickable { onActivate(tab) }
+            ) {
+                Row(
+                    modifier = Modifier.padding(start = Spacing.sm, end = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = titleOf(tab),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (active) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 160.dp)
+                    )
+                    AppIcon(
+                        kind = AppIconKind.Close,
+                        size = 14.dp,
+                        tint = if (active) scheme.onPrimaryContainer.copy(alpha = 0.75f) else scheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .clickable { onClose(tab) }
+                            .padding(3.dp)
+                    )
+                }
+            }
+        }
     }
 }

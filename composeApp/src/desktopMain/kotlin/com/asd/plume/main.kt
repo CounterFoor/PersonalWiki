@@ -173,6 +173,11 @@ fun main(args: Array<String>) {
                             true
                         }
 
+                        event.isCtrlPressed && event.key == Key.W -> {
+                            AppCommands.send(AppCommand.CloseTab)
+                            true
+                        }
+
                         else -> false
                     }
                 }
@@ -230,6 +235,9 @@ fun main(args: Array<String>) {
                     }
                     Item("保存", shortcut = KeyShortcut(Key.S, ctrl = true)) {
                         AppCommands.send(AppCommand.Save)
+                    }
+                    Item("关闭标签页", shortcut = KeyShortcut(Key.W, ctrl = true)) {
+                        AppCommands.send(AppCommand.CloseTab)
                     }
                     Separator()
                     Item("设置", shortcut = KeyShortcut(Key.Comma, ctrl = true)) {
