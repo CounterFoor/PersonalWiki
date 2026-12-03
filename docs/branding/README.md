@@ -38,7 +38,26 @@
 | SQLDelight 数据库类 / 包 | `PlumeDb` / `com.asd.plume.db` |
 | 主题 Composable | `PlumeTheme` |
 
-改动涉及 8 个 Kotlin 源集目录搬迁（`com/asd/plume` → `com/asd/plume`）、SQLDelight `.sq` 目录搬迁、Android/HarmonyOS/iOS 的清单与工程文件，脚本见 `.tools/rename.js`（一次性，未入库）。
+> **仓库名说明**：GitHub 仓库目前仍叫 `PersonalWiki`（建仓时的项目名），代码里已经不再出现这个名字；
+> 开源前可在 GitHub 设置里把仓库改名为 `Plume`（旧地址会 302 到新地址），这一步不影响代码与构建。
+
+### 统一更名记录（羽记 · Plume 之前叫 PersonalWiki）
+
+项目早期的工作名是 `PersonalWiki`，代码、资源与文档已全部改为 `Plume` / `羽记`，包括：
+
+| 位置 | 旧 | 新 |
+| --- | --- | --- |
+| Kotlin 包 / namespace | `com.personalwiki` | `com.asd.plume` |
+| 应用名（Android `app_name` / 鸿蒙中文名 / iOS 显示名） | PersonalWiki | 羽记（英文 Plume） |
+| 桌面窗口标题 | PersonalWiki | 羽记 · 本地优先的个人知识库 |
+| SQLDelight 数据库类 | `PersonalWikiDb` | `PlumeDb` |
+| 数据库文件 | `personalwiki.db` | `plume.db`（桌面 `%APPDATA%\ASD\Plume\plume.db`） |
+| 主题 Composable | `PersonalWikiTheme` | `PlumeTheme` |
+| 启动环境变量 | `PERSONALWIKI_START` | `PLUME_START` |
+
+改名时一次性搬迁了 8 个 Kotlin 源集目录、SQLDelight `.sq` 目录以及 Android / HarmonyOS / iOS 的清单与工程文件，
+脚本见 `.tools/rename.js`（一次性，未入库）。旧数据目录 `~/.plume` 与旧库文件名在桌面首次启动时自动迁移，见
+[windows-desktop.md](../features/windows-desktop.md)。
 
 ## 三、图标
 
