@@ -569,6 +569,13 @@ fileAssociation(
 *实现*：`DesktopWorkspace.kt` 的 `DesktopTab { Note(id) / Page(path) / Draft(composerKey) }`；打开列表项 `activate()` 一次，重复打开只切不新增；`×` 或 `Ctrl+W` 关闭，关闭当前项时回落到最后一个；保存草稿后把 `Draft` 标签原位换成 `Note(id)`；删除笔记时关掉对应标签。
 *取舍*：标签不持久化（重启回到「自动选中最新笔记」）；标签上限未设——超过一屏可横向滚动。
 
+**D33 多窗口：选「主窗口 + 若干附加窗口，每个窗口一条命令总线」，否「进程级单总线」或「每窗口一条菜单栏」。**
+
+*实现*：`main.kt` 的 `DesktopWindowSession(id, bus, primary)` 列表用 `remember { mutableStateOf(listOf(primary)) }` 持有（**必须用稳定的状态持有对象**：早期写成 `var sessions by remember { mutableStateOf(...) }`，菜单/effect 里捕获的是旧 delegate，写进去的窗口会在下一次组合被丢掉）；每个窗口 `Window(onKeyEvent = { handleWindowKeyEvent(it, session.bus) })`，`App(commands = session.bus.commands, handleExternalDrafts = session.primary)`；原生 `MenuBar` 只挂主窗口，附加窗口关闭即销毁。
+*取舍*：进程级单总线会让一次 `Ctrl+N` 在每个窗口各开一份草稿；每窗口一条菜单栏又要额外做「只发给焦点窗口」的分发，而附加窗口的键盘已由 `onKeyEvent` 覆盖，菜单只在主窗口反而更简单。
+*代价*：多窗口共享同一个 `AppContainer`（同一条 SQLite 连接），`DesktopShell` 只跟踪主窗口的几何与关闭三态；附加窗口的位置不持久化。
+
+
 ---
 
 ## 6. 状态与存储

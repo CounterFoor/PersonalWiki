@@ -100,6 +100,7 @@ WIX_PATH="<任一已存在目录>" ./gradlew.bat :composeApp:createDistributable
 
 - **三栏**：导航 / 列表 / 详情，三条分隔线都可拖动并记住宽度（`Ctrl+I` 开关右侧信息栏）。
 - **标签页**：打开过的笔记或文档留在标签条上，`Ctrl+W` 关闭当前标签。
+- **多窗口**：`Ctrl+Shift+N` 再开一个窗口看同一份数据；原生菜单栏只在主窗口，每个窗口有各自的标签与快捷键。
 - **数据目录**：`%APPDATA%\ASD\Plume`（老的 `~/.plume` 会在首次启动时自动迁移）。
 - **关闭按钮**：可选「询问 / 最小化到托盘 / 退出」，按用户记住。
 - **`.md` 关联**：`scripts\associate-windows.cmd /status | /dry-run | /y` 登记，`scripts\unassociate-windows.cmd`

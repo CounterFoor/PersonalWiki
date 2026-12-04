@@ -104,6 +104,7 @@ WIX_PATH="<any existing directory>" ./gradlew.bat :composeApp:createDistributabl
 - **Three-pane workspace**: navigation rail, list, detail — all three dividers are draggable and their
   widths are remembered (`Ctrl+I` toggles the inspector).
 - **Tabs**: every opened note or wiki page stays in the tab strip (`Ctrl+W` closes the active one).
+- **Windows**: `Ctrl+Shift+N` opens a second window on the same library; the native menu bar lives on the main window, every window keeps its own tabs and shortcuts.
 - **Data**: `%APPDATA%\ASD\Plume` (an older `~/.plume` directory is migrated on first start).
 - **Close button**: ask / minimize to tray / quit, remembered per user.
 - **`.md` association**: `scripts\associate-windows.cmd /status | /dry-run | /y`, rollback with
