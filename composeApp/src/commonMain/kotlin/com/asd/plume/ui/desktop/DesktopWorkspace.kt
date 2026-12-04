@@ -59,6 +59,7 @@ import com.asd.plume.ui.components.AppIcon
 import com.asd.plume.ui.components.AppIconKind
 import com.asd.plume.ui.theme.Radius
 import com.asd.plume.ui.theme.Spacing
+import kotlinx.coroutines.flow.SharedFlow
 import com.asd.plume.ui.wiki.WikiGraphScreen
 import com.asd.plume.ui.wiki.WikiLintScreen
 import com.asd.plume.ui.wiki.WikiOrbitScreen
@@ -99,7 +100,9 @@ private sealed interface DesktopTool {
 @Composable
 fun DesktopWorkspace(
     container: AppContainer,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    commands: SharedFlow<AppCommand> = AppCommands.commands,
+    handleExternalDrafts: Boolean = true
 ) {
     val scheme = MaterialTheme.colorScheme
     val notes by container.noteRepository.observeNotes().collectAsState(initial = emptyList())
@@ -199,8 +202,8 @@ fun DesktopWorkspace(
         }
     }
 
-    LaunchedEffect(Unit) {
-        AppCommands.commands.collect { command ->
+    LaunchedEffect(commands) {
+        commands.collect { command ->
             when (command) {
                 AppCommand.ToggleInspector -> {
                     inspectorOpen = !inspectorOpen
@@ -226,7 +229,8 @@ fun DesktopWorkspace(
         }
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(handleExternalDrafts) {
+        if (!handleExternalDrafts) return@LaunchedEffect
         DraftRequests.requests.collect { drafts ->
             if (drafts.isEmpty()) return@collect
             DraftRequests.consume()

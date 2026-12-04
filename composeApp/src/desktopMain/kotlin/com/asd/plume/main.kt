@@ -1,13 +1,20 @@
 package com.asd.plume
 
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.KeyShortcut
 import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.painterResource
@@ -21,6 +28,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.asd.plume.data.createDesktopShellContainer
 import com.asd.plume.navigation.AppCommand
+import com.asd.plume.navigation.AppCommandBus
 import com.asd.plume.navigation.AppCommands
 import com.asd.plume.navigation.DraftRequests
 import com.asd.plume.navigation.NoteDraft
@@ -129,172 +137,216 @@ fun main(args: Array<String>) {
 
         val startupWindowInfo = remember { startupWindow() }
         val startScreen = remember { startup.start ?: desktopStartScreen() }
-        val windowState = rememberWindowState(
-            placement = if (startupWindowInfo.maximized) WindowPlacement.Maximized else WindowPlacement.Floating,
-            size = startupWindowInfo.size,
-            position = startupWindowInfo.position
-        )
 
-        Window(
-            onCloseRequest = { shell.onCloseRequest() },
-            title = APP_TITLE,
-            icon = painterResource("icon.png"),
-            state = windowState,
-            onKeyEvent = { event ->
-                if (event.type != KeyEventType.KeyDown) {
-                    false
-                } else {
-                    // 菜单栏加速键之外再兜一层：焦点在输入框里时（例如 Ctrl+F 之后），
-                    // AWT 菜单加速键可能被 Compose 的文本框吃掉，这里保证导航键始终可用。
-                    when {
-                        event.key == Key.Escape ||
-                            (event.isAltPressed && event.key == Key.DirectionLeft) -> {
-                            AppCommands.send(AppCommand.Back)
-                            true
-                        }
-
-                        event.isCtrlPressed && event.key == Key.One -> {
-                            AppCommands.send(AppCommand.OpenNotes)
-                            true
-                        }
-
-                        event.isCtrlPressed && event.key == Key.Two -> {
-                            AppCommands.send(AppCommand.OpenWiki)
-                            true
-                        }
-
-                        event.isCtrlPressed && event.key == Key.Comma -> {
-                            AppCommands.send(AppCommand.OpenSettings)
-                            true
-                        }
-
-                        event.isCtrlPressed && event.key == Key.I -> {
-                            AppCommands.send(AppCommand.ToggleInspector)
-                            true
-                        }
-
-                        event.isCtrlPressed && event.key == Key.W -> {
-                            AppCommands.send(AppCommand.CloseTab)
-                            true
-                        }
-
-                        else -> false
-                    }
-                }
-            }
-        ) {
-            LaunchedEffect(Unit) {
-                // 最小尺寸按缩放换算（D23）：380×560 是 100% 缩放下的物理像素；
-                // 窗口被拖到另一块 DPI 不同的屏幕后要重算一次，否则 150% 下内容会挤爆。
-                fun applyMinimumSize() {
-                    val scale = window.graphicsConfiguration
-                        ?.defaultTransform?.scaleX?.toFloat() ?: 1f
-                    val min = WindowGeometry.minSizeFor(scale)
-                    val wanted = Dimension(min.width, min.height)
-                    if (window.minimumSize != wanted) window.minimumSize = wanted
-                }
-
-                applyMinimumSize()
-                window.addComponentListener(object : java.awt.event.ComponentAdapter() {
-                    override fun componentMoved(e: java.awt.event.ComponentEvent) {
-                        applyMinimumSize()
-                    }
-
-                    override fun componentResized(e: java.awt.event.ComponentEvent) {
-                        applyMinimumSize()
-                    }
-                })
-                shell.attachWindow(window)
-
-                // 拖拽 .md 打开（D27）：AWT DropTarget 能拿到真实文件路径，与单实例 OPEN 共用
-                // shell 的待打开通道，这里不重复解析 Markdown。
-                window.dropTarget = java.awt.dnd.DropTarget(
-                    window,
-                    java.awt.dnd.DnDConstants.ACTION_COPY,
-                    object : java.awt.dnd.DropTargetAdapter() {
-                        override fun drop(event: java.awt.dnd.DropTargetDropEvent) {
-                            val files = runCatching {
-                                @Suppress("UNCHECKED_CAST")
-                                event.transferable.getTransferData(
-                                    java.awt.datatransfer.DataFlavor.javaFileListFlavor
-                                ) as? List<java.io.File>
-                            }.getOrNull().orEmpty()
-                            if (files.isNotEmpty()) {
-                                shell.receiveDroppedPaths(files.map { it.absolutePath })
-                            }
-                        }
-                    },
-                    true
-                )
-            }
-
-            MenuBar {
-                Menu("文件", mnemonic = 'F') {
-                    Item("新建笔记", shortcut = KeyShortcut(Key.N, ctrl = true)) {
-                        AppCommands.send(AppCommand.NewNote)
-                    }
-                    Item("保存", shortcut = KeyShortcut(Key.S, ctrl = true)) {
-                        AppCommands.send(AppCommand.Save)
-                    }
-                    Item("关闭标签页", shortcut = KeyShortcut(Key.W, ctrl = true)) {
-                        AppCommands.send(AppCommand.CloseTab)
-                    }
-                    Separator()
-                    Item("设置", shortcut = KeyShortcut(Key.Comma, ctrl = true)) {
-                        AppCommands.send(AppCommand.OpenSettings)
-                    }
-                    Item("打开数据目录", shortcut = KeyShortcut(Key.D, ctrl = true, shift = true)) {
-                        shell.openDataFolder()
-                    }
-                    Separator()
-                    Item("退出", shortcut = KeyShortcut(Key.Q, ctrl = true)) { shell.quitApp() }
-                }
-                Menu("编辑", mnemonic = 'E') {
-                    Item("搜索", shortcut = KeyShortcut(Key.F, ctrl = true)) {
-                        AppCommands.send(AppCommand.Search)
-                    }
-                    Item("返回到上一页", shortcut = KeyShortcut(Key.DirectionLeft, alt = true)) {
-                        AppCommands.send(AppCommand.Back)
-                    }
-                }
-                Menu("视图", mnemonic = 'V') {
-                    Item("笔记", shortcut = KeyShortcut(Key.One, ctrl = true)) {
-                        AppCommands.send(AppCommand.OpenNotes)
-                    }
-                    Item("百科", shortcut = KeyShortcut(Key.Two, ctrl = true)) {
-                        AppCommands.send(AppCommand.OpenWiki)
-                    }
-
-                    Separator()
-                    Item("信息栏", shortcut = KeyShortcut(Key.I, ctrl = true)) {
-                        AppCommands.send(AppCommand.ToggleInspector)
-                    }
-                }
-                Menu("帮助", mnemonic = 'H') {
-                    Item("数据存放在哪里", shortcut = KeyShortcut(Key.D, ctrl = true, shift = true)) {
-                        shell.openDataFolder()
-                    }
-                }
-            }
-
-            App(container.app, startScreen)
-
-            CloseRequestDialog(
-                visible = shell.showCloseDialog,
-                rememberChoice = shell.rememberCloseChoice,
-                onRememberChange = { shell.rememberCloseChoice = it },
-                onMinimize = { shell.chooseMinimize() },
-                onQuit = { shell.chooseQuit() },
-                onDismiss = { shell.dismissCloseDialog() }
+        // 多窗口（D33）：主窗口承担托盘、关闭三态与几何保存；附加窗口共享同一个
+        // AppContainer（同一条 SQLite 连接，写入立刻在两边可见），但各自持有独立的
+        // 命令总线——否则按一次 Ctrl+N，两个窗口会各开一个草稿。
+        val primarySession = remember { DesktopWindowSession(id = 1, bus = AppCommandBus(), primary = true) }
+        // 首帧就必须有一个窗口：先入列再组合，避免「零窗口」的 Application 被 AWT 判成无事可做。
+        val sessionsState = remember { mutableStateOf(listOf(primarySession)) }
+        var nextWindowId by remember { mutableStateOf(2) }
+        val openNewWindow: () -> Unit = {
+            sessionsState.value = sessionsState.value + DesktopWindowSession(
+                id = nextWindowId++,
+                bus = AppCommandBus(),
+                primary = false
             )
         }
+
+        LaunchedEffect(primarySession) {
+            primarySession.bus.commands.collect { command ->
+                if (command == AppCommand.NewWindow) openNewWindow()
+            }
+        }
+
+        sessionsState.value.forEach { session ->
+            // 用全限定名，避免与 `androidx.compose.ui.input.key.key` 扩展属性撞名。
+            androidx.compose.runtime.key(session.id) {
+                val windowState = rememberWindowState(
+                    placement = if (session.primary && startupWindowInfo.maximized) {
+                        WindowPlacement.Maximized
+                    } else {
+                        WindowPlacement.Floating
+                    },
+                    size = if (session.primary) startupWindowInfo.size else DpSize(1080.dp, 800.dp),
+                    position = if (session.primary) {
+                        startupWindowInfo.position
+                    } else {
+                        WindowPosition(Alignment.Center)
+                    }
+                )
+
+                Window(
+                    onCloseRequest = {
+                        // 主窗口交给外壳判断「问 / 最小化 / 退出」；附加窗口关掉就销毁。
+                        if (session.primary) shell.onCloseRequest() else sessionsState.value = sessionsState.value.filterNot { it.id == session.id }
+                    },
+                    title = APP_TITLE,
+                    icon = painterResource("icon.png"),
+                    state = windowState,
+                    onKeyEvent = { event -> handleWindowKeyEvent(event, session.bus) }
+                ) {
+                    if (session.primary) {
+                        LaunchedEffect(Unit) {
+                            // 最小尺寸按缩放换算（D23）：380×560 是 100% 缩放下的物理像素；
+                            // 窗口被拖到另一块 DPI 不同的屏幕后要重算一次，否则 150% 下内容会挤爆。
+                            fun applyMinimumSize() {
+                                val scale = window.graphicsConfiguration
+                                    ?.defaultTransform?.scaleX?.toFloat() ?: 1f
+                                val min = WindowGeometry.minSizeFor(scale)
+                                val wanted = Dimension(min.width, min.height)
+                                if (window.minimumSize != wanted) window.minimumSize = wanted
+                            }
+
+                            applyMinimumSize()
+                            window.addComponentListener(object : java.awt.event.ComponentAdapter() {
+                                override fun componentMoved(e: java.awt.event.ComponentEvent) = applyMinimumSize()
+                                override fun componentResized(e: java.awt.event.ComponentEvent) = applyMinimumSize()
+                            })
+                            shell.attachWindow(window)
+
+                            // 拖拽 .md 打开（D27）：AWT DropTarget 能拿到真实文件路径，与单实例 OPEN 共用
+                            // shell 的待打开通道，这里不重复解析 Markdown。
+                            window.dropTarget = java.awt.dnd.DropTarget(
+                                window,
+                                java.awt.dnd.DnDConstants.ACTION_COPY,
+                                object : java.awt.dnd.DropTargetAdapter() {
+                                    override fun drop(event: java.awt.dnd.DropTargetDropEvent) {
+                                        val files = runCatching {
+                                            @Suppress("UNCHECKED_CAST")
+                                            event.transferable.getTransferData(
+                                                java.awt.datatransfer.DataFlavor.javaFileListFlavor
+                                            ) as? List<java.io.File>
+                                        }.getOrNull().orEmpty()
+                                        if (files.isNotEmpty()) {
+                                            shell.receiveDroppedPaths(files.map { it.absolutePath })
+                                        }
+                                    }
+                                },
+                                true
+                            )
+                        }
+                    }
+
+                    // 原生菜单栏只挂在主窗口：附加窗口是「再开一张嘴」，共用主窗口的菜单
+                    // 会让同一条命令发给多个窗口，反而要额外做「只发给焦点窗口」的分发。
+                    if (session.primary) {
+                        MenuBar {
+                            Menu("文件", mnemonic = 'F') {
+                                Item("新建笔记", shortcut = KeyShortcut(Key.N, ctrl = true)) {
+                                    session.bus.send(AppCommand.NewNote)
+                                }
+                                Item("保存", shortcut = KeyShortcut(Key.S, ctrl = true)) {
+                                    session.bus.send(AppCommand.Save)
+                                }
+                                Item("关闭标签页", shortcut = KeyShortcut(Key.W, ctrl = true)) {
+                                    session.bus.send(AppCommand.CloseTab)
+                                }
+                                Item("新窗口", shortcut = KeyShortcut(Key.N, ctrl = true, shift = true)) {
+                                    openNewWindow()
+                                }
+                                Separator()
+                                Item("设置", shortcut = KeyShortcut(Key.Comma, ctrl = true)) {
+                                    session.bus.send(AppCommand.OpenSettings)
+                                }
+                                Item("打开数据目录", shortcut = KeyShortcut(Key.D, ctrl = true, shift = true)) {
+                                    shell.openDataFolder()
+                                }
+                                Separator()
+                                Item("退出", shortcut = KeyShortcut(Key.Q, ctrl = true)) { shell.quitApp() }
+                            }
+                            Menu("编辑", mnemonic = 'E') {
+                                Item("搜索", shortcut = KeyShortcut(Key.F, ctrl = true)) {
+                                    session.bus.send(AppCommand.Search)
+                                }
+                                Item("返回到上一页", shortcut = KeyShortcut(Key.DirectionLeft, alt = true)) {
+                                    session.bus.send(AppCommand.Back)
+                                }
+                            }
+                            Menu("视图", mnemonic = 'V') {
+                                Item("笔记", shortcut = KeyShortcut(Key.One, ctrl = true)) {
+                                    session.bus.send(AppCommand.OpenNotes)
+                                }
+                                Item("百科", shortcut = KeyShortcut(Key.Two, ctrl = true)) {
+                                    session.bus.send(AppCommand.OpenWiki)
+                                }
+                                Separator()
+                                Item("信息栏", shortcut = KeyShortcut(Key.I, ctrl = true)) {
+                                    session.bus.send(AppCommand.ToggleInspector)
+                                }
+                            }
+                            Menu("帮助", mnemonic = 'H') {
+                                Item("数据存放在哪里", shortcut = KeyShortcut(Key.D, ctrl = true, shift = true)) {
+                                    shell.openDataFolder()
+                                }
+                            }
+                        }
+                    }
+
+                    App(
+                        container = container.app,
+                        startScreen = if (session.primary) startScreen else Screen.Notes,
+                        commands = session.bus.commands,
+                        handleExternalDrafts = session.primary
+                    )
+
+                    if (session.primary) {
+                        CloseRequestDialog(
+                            visible = shell.showCloseDialog,
+                            rememberChoice = shell.rememberCloseChoice,
+                            onRememberChange = { shell.rememberCloseChoice = it },
+                            onMinimize = { shell.chooseMinimize() },
+                            onQuit = { shell.chooseQuit() },
+                            onDismiss = { shell.dismissCloseDialog() }
+                        )
+                    }
+                }
+            }
+        }
     }
+
 }
 
 /**
  * 启动阶段的 .md 导入（D19）：第一个文件直接当起始界面，其余等窗口显示后补开。
  * 读文件失败/超限/编码不识别不阻断启动，转成可读提示显示在界面上（R9）。
  */
+/** 一个桌面窗口：主窗口负责托盘与关闭三态，附加窗口各有一条命令总线（D33）。 */
+internal class DesktopWindowSession(
+    val id: Int,
+    val bus: AppCommandBus,
+    val primary: Boolean,
+)
+
+/**
+ * 窗口级快捷键兜底：焦点在输入框里时，AWT 菜单加速键可能被 Compose 吃掉，
+ * 这里保证导航/保存/标签键始终可用（菜单只挂在主窗口，附加窗口全靠这里）。
+ */
+private fun handleWindowKeyEvent(event: KeyEvent, bus: AppCommandBus): Boolean {
+    if (event.type != KeyEventType.KeyDown) return false
+    return when {
+        event.key == Key.Escape || (event.isAltPressed && event.key == Key.DirectionLeft) -> {
+            bus.send(AppCommand.Back)
+            true
+        }
+
+        event.isCtrlPressed && event.key == Key.One -> { bus.send(AppCommand.OpenNotes); true }
+        event.isCtrlPressed && event.key == Key.Two -> { bus.send(AppCommand.OpenWiki); true }
+        event.isCtrlPressed && event.key == Key.Comma -> { bus.send(AppCommand.OpenSettings); true }
+        event.isCtrlPressed && event.key == Key.I -> { bus.send(AppCommand.ToggleInspector); true }
+        event.isCtrlPressed && event.key == Key.W -> { bus.send(AppCommand.CloseTab); true }
+        event.isCtrlPressed && event.key == Key.S -> { bus.send(AppCommand.Save); true }
+        event.isCtrlPressed && event.isShiftPressed && event.key == Key.N -> {
+            bus.send(AppCommand.NewWindow)
+            true
+        }
+
+        event.isCtrlPressed && event.key == Key.N -> { bus.send(AppCommand.NewNote); true }
+        event.isCtrlPressed && event.key == Key.F -> { bus.send(AppCommand.Search); true }
+        else -> false
+    }
+}
+
 private data class StartupDrafts(
     val start: Screen.NoteEditor? = null,
     val rest: List<NoteDraft> = emptyList(),

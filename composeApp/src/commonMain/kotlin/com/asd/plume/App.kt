@@ -38,6 +38,7 @@ import com.asd.plume.navigation.AppCommands
 import com.asd.plume.navigation.BackDispatcher
 import com.asd.plume.navigation.DraftRequests
 import com.asd.plume.navigation.Navigator
+import kotlinx.coroutines.flow.SharedFlow
 import com.asd.plume.navigation.Notices
 import com.asd.plume.navigation.Screen
 import com.asd.plume.platform.SystemBarsEffect
@@ -66,7 +67,11 @@ import com.asd.plume.ui.wiki.WikiPageScreen
 @Composable
 fun App(
     container: AppContainer = rememberAppContainer(),
-    startScreen: Screen = Screen.Notes
+    startScreen: Screen = Screen.Notes,
+    /** 桌面端每个窗口一条命令总线；移动端用默认总线。 */
+    commands: SharedFlow<AppCommand> = AppCommands.commands,
+    /** 外部草稿（双击 .md / 拖拽 / 单实例转发）只投递给主窗口，避免多窗口各开一份。 */
+    handleExternalDrafts: Boolean = true
 ) {
     val themeMode by container.settings.themeMode.collectAsState()
     val darkTheme = when (themeMode) {
@@ -88,8 +93,8 @@ fun App(
 
         // 应用级命令：桌面端原生菜单栏与快捷键（Ctrl+N / Ctrl+, / Ctrl+1 …）从这里进来。
         // Save / Search 由对应屏幕自己收集，这里只负责导航类命令。
-        LaunchedEffect(navigator) {
-            AppCommands.commands.collect { command ->
+        LaunchedEffect(navigator, commands) {
+            commands.collect { command ->
                 when (command) {
                     AppCommand.Back -> navigator.pop()
                     AppCommand.NewNote -> navigator.push(Screen.NoteEditor(null))
@@ -100,6 +105,7 @@ fun App(
                     // 移动端收到就忽略，避免这里再分叉一套 UI 状态。
                     AppCommand.Save, AppCommand.Search, AppCommand.ToggleInspector,
                     AppCommand.CloseTab -> Unit
+                AppCommand.NewWindow -> Unit
                 }
             }
         }
@@ -107,8 +113,8 @@ fun App(
         // 打开通道（design D19，t3）：桌面外壳把 `--open`/双击/拖拽得到的 Markdown 读成草稿后
         // 通过 [DraftRequests] 投递过来。这里不用 AppCommands：它没有 replay，窗口刚显示时
         // 投递的命令会丢；DraftRequests 带 replay=1，首帧也能收到。
-        LaunchedEffect(navigator, isDesktopPlatform) {
-            if (isDesktopPlatform) return@LaunchedEffect
+        LaunchedEffect(navigator, isDesktopPlatform, handleExternalDrafts) {
+            if (isDesktopPlatform || !handleExternalDrafts) return@LaunchedEffect
             DraftRequests.requests.collect { drafts ->
                 if (drafts.isEmpty()) return@collect
                 DraftRequests.consume()

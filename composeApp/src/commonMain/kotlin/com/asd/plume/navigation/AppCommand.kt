@@ -44,11 +44,20 @@ sealed interface AppCommand {
     /** 关闭当前标签页（桌面：Ctrl+W）。 */
     data object CloseTab : AppCommand
 
+    /** 桌面端再开一个窗口（Ctrl+Shift+N）；移动端没有接收者。 */
+    data object NewWindow : AppCommand
+
     /** 打开设置（桌面：Ctrl+,）。 */
     data object OpenSettings : AppCommand
 }
 
-object AppCommands {
+/**
+ * 一条命令总线。
+ *
+ * 移动端只有一条（[AppCommands]）；桌面端**每个窗口一条**：窗口各自有菜单/快捷键，
+ * 若共用一条总线，`Ctrl+N` 会在所有窗口同时新建草稿（D33）。
+ */
+class AppCommandBus {
 
     private val _commands = MutableSharedFlow<AppCommand>(extraBufferCapacity = 8)
 
@@ -56,5 +65,17 @@ object AppCommands {
 
     fun send(command: AppCommand) {
         _commands.tryEmit(command)
+    }
+}
+
+/** 进程级默认总线：移动端与「不需要分窗口」的场景用它。 */
+object AppCommands {
+
+    private val bus = AppCommandBus()
+
+    val commands: SharedFlow<AppCommand> = bus.commands
+
+    fun send(command: AppCommand) {
+        bus.send(command)
     }
 }
