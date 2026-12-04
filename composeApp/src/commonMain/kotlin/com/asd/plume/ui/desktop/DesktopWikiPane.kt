@@ -1,6 +1,7 @@
 package com.asd.plume.ui.desktop
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -24,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.asd.plume.image.rememberImageStore
 import com.asd.plume.platform.ShareService
@@ -31,6 +33,7 @@ import com.asd.plume.ui.components.AppBadge
 import com.asd.plume.ui.components.AppIcon
 import com.asd.plume.ui.components.AppIconKind
 import com.asd.plume.ui.components.TagPill
+import com.asd.plume.ui.theme.DesktopMetrics
 import com.asd.plume.ui.theme.Spacing
 import com.asd.plume.ui.wiki.MarkdownBody
 import com.asd.plume.wiki.PageKind
@@ -48,6 +51,7 @@ internal fun DesktopWikiPagePane(
     repository: WikiRepository,
     path: String,
     shareService: ShareService,
+    onOpenPage: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val pages by repository.observePages().collectAsState()
@@ -81,17 +85,22 @@ internal fun DesktopWikiPagePane(
 
     Column(modifier = modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier.fillMaxWidth().height(52.dp).padding(horizontal = Spacing.xl),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(DesktopMetrics.headerHeight)
+                .padding(horizontal = Spacing.xl),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
         ) {
             AppBadge(text = page.kind.label)
-            Spacer(modifier = Modifier.width(Spacing.sm))
             Text(
-                text = page.path,
+                text = page.path.displayPath(),
                 style = MaterialTheme.typography.labelSmall,
-                color = scheme.onSurfaceVariant
+                color = scheme.onSurfaceVariant.copy(alpha = 0.85f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
-            Spacer(modifier = Modifier.weight(1f))
             DesktopIconButton(
                 kind = AppIconKind.Share,
                 onClick = {
@@ -110,102 +119,137 @@ internal fun DesktopWikiPagePane(
                 }
             )
         }
-        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.35f))
-        Column(
+        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 48.dp, vertical = Spacing.xl),
-            verticalArrangement = Arrangement.spacedBy(Spacing.lg)
         ) {
-            Text(
-                text = page.title,
-                style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold)
-            )
-            if (page.description.isNotBlank()) {
-                Text(
-                    text = page.description,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = scheme.onSurfaceVariant
-                )
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
-            ) {
-                Text(
-                    text = page.date,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = scheme.onSurfaceVariant
-                )
-                if (page.tags.isNotEmpty()) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                        page.tags.forEach { TagPill(text = "#$it") }
+            ReadingColumn(modifier = Modifier.padding(vertical = Spacing.xl)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
+                    Text(
+                        text = page.title,
+                        style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold)
+                    )
+                    if (page.description.isNotBlank()) {
+                        Text(
+                            text = page.description,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = scheme.onSurfaceVariant
+                        )
                     }
-                }
-            }
-            HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.25f))
-            MarkdownBody(
-                body = page.body,
-                modifier = Modifier.fillMaxWidth(),
-                imageStore = imageStore
-            )
-            if (citations.isNotEmpty()) {
-                DesktopSection("引用来源", citations.size)
-                citations.forEach { edge ->
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                     ) {
-                        AppBadge(text = "[${edge.label}]")
                         Text(
-                            text = edge.sourceId,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = scheme.onSurface
+                            text = page.date,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = scheme.onSurfaceVariant.copy(alpha = 0.85f)
                         )
-                        Spacer(modifier = Modifier.weight(1f))
-                        if (edge.page != null) {
-                            Text(
-                                text = "p.${edge.page}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = scheme.onSurfaceVariant
-                            )
+                        if (page.tags.isNotEmpty()) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                                page.tags.forEach { TagPill(text = "#$it") }
+                            }
                         }
                     }
-                }
-            }
-            if (backlinks.isNotEmpty()) {
-                DesktopSection("被引用", backlinks.size)
-                backlinks.forEach { edge ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        AppIcon(kind = AppIconKind.Forward, size = 12.dp, tint = scheme.primary)
-                        Spacer(modifier = Modifier.width(Spacing.xs))
-                        Text(
-                            text = sourceNames[edge.sourceId] ?: edge.sourceId,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = scheme.primary
-                        )
+                    HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.35f))
+                    MarkdownBody(
+                        body = page.body,
+                        modifier = Modifier.fillMaxWidth(),
+                        imageStore = imageStore,
+                        bodyStyle = MaterialTheme.typography.bodyLarge
+                    )
+                    if (citations.isNotEmpty()) {
+                        DesktopSection("引用来源", citations.size)
+                        citations.forEach { edge ->
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                                ) {
+                                    AppBadge(text = "[${edge.label}]")
+                                    Text(
+                                        text = edge.sourceId,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = scheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (edge.page != null) {
+                                        Text(
+                                            text = "p.${edge.page}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = scheme.onSurfaceVariant.copy(alpha = 0.75f),
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
+                                HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.35f))
+                            }
+                        }
                     }
+                    if (backlinks.isNotEmpty()) {
+                        DesktopSection("被引用", backlinks.size)
+                        backlinks.forEach { edge ->
+                            DesktopRow(
+                                onClick = { onOpenPage(edge.sourceId) },
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                    horizontal = 8.dp,
+                                    vertical = 7.dp
+                                )
+                            ) {
+                                AppIcon(
+                                    kind = AppIconKind.Forward,
+                                    size = 12.dp,
+                                    tint = scheme.primary.copy(alpha = 0.85f)
+                                )
+                                Spacer(modifier = Modifier.width(Spacing.sm))
+                                Text(
+                                    text = sourceNames[edge.sourceId] ?: edge.sourceId,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = scheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(Spacing.xxl))
                 }
             }
-            Spacer(modifier = Modifier.height(Spacing.xxl))
         }
+    }
+}
+
+/** 详情头只留路径末两段：三栏里完整路径既占宽又难扫。 */
+private fun String.displayPath(): String {
+    val parts = split('/').filter { it.isNotBlank() }
+    return when {
+        parts.isEmpty() -> this
+        parts.size <= 2 -> parts.joinToString("/")
+        else -> parts.takeLast(2).joinToString("/")
     }
 }
 
 @Composable
 private fun DesktopSection(title: String, count: Int) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
         )
         Spacer(modifier = Modifier.width(Spacing.sm))
         Text(
             text = count.toString(),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
         )
     }
 }

@@ -9,7 +9,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -40,6 +42,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -48,6 +52,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.asd.plume.di.AppContainer
 import com.asd.plume.domain.Note
 import com.asd.plume.domain.Topic
@@ -57,12 +62,14 @@ import com.asd.plume.navigation.DraftRequests
 import com.asd.plume.navigation.NoteDraft
 import com.asd.plume.ui.components.AppIcon
 import com.asd.plume.ui.components.AppIconKind
+import com.asd.plume.ui.theme.DesktopMetrics
 import com.asd.plume.ui.theme.Radius
 import com.asd.plume.ui.theme.Spacing
 import kotlinx.coroutines.flow.SharedFlow
 import com.asd.plume.ui.wiki.WikiGraphScreen
 import com.asd.plume.ui.wiki.WikiLintScreen
 import com.asd.plume.ui.wiki.WikiOrbitScreen
+import com.asd.plume.wiki.ReferenceType
 
 /** 详情区的标签页：一篇笔记 / 一篇文档 / 一篇尚未保存的草稿。 */
 private sealed interface DesktopTab {
@@ -275,7 +282,19 @@ fun DesktopWorkspace(
         return
     }
 
-    Row(modifier = modifier.fillMaxSize().background(scheme.background)) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        // 窗口变窄时先压信息栏、再压列表栏，保证正文至少 380dp：
+        // 否则标题会被挤成竖排、表格只剩一个字宽，还不如把侧栏收起来。
+        val sidebarWidth = if (sidebarOpen) paneWidths.sidebar else 0.dp
+        val inspectorVisible = inspectorOpen && section != DesktopSectionView.Settings
+        val maxInspector = (maxWidth - sidebarWidth - paneWidths.list - 440.dp)
+            .coerceAtLeast(240.dp)
+        val inspectorWidth = paneWidths.inspector.coerceAtMost(maxInspector)
+        val maxList = (maxWidth - sidebarWidth -
+            (if (inspectorVisible) inspectorWidth else 0.dp) - 440.dp).coerceAtLeast(280.dp)
+        val listWidth = paneWidths.list.coerceAtMost(maxList)
+
+        Row(modifier = Modifier.fillMaxSize().background(scheme.background)) {
         if (sidebarOpen) {
             DesktopSidebar(
                 section = section,
@@ -293,9 +312,8 @@ fun DesktopWorkspace(
                 onOpenGraph = { tool = DesktopTool.Graph },
                 onOpenLint = { tool = DesktopTool.Lint },
                 onOpenOrbit = { tool = DesktopTool.Orbit(selectedTopic) },
-                onNewNote = { startNewNote() },
                 onCollapse = { sidebarOpen = false },
-                width = paneWidths.sidebar
+                width = sidebarWidth
             )
             ResizeHandle(onDelta = { delta ->
                 paneWidths = paneWidths.copy(sidebar = paneWidths.sidebar + delta).clamped()
@@ -303,7 +321,7 @@ fun DesktopWorkspace(
         }
 
         if (section != DesktopSectionView.Settings) {
-            Column(modifier = Modifier.width(paneWidths.list).fillMaxHeight()) {
+            Column(modifier = Modifier.width(listWidth).fillMaxHeight()) {
                 DesktopListPane(
                     section = section,
                     notes = notes,
@@ -320,7 +338,8 @@ fun DesktopWorkspace(
                     onPickPage = { page -> openPage(page.path) },
                     onNewNote = { startNewNote() },
                     onClearFilters = { selectedTopic = null; tagFilter = null; search = "" },
-                    onToggleInspector = { inspectorOpen = !inspectorOpen }
+                    onToggleInspector = { inspectorOpen = !inspectorOpen },
+                    sidebarCollapsed = !sidebarOpen
                 )
             }
             ResizeHandle(onDelta = { delta ->
@@ -329,6 +348,8 @@ fun DesktopWorkspace(
         }
 
         Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+            // 设置是全屏页，没有「文档/笔记」概念；留一排标签只会让右上角显得空。
+            if (section != DesktopSectionView.Settings) {
             DesktopTabStrip(
                 tabs = tabs,
                 activeTab = activeTab,
@@ -342,6 +363,7 @@ fun DesktopWorkspace(
                 onActivate = { tab -> if (tab.key != activeTab?.key) activate(tab) },
                 onClose = { tab -> closeTab(tab) }
             )
+            }
 
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when (section) {
@@ -376,7 +398,8 @@ fun DesktopWorkspace(
                         DesktopWikiPagePane(
                             repository = container.wikiRepository,
                             path = path,
-                            shareService = container.shareService
+                            shareService = container.shareService,
+                            onOpenPage = { target -> openPage(target) }
                         )
                     }
                 }
@@ -396,10 +419,21 @@ fun DesktopWorkspace(
                 page = pages.firstOrNull { it.path == selectedPage },
                 pageCount = pages.size,
                 edgeCount = graph.edges.size,
+                citationCount = if (selectedPage == null) {
+                    0
+                } else {
+                    graph.edges.count { it.sourceId == selectedPage && it.type == ReferenceType.Citation }
+                },
+                backlinkCount = if (selectedPage == null) {
+                    0
+                } else {
+                    graph.edges.count { it.targetId == selectedPage }
+                },
                 topics = topics,
-                width = paneWidths.inspector,
+                width = inspectorWidth,
                 onToggle = { inspectorOpen = false }
             )
+        }
         }
     }
 }
@@ -472,7 +506,6 @@ private fun DesktopSidebar(
     onOpenGraph: () -> Unit,
     onOpenLint: () -> Unit,
     onOpenOrbit: () -> Unit,
-    onNewNote: () -> Unit,
     onCollapse: () -> Unit,
     width: Dp
 ) {
@@ -485,7 +518,10 @@ private fun DesktopSidebar(
             .padding(vertical = Spacing.md)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.md),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(DesktopMetrics.headerHeight)
+                .padding(start = Spacing.md, end = Spacing.sm),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
@@ -506,7 +542,7 @@ private fun DesktopSidebar(
             DesktopIconButton(kind = AppIconKind.Back, onClick = onCollapse)
         }
 
-        Spacer(modifier = Modifier.height(Spacing.md))
+        Spacer(modifier = Modifier.height(Spacing.xs))
 
         SidebarItem(
             icon = AppIconKind.Notes,
@@ -529,9 +565,6 @@ private fun DesktopSidebar(
             selected = section == DesktopSectionView.Settings,
             onClick = { onSection(DesktopSectionView.Settings) }
         )
-
-        SidebarGroup("新建")
-        SidebarAction(icon = AppIconKind.Plus, label = "新建笔记", onClick = onNewNote)
 
         // 标签与知识网络共用一段滚动区：标签少时不会把知识网络顶到窗口中部留下空洞。
         Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
@@ -583,6 +616,7 @@ private fun DesktopSidebar(
         SidebarAction(icon = AppIconKind.Graph, label = "引用图谱", onClick = onOpenGraph)
         SidebarAction(icon = AppIconKind.Lint, label = "结构体检", onClick = onOpenLint)
         SidebarAction(icon = AppIconKind.Sparkle, label = "3D 知识网络", onClick = onOpenOrbit)
+        Spacer(modifier = Modifier.height(Spacing.xs))
     }
 }
 
@@ -590,9 +624,9 @@ private fun DesktopSidebar(
 private fun SidebarGroup(title: String) {
     Text(
         text = title,
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-        modifier = Modifier.padding(start = Spacing.lg, top = Spacing.md, bottom = Spacing.xs)
+        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+        modifier = Modifier.padding(start = Spacing.lg, top = Spacing.lg, bottom = Spacing.xs)
     )
 }
 
@@ -606,18 +640,14 @@ private fun SidebarItem(
     dense: Boolean = false
 ) {
     val scheme = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Spacing.sm, vertical = 1.dp)
-            .clip(RoundedCornerShape(Radius.sm))
-            .background(if (selected) scheme.primary.copy(alpha = 0.12f) else Color.Transparent)
-            .clickable(onClick = onClick)
-            .padding(
-                horizontal = Spacing.sm,
-                vertical = if (dense) 6.dp else 8.dp
-            ),
-        verticalAlignment = Alignment.CenterVertically
+    DesktopRow(
+        onClick = onClick,
+        selected = selected,
+        modifier = Modifier.padding(horizontal = Spacing.sm, vertical = 1.dp),
+        contentPadding = PaddingValues(
+            horizontal = Spacing.sm,
+            vertical = if (dense) 6.dp else 7.dp
+        )
     ) {
         if (icon != null) {
             AppIcon(
@@ -648,14 +678,10 @@ private fun SidebarItem(
 @Composable
 private fun SidebarAction(icon: AppIconKind, label: String, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Spacing.sm, vertical = 1.dp)
-            .clip(RoundedCornerShape(Radius.sm))
-            .clickable(onClick = onClick)
-            .padding(horizontal = Spacing.sm, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+    DesktopRow(
+        onClick = onClick,
+        modifier = Modifier.padding(horizontal = Spacing.sm, vertical = 1.dp),
+        contentPadding = PaddingValues(horizontal = Spacing.sm, vertical = 7.dp)
     ) {
         AppIcon(kind = icon, size = 15.dp, tint = scheme.onSurfaceVariant)
         Spacer(modifier = Modifier.width(Spacing.sm))
@@ -666,7 +692,8 @@ private fun SidebarAction(icon: AppIconKind, label: String, onClick: () -> Unit)
 /**
  * 详情区的标签条：打开过的笔记/文档留在条上，点一下切回，× 关闭。
  *
- * 桌面编辑器的习惯是「先开着，回头再切」；所以标签只在显式关闭、删除笔记或窗口关闭时移除。
+ * 视觉上把激活页做成「贴住正文的白色页签」：条底是浅灰，页签是 surface，
+ * 下沿不留线，读起来像是纸页直接压在工作台上，而不是又一个彩色胶囊。
  */
 @Composable
 private fun DesktopTabStrip(
@@ -681,44 +708,83 @@ private fun DesktopTabStrip(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(38.dp)
-            .background(scheme.surfaceVariant.copy(alpha = 0.45f))
+            .height(DesktopMetrics.tabStripHeight)
+            .background(scheme.surfaceContainerLow)
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
         tabs.forEach { tab ->
-            val active = tab.key == activeTab?.key
-            Surface(
-                shape = RoundedCornerShape(Radius.sm),
-                color = if (active) scheme.primaryContainer else Color.Transparent,
-                tonalElevation = if (active) 1.dp else 0.dp,
-                modifier = Modifier
-                    .height(28.dp)
-                    .clip(RoundedCornerShape(Radius.sm))
-                    .clickable { onActivate(tab) }
-            ) {
-                Row(
-                    modifier = Modifier.padding(start = Spacing.sm, end = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically
+            DesktopTabItem(
+                title = titleOf(tab),
+                active = tab.key == activeTab?.key,
+                onActivate = { onActivate(tab) },
+                onClose = { onClose(tab) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun DesktopTabItem(
+    title: String,
+    active: Boolean,
+    onActivate: () -> Unit,
+    onClose: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val shape = RoundedCornerShape(topStart = Radius.xs, topEnd = Radius.xs)
+    Box(
+        modifier = Modifier
+            .height(DesktopMetrics.tabStripHeight)
+            .clip(shape)
+            .background(
+                when {
+                    active -> scheme.surface
+                    hovered -> scheme.onSurface.copy(alpha = 0.045f)
+                    else -> Color.Transparent
+                }
+            )
+            .hoverable(interaction)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(interactionSource = interaction, indication = null, onClick = onActivate)
+    ) {
+        Row(
+            modifier = Modifier
+                .height(DesktopMetrics.tabStripHeight)
+                .padding(start = Spacing.md, end = Spacing.xs),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal
+                ),
+                color = if (active) scheme.onSurface else scheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 168.dp)
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            // 关闭键只在当前标签或悬停时出现：一排常驻的 × 是桌面标签条最吵的东西。
+            if (active || hovered) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .clickable(onClick = onClose)
+                        .padding(4.dp)
                 ) {
-                    Text(
-                        text = titleOf(tab),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (active) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = 160.dp)
-                    )
                     AppIcon(
                         kind = AppIconKind.Close,
-                        size = 14.dp,
-                        tint = if (active) scheme.onPrimaryContainer.copy(alpha = 0.75f) else scheme.onSurfaceVariant.copy(alpha = 0.6f),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .clickable { onClose(tab) }
-                            .padding(3.dp)
+                        size = 12.dp,
+                        tint = if (active) {
+                            scheme.onSurfaceVariant.copy(alpha = 0.8f)
+                        } else {
+                            scheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        }
                     )
                 }
             }

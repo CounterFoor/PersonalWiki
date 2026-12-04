@@ -226,18 +226,18 @@ fun NotesListScreen(
 private fun CreateNoteFab(onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.primary,
         contentColor = MaterialTheme.colorScheme.onPrimary,
         shadowElevation = 8.dp,
         modifier = Modifier
-            .width(62.dp)
-            .height(62.dp)
+            .width(56.dp)
+            .height(56.dp)
     ) {
         Box(contentAlignment = Alignment.Center) {
             AppIcon(
                 kind = AppIconKind.Plus,
-                size = 26.dp,
+                size = 24.dp,
                 tint = MaterialTheme.colorScheme.onPrimary
             )
         }
@@ -267,12 +267,12 @@ private fun NoteCard(
         shadowElevation = 0.dp
     ) {
         Row(modifier = Modifier.height(intrinsicSize = androidx.compose.foundation.layout.IntrinsicSize.Min)) {
-            // 左侧色条：卡片的一点点「书签感」
+            // 左侧色条：卡片的一点点「书签感」，压低存在感
             Box(
                 modifier = Modifier
-                    .width(4.dp)
+                    .width(3.dp)
                     .fillMaxHeight()
-                    .background(scheme.primary.copy(alpha = 0.7f))
+                    .background(scheme.primary.copy(alpha = 0.55f))
             )
             Column(
                 modifier = Modifier

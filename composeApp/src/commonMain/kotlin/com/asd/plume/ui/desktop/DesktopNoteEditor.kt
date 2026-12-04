@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -29,6 +30,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextRange
@@ -51,7 +53,7 @@ import com.asd.plume.ui.components.AppIconKind
 import com.asd.plume.ui.components.TagPill
 import com.asd.plume.ui.note.PreviewBody
 import com.asd.plume.ui.note.codePointLength
-import com.asd.plume.ui.theme.IconSize
+import com.asd.plume.ui.theme.DesktopMetrics
 import com.asd.plume.ui.theme.Radius
 import com.asd.plume.ui.theme.Spacing
 import kotlinx.coroutines.launch
@@ -249,7 +251,7 @@ private fun DesktopEditorToolbar(
 ) {
     val scheme = MaterialTheme.colorScheme
     Row(
-        modifier = Modifier.fillMaxWidth().height(52.dp).padding(horizontal = Spacing.lg),
+        modifier = Modifier.fillMaxWidth().height(DesktopMetrics.headerHeight).padding(horizontal = Spacing.lg),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
     ) {
@@ -263,7 +265,7 @@ private fun DesktopEditorToolbar(
             Text(
                 text = status,
                 style = MaterialTheme.typography.labelSmall,
-                color = scheme.onSurfaceVariant
+                color = scheme.onSurfaceVariant.copy(alpha = 0.85f)
             )
         }
         Spacer(modifier = Modifier.weight(1f))
@@ -271,19 +273,7 @@ private fun DesktopEditorToolbar(
             DesktopIconButton(kind = AppIconKind.Trash, onClick = onDelete)
             Spacer(modifier = Modifier.width(Spacing.xs))
         }
-        Surface(
-            onClick = onSave,
-            enabled = canSave,
-            shape = RoundedCornerShape(50),
-            color = if (canSave) scheme.primary else scheme.surfaceContainerHigh,
-            contentColor = if (canSave) scheme.onPrimary else scheme.onSurfaceVariant
-        ) {
-            Text(
-                text = "保存",
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp)
-            )
-        }
+        DesktopPrimaryButton(text = "保存", onClick = onSave, enabled = canSave)
     }
 }
 
@@ -300,102 +290,107 @@ private fun DesktopEditorBody(
     onInsertImage: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 40.dp, vertical = Spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            BasicTextField(
-                value = title,
-                onValueChange = onTitleChange,
+        ReadingColumn(modifier = Modifier.padding(vertical = Spacing.xl)) {
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                textStyle = MaterialTheme.typography.headlineLarge.copy(
-                    color = scheme.onSurface,
-                    fontWeight = FontWeight.Bold
-                ),
-                cursorBrush = SolidColor(scheme.primary)
-            )
-            if (title.isBlank()) {
-                Text(
-                    text = "标题",
-                    style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
-                    color = scheme.onSurfaceVariant.copy(alpha = 0.35f)
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
-        ) {
-            AppIcon(kind = AppIconKind.Tag, size = 14.dp, tint = scheme.onSurfaceVariant)
-            Box(modifier = Modifier.weight(1f)) {
-                BasicTextField(
-                    value = tagsText,
-                    onValueChange = onTagsTextChange,
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurfaceVariant),
-                    cursorBrush = SolidColor(scheme.primary),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (tagsText.isBlank()) {
-                    Text(
-                        text = "标签，用逗号分隔（例如 方法, 笔记法）",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = scheme.onSurfaceVariant.copy(alpha = 0.45f)
-                    )
-                }
-            }
-            val tags = parseDesktopTags(tagsText)
-            if (tags.isNotEmpty()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    tags.take(3).forEach { TagPill(text = "#$it") }
-                }
-            }
-        }
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
-        ) {
-            Surface(
-                onClick = onInsertImage,
-                enabled = !importing,
-                shape = RoundedCornerShape(50),
-                color = scheme.surfaceContainerHigh,
-                contentColor = scheme.onSurfaceVariant
+                verticalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    BasicTextField(
+                        value = title,
+                        onValueChange = onTitleChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.headlineLarge.copy(
+                            color = scheme.onSurface,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        cursorBrush = SolidColor(scheme.primary)
+                    )
+                    if (title.isBlank()) {
+                        Text(
+                            text = "标题",
+                            style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
+                            color = scheme.onSurfaceVariant.copy(alpha = 0.35f)
+                        )
+                    }
+                }
+
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                 ) {
-                    AppIcon(kind = AppIconKind.Plus, size = 12.dp, tint = scheme.onSurfaceVariant)
+                    AppIcon(kind = AppIconKind.Tag, size = 14.dp, tint = scheme.onSurfaceVariant)
+                    Box(modifier = Modifier.weight(1f)) {
+                        BasicTextField(
+                            value = tagsText,
+                            onValueChange = onTagsTextChange,
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurfaceVariant),
+                            cursorBrush = SolidColor(scheme.primary),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (tagsText.isBlank()) {
+                            Text(
+                                text = "标签，用逗号分隔（例如 方法, 笔记法）",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = scheme.onSurfaceVariant.copy(alpha = 0.45f)
+                            )
+                        }
+                    }
+                    val tags = parseDesktopTags(tagsText)
+                    if (tags.isNotEmpty()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                            tags.take(3).forEach { TagPill(text = "#$it") }
+                        }
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                ) {
+                    Surface(
+                        onClick = onInsertImage,
+                        enabled = !importing,
+                        shape = RoundedCornerShape(50),
+                        color = scheme.surfaceContainerHigh,
+                        contentColor = scheme.onSurfaceVariant
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            AppIcon(kind = AppIconKind.Plus, size = 12.dp, tint = scheme.onSurfaceVariant)
+                            Text(
+                                text = if (importing) "正在插入…" else "插入图片",
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                    }
                     Text(
-                        text = if (importing) "正在插入…" else "插入图片",
-                        style = MaterialTheme.typography.labelSmall
+                        text = if (imageSupported) "Markdown · 图片复制进数据目录" else "当前平台暂不支持插入图片",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant.copy(alpha = 0.65f)
                     )
                 }
-            }
-            Text(
-                text = if (imageSupported) "Markdown · 图片复制进数据目录" else "当前平台暂不支持插入图片",
-                style = MaterialTheme.typography.labelSmall,
-                color = scheme.onSurfaceVariant.copy(alpha = 0.65f)
-            )
-        }
 
-        BasicTextField(
-            value = content,
-            onValueChange = onContentChange,
-            modifier = Modifier.fillMaxWidth().height(560.dp),
-            textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
-            cursorBrush = SolidColor(scheme.primary)
-        )
+                BasicTextField(
+                    value = content,
+                    onValueChange = onContentChange,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 320.dp),
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
+                    cursorBrush = SolidColor(scheme.primary)
+                )
+            }
+        }
     }
 }
 
@@ -404,10 +399,10 @@ private fun DesktopEditorStatusBar(charCount: Int, savedAt: Long?, sourceLabel: 
     val scheme = MaterialTheme.colorScheme
     Surface(color = scheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.sm),
+            modifier = Modifier.fillMaxWidth().height(30.dp).padding(horizontal = Spacing.lg),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            AppIcon(kind = AppIconKind.Clock, size = 12.dp, tint = scheme.onSurfaceVariant)
+            AppIcon(kind = AppIconKind.Clock, size = 12.dp, tint = scheme.onSurfaceVariant.copy(alpha = 0.8f))
             Text(
                 text = when {
                     savedAt != null -> "  已保存"
@@ -415,13 +410,13 @@ private fun DesktopEditorStatusBar(charCount: Int, savedAt: Long?, sourceLabel: 
                     else -> "  尚未保存"
                 },
                 style = MaterialTheme.typography.labelSmall,
-                color = scheme.onSurfaceVariant
+                color = scheme.onSurfaceVariant.copy(alpha = 0.8f)
             )
             Spacer(modifier = Modifier.weight(1f))
             Text(
                 text = "$charCount 字 · Ctrl+S 保存",
                 style = MaterialTheme.typography.labelSmall,
-                color = scheme.onSurfaceVariant.copy(alpha = 0.8f)
+                color = scheme.onSurfaceVariant.copy(alpha = 0.7f)
             )
         }
     }
@@ -439,7 +434,7 @@ internal fun parseDesktopTags(raw: String): List<String> =
         .filter { it.isNotEmpty() }
         .distinct()
 
-/** 圆角分段控件（桌面用：比手机端 chip 更紧凑，不做水波纹）。 */
+/** 圆角分段控件（桌面用：浅槽 + 白色滑块，比手机端 chip 更安静）。 */
 @Composable
 internal fun DesktopSegmented(
     options: List<String>,
@@ -449,7 +444,8 @@ internal fun DesktopSegmented(
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
-            .background(scheme.surfaceContainerHigh, RoundedCornerShape(50))
+            .clip(RoundedCornerShape(50))
+            .background(scheme.surfaceContainerHigh)
             .padding(2.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
@@ -458,43 +454,19 @@ internal fun DesktopSegmented(
             Surface(
                 onClick = { onSelect(index) },
                 shape = RoundedCornerShape(50),
-                color = if (selected) scheme.primary else Color.Transparent,
-                contentColor = if (selected) scheme.onPrimary else scheme.onSurfaceVariant
+                color = if (selected) scheme.surface else Color.Transparent,
+                contentColor = if (selected) scheme.onSurface else scheme.onSurfaceVariant,
+                shadowElevation = if (selected) 1.dp else 0.dp
             ) {
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal
+                    ),
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                 )
             }
         }
-    }
-}
-
-@Composable
-internal fun DesktopIconButton(
-    kind: AppIconKind,
-    onClick: () -> Unit,
-    contentDescription: String? = null,
-    modifier: Modifier = Modifier
-) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(
-        onClick = onClick,
-        modifier = modifier,
-        shape = RoundedCornerShape(10.dp),
-        color = Color.Transparent,
-        contentColor = scheme.onSurfaceVariant
-    ) {
-        Box(
-            modifier = Modifier.height(30.dp).width(32.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            AppIcon(kind = kind, size = IconSize.sm, tint = scheme.onSurfaceVariant)
-        }
-    }
-    if (contentDescription != null) {
-        // 桌面没有读屏依赖，这里保留参数是为了调用点可读；不做额外语义。
     }
 }
 

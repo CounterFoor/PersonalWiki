@@ -59,7 +59,8 @@ fun HeroHeader(
     stats: List<Pair<String, String>> = emptyList()
 ) {
     val scheme = MaterialTheme.colorScheme
-    val end = lerp(scheme.primary, scheme.tertiary, 0.45f)
+    // 渐变收一点：主色到青绿走 0.3 而不是 0.45，避免头图显得花。
+    val end = lerp(scheme.primary, scheme.tertiary, 0.3f)
     val brush = Brush.linearGradient(listOf(scheme.primary, end))
     Column(
         modifier = modifier
@@ -274,13 +275,14 @@ fun SectionHeader(
     }
 }
 
-/** 空态：圆形底 + 图标 + 两行文案。 */
+/** 空态：圆形底 + 图标 + 两行文案（可选第三行快捷键提示）。 */
 @Composable
 fun EmptyState(
     icon: AppIconKind,
     title: String,
     message: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    hint: String? = null
 ) {
     Column(
         modifier = modifier
@@ -291,28 +293,37 @@ fun EmptyState(
     ) {
         Box(
             modifier = Modifier
-                .size(72.dp)
+                .size(52.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
             contentAlignment = Alignment.Center
         ) {
             AppIcon(
                 kind = icon,
-                size = IconSize.hero,
+                size = 22.dp,
                 tint = MaterialTheme.colorScheme.primary
             )
         }
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center
+            style = MaterialTheme.typography.titleSmall,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 2.dp)
         )
         Text(
             text = message,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
             textAlign = TextAlign.Center
         )
+        if (hint != null) {
+            Text(
+                text = hint,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
 

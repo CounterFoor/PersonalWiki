@@ -24,6 +24,7 @@ object Spacing {
 }
 
 object Radius {
+    val xs = 8.dp
     val sm = 10.dp
     val md = 14.dp
     val card = 18.dp
@@ -35,4 +36,31 @@ object IconSize {
     val md = 20.dp
     val lg = 24.dp
     val hero = 40.dp
+}
+
+/**
+ * 桌面工作区的尺寸令牌。
+ *
+ * 桌面与手机共用 [Spacing]/[Radius]，但三栏布局另有节奏：所有栏头同高、
+ * 列表行同高、正文有阅读最大宽度。把这些数字集中在这里，三栏才不会各写一套。
+ */
+object DesktopMetrics {
+    /** 每一栏的头部高度：侧栏、列表、详情、信息栏共用，横向看过去是一条线。 */
+    val headerHeight = 56.dp
+    val tabStripHeight = 40.dp
+
+    /** 侧栏/信息栏内部的左右内距。 */
+    val railPadding = 12.dp
+
+    /** 列表行高（单行标题时的一致性锚点）。 */
+    val rowHeight = 34.dp
+
+    /** 正文阅读列的最大宽度：超过这个宽度行长得难读。 */
+    val readingMaxWidth = 736.dp
+
+    /** 正文阅读列的左右留白。 */
+    val readingPadding = 40.dp
+
+    /** 工具条上的小按钮边长。 */
+    val iconButton = 28.dp
 }

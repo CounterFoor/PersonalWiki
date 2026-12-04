@@ -2,13 +2,20 @@ package com.asd.plume.ui.wiki
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,13 +24,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.decodeToImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -53,9 +64,11 @@ import kotlinx.coroutines.withContext
 fun MarkdownBody(
     body: String,
     modifier: Modifier = Modifier,
-    imageStore: ImageStore? = null
+    imageStore: ImageStore? = null,
+    bodyStyle: TextStyle? = null
 ) {
     val blocks = mdBlocks(body)
+    val textStyle = bodyStyle ?: MaterialTheme.typography.bodyMedium
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         for (block in blocks) {
             when (block) {
@@ -78,33 +91,35 @@ fun MarkdownBody(
 
                 is MdBlock.Paragraph -> Text(
                     text = inlineMarkdown(block.text),
-                    style = MaterialTheme.typography.bodyMedium
+                    style = textStyle
                 )
 
                 is MdBlock.Bullet -> Row(modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = block.glyph ?: "•",
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = textStyle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(end = 8.dp)
                     )
                     Text(
                         text = inlineMarkdown(block.text),
-                        style = MaterialTheme.typography.bodyMedium
+                        style = textStyle
                     )
                 }
 
                 is MdBlock.Code -> Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .padding(10.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
                     if (block.language.isNotBlank()) {
                         Text(
                             text = if (block.language == "mermaid") "关系图（mermaid）" else block.language,
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                            modifier = Modifier.padding(bottom = 6.dp)
                         )
                     }
                     Text(
@@ -116,11 +131,23 @@ fun MarkdownBody(
 
                 is MdBlock.Table -> MdTable(block.rows)
 
-                is MdBlock.Quote -> Text(
-                    text = inlineMarkdown(block.text),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                is MdBlock.Quote -> Row(
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(2.dp)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(1.dp))
+                            .background(MaterialTheme.colorScheme.outlineVariant)
+                    )
+                    Text(
+                        text = inlineMarkdown(block.text),
+                        style = textStyle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
                 is MdBlock.Image -> MarkdownImageBlock(
                     id = block.id,
@@ -204,30 +231,81 @@ private fun Placeholder(label: String) {
     }
 }
 
+/**
+ * 表格：列宽按内容估算，整表可横向滚动。
+ *
+ * 三栏窗口里详情区可能只有 400dp 宽，按 weight 平均分的三列会把每格压成三四个字一行。
+ * 这里给每列一个「最长内容决定」的固定宽度，放不下就横向滚——宁可滚，也不逐字换行。
+ */
 @Composable
 private fun MdTable(rows: List<List<String>>) {
     if (rows.isEmpty()) return
-    Column(
+    val scheme = MaterialTheme.colorScheme
+    val columnCount = rows.maxOf { it.size }
+    val widths = (0 until columnCount).map { column ->
+        val units = rows.maxOf { row -> tableWidthUnits(row.getOrNull(column).orEmpty()) }
+        // 每半角宽约 6dp，另留 16dp 内边距；上限 34 半角（≈220dp），长路径允许换行但不至于拉爆表格。
+        (units.coerceIn(8, 34) * 6.0f).dp + 16.dp
+    }
+    val totalWidth = widths.fold(0.dp) { acc, width -> acc + width }
+    val scrollState = rememberScrollState()
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(scheme.surfaceContainerLow)
     ) {
-        rows.forEachIndexed { index, cells ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                cells.forEachIndexed { cellIndex, cell ->
-                    Text(
-                        text = cell,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = if (index == 0) FontWeight.SemiBold else FontWeight.Normal,
-                        modifier = Modifier.weight(if (cellIndex == 0) 1.2f else 1f)
-                    )
+        Column(
+            modifier = Modifier
+                .horizontalScroll(scrollState)
+                .width(totalWidth + 24.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            rows.forEachIndexed { index, cells ->
+                Row {
+                    for (column in 0 until columnCount) {
+                        Text(
+                            text = cells.getOrNull(column).orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = if (index == 0) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (index == 0) scheme.onSurface else scheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .width(widths[column])
+                                .padding(horizontal = 4.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+                if (index == 0) {
+                    HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.55f))
                 }
             }
         }
+        // 窄侧栏里表格会比可用宽度宽：右侧留一道渐隐，提示「还能横向滚动」，
+        // 否则被裁掉的单元格看起来像排版坏了。
+        if (scrollState.canScrollForward) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .width(28.dp)
+                    .fillMaxHeight()
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(Color.Transparent, scheme.surfaceContainerLow)
+                        )
+                    )
+            )
+        }
     }
+}
+
+/** 估算一格需要多少「半角字符宽」：CJK 记 2，其余记 1。 */
+private fun tableWidthUnits(text: String): Int {
+    var units = 0
+    for (char in text) {
+        units += if (char.code > 0x2E80) 2 else 1
+    }
+    return units
 }
 
 /**

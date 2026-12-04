@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -39,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.asd.plume.di.AppContainer
 import com.asd.plume.domain.Note
 import com.asd.plume.domain.Topic
@@ -51,6 +53,7 @@ import com.asd.plume.ui.components.AppIconKind
 import com.asd.plume.ui.components.EmptyState
 import com.asd.plume.ui.components.PillSearchField
 import com.asd.plume.ui.components.TagPill
+import com.asd.plume.ui.theme.DesktopMetrics
 import com.asd.plume.ui.theme.IconSize
 import com.asd.plume.ui.theme.Radius
 import com.asd.plume.ui.theme.Spacing
@@ -59,9 +62,20 @@ import com.asd.plume.wiki.PageKind
 import com.asd.plume.wiki.WikiPage
 
 @Composable
-internal fun DesktopEmptyDetail(icon: AppIconKind, title: String, message: String) {
+internal fun DesktopEmptyDetail(
+    icon: AppIconKind,
+    title: String,
+    message: String,
+    hint: String? = null
+) {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        EmptyState(icon = icon, title = title, message = message, modifier = Modifier.width(420.dp))
+        EmptyState(
+            icon = icon,
+            title = title,
+            message = message,
+            hint = hint,
+            modifier = Modifier.width(360.dp)
+        )
     }
 }
 
@@ -83,7 +97,8 @@ internal fun DesktopListPane(
     onPickPage: (WikiPage) -> Unit,
     onNewNote: () -> Unit,
     onClearFilters: () -> Unit,
-    onToggleInspector: () -> Unit
+    onToggleInspector: () -> Unit,
+    sidebarCollapsed: Boolean = false
 ) {
     val scheme = MaterialTheme.colorScheme
     val now = remember(notes, pages) { nowMillis() }
@@ -111,11 +126,17 @@ internal fun DesktopListPane(
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier.fillMaxWidth().height(52.dp).padding(horizontal = Spacing.md),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(DesktopMetrics.headerHeight)
+                .padding(horizontal = Spacing.md),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            DesktopIconButton(kind = AppIconKind.Forward, onClick = onOpenSidebar)
+            // 「展开侧栏」只在侧栏真的收起时出现；常驻会让栏头看起来像有两条返回路径。
+            if (sidebarCollapsed) {
+                DesktopIconButton(kind = AppIconKind.Forward, onClick = onOpenSidebar)
+                Spacer(modifier = Modifier.width(Spacing.xs))
+            }
             Text(
                 text = when (section) {
                     DesktopSectionView.Notes -> "笔记"
@@ -124,10 +145,11 @@ internal fun DesktopListPane(
                 },
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
             )
+            Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = (if (section == DesktopSectionView.Notes) visibleNotes.size else visiblePages.size).toString(),
                 style = MaterialTheme.typography.labelSmall,
-                color = scheme.onSurfaceVariant
+                color = scheme.onSurfaceVariant.copy(alpha = 0.7f)
             )
             Spacer(modifier = Modifier.weight(1f))
             if (section != DesktopSectionView.Settings) {
@@ -138,29 +160,20 @@ internal fun DesktopListPane(
                 )
             }
             if (section == DesktopSectionView.Notes) {
-                Surface(
-                    onClick = onNewNote,
-                    shape = RoundedCornerShape(50),
-                    color = scheme.primary,
-                    contentColor = scheme.onPrimary
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        AppIcon(kind = AppIconKind.Plus, size = 12.dp, tint = scheme.onPrimary)
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("新建", style = MaterialTheme.typography.labelSmall)
-                    }
-                }
+                Spacer(modifier = Modifier.width(Spacing.xs))
+                DesktopPrimaryButton(
+                    text = "新建",
+                    icon = AppIconKind.Plus,
+                    onClick = onNewNote
+                )
             }
         }
 
-        PillSearchField(
+        DesktopSearchField(
             value = search,
             onValueChange = onSearch,
             placeholder = if (section == DesktopSectionView.Notes) "搜索笔记" else "搜索文档",
-            modifier = Modifier.padding(horizontal = Spacing.md)
+            modifier = Modifier.padding(start = Spacing.md, end = Spacing.md, bottom = Spacing.sm)
         )
 
         if (section == DesktopSectionView.Wiki && (selectedTopic != null || search.isNotBlank())) {
@@ -183,9 +196,12 @@ internal fun DesktopListPane(
             }
         }
 
-        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.3f))
+        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
 
-        LazyColumn(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(vertical = 4.dp)
+        ) {
             when (section) {
                 DesktopSectionView.Notes -> {
                     items(visibleNotes, key = { "note-${it.id}" }) { note ->
@@ -229,49 +245,50 @@ private fun ListPaneEmpty(text: String) {
 @Composable
 private fun NoteRow(note: Note, selected: Boolean, timeLabel: String, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Spacing.sm, vertical = 2.dp)
-            .clip(RoundedCornerShape(Radius.sm))
-            .background(if (selected) scheme.primary.copy(alpha = 0.12f) else Color.Transparent)
-            .clickable(onClick = onClick)
-            .padding(horizontal = Spacing.sm, vertical = Spacing.sm)
+    DesktopRow(
+        onClick = onClick,
+        selected = selected,
+        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+        contentPadding = PaddingValues(horizontal = Spacing.sm, vertical = 7.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = note.title.ifBlank { "无标题" },
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
-                ),
-                color = if (selected) scheme.primary else scheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            Text(
-                text = timeLabel,
-                style = MaterialTheme.typography.labelSmall,
-                color = scheme.onSurfaceVariant.copy(alpha = 0.7f)
-            )
-        }
-        val snippet = note.content.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty()
-        if (snippet.isNotBlank()) {
-            Text(
-                text = snippet,
-                style = MaterialTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp)
-            )
-        }
-        if (note.tags.isNotEmpty()) {
-            Row(
-                modifier = Modifier.padding(top = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
-            ) {
-                note.tags.take(3).forEach { TagPill(text = "#$it") }
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = note.title.ifBlank { "无标题" },
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                    ),
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(Spacing.sm))
+                Text(
+                    text = timeLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant.copy(alpha = 0.62f),
+                    maxLines = 1
+                )
+            }
+            val snippet = note.content.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty()
+            if (snippet.isNotBlank()) {
+                Text(
+                    text = snippet,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant.copy(alpha = 0.85f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+            }
+            if (note.tags.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.padding(top = 5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+                ) {
+                    note.tags.take(3).forEach { TagPill(text = "#$it") }
+                }
             }
         }
     }
@@ -280,42 +297,38 @@ private fun NoteRow(note: Note, selected: Boolean, timeLabel: String, onClick: (
 @Composable
 private fun PageRow(page: WikiPage, selected: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Spacing.sm, vertical = 2.dp)
-            .clip(RoundedCornerShape(Radius.sm))
-            .background(if (selected) scheme.primary.copy(alpha = 0.12f) else Color.Transparent)
-            .clickable(onClick = onClick)
-            .padding(horizontal = Spacing.sm, vertical = Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically
+    DesktopRow(
+        onClick = onClick,
+        selected = selected,
+        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+        contentPadding = PaddingValues(horizontal = Spacing.sm, vertical = 8.dp)
     ) {
         Box(
-            modifier = Modifier.size(22.dp).clip(RoundedCornerShape(6.dp))
+            modifier = Modifier.size(26.dp).clip(RoundedCornerShape(7.dp))
                 .background(pageKindContainer(page.kind)),
             contentAlignment = Alignment.Center
         ) {
             AppIcon(
                 kind = AppIconKind.Wiki,
-                size = 12.dp,
+                size = 13.dp,
                 tint = pageKindContent(page.kind)
             )
         }
-        Spacer(modifier = Modifier.width(Spacing.sm))
+        Spacer(modifier = Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = page.title,
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                 ),
-                color = if (selected) scheme.primary else scheme.onSurface,
+                color = scheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = page.listSubtitle(),
                 style = MaterialTheme.typography.labelSmall,
-                color = scheme.onSurfaceVariant,
+                color = scheme.onSurfaceVariant.copy(alpha = 0.8f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -365,7 +378,7 @@ internal fun DesktopNotesDetail(
     }
 }
 
-/** 右侧信息栏：随选中对象变化，保持「上下文常驻」。 */
+/** 右侧信息栏：先给「一眼能扫的数字」，再给当前对象的细节。 */
 @Composable
 internal fun DesktopInspector(
     section: DesktopSectionView,
@@ -373,94 +386,129 @@ internal fun DesktopInspector(
     page: WikiPage?,
     pageCount: Int,
     edgeCount: Int,
+    citationCount: Int,
+    backlinkCount: Int,
     topics: List<Topic>,
     width: Dp,
     onToggle: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
+    val now = remember(note, page) { nowMillis() }
     Column(
         modifier = Modifier
             .width(width)
             .fillMaxHeight()
             .background(scheme.surfaceContainerLow)
-            .padding(Spacing.md)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(DesktopMetrics.headerHeight)
+                .padding(start = Spacing.md, end = Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Text(
                 text = "信息",
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.6.sp),
                 color = scheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.weight(1f))
             DesktopIconButton(kind = AppIconKind.Close, onClick = onToggle)
         }
-        HorizontalDivider(
-            modifier = Modifier.padding(vertical = Spacing.sm),
-            color = scheme.outlineVariant.copy(alpha = 0.3f)
-        )
-        when (section) {
-            DesktopSectionView.Notes -> if (note == null) {
-                InspectorHint("未选中笔记")
-            } else {
-                InspectorField("标题", note.title.ifBlank { "无标题" })
-                InspectorField("字数", "${note.content.length} 字符")
-                InspectorField("更新时间", relativeTimeLabel(nowMillis(), note.updatedAt))
-                InspectorField("标识", note.id)
-                if (note.tags.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(Spacing.sm))
-                    Text("标签", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
-                    Spacer(modifier = Modifier.height(Spacing.xs))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                        note.tags.forEach { TagPill(text = "#$it") }
+        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Spacing.md, vertical = Spacing.xs)
+        ) {
+            when (section) {
+                DesktopSectionView.Notes -> if (note == null) {
+                    InspectorHint("未选中笔记")
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.sm),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+                    ) {
+                        DesktopStat(value = note.content.length.toString(), label = "字符")
+                        DesktopStat(value = note.tags.size.toString(), label = "标签")
+                        DesktopStat(
+                            value = note.content.lines().count { it.isNotBlank() }.toString(),
+                            label = "段落"
+                        )
+                    }
+                    HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.45f))
+                    DesktopKeyValue(
+                        label = "更新时间",
+                        value = relativeTimeLabel(now, note.updatedAt)
+                    )
+                    if (note.tags.isNotEmpty()) {
+                        DesktopSectionLabel("标签")
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                            note.tags.forEach { TagPill(text = "#$it") }
+                        }
+                    }
+                    DesktopSectionLabel("标识")
+                    Text(
+                        text = note.id,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(Spacing.md))
+                }
+
+                DesktopSectionView.Wiki -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.sm),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+                    ) {
+                        DesktopStat(value = pageCount.toString(), label = "文档")
+                        DesktopStat(value = edgeCount.toString(), label = "引用边")
+                        DesktopStat(value = topics.size.toString(), label = "网络")
+                    }
+                    HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.45f))
+                    if (page == null) {
+                        InspectorHint("未选中文档")
+                    } else {
+                        DesktopSectionLabel("当前文档")
+                        Text(
+                            text = page.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = scheme.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = page.path,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        AppBadge(text = page.kind.label)
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = Spacing.sm),
+                            color = scheme.outlineVariant.copy(alpha = 0.45f)
+                        )
+                        DesktopKeyValue(label = "引用", value = "$citationCount 条")
+                        DesktopKeyValue(label = "被引用", value = "$backlinkCount 条")
+                        Spacer(modifier = Modifier.height(Spacing.md))
                     }
                 }
-            }
 
-            DesktopSectionView.Wiki -> {
-                InspectorField("文档", pageCount.toString())
-                InspectorField("引用边", edgeCount.toString())
-                InspectorField("知识网络", topics.size.toString())
-                Spacer(modifier = Modifier.height(Spacing.sm))
-                if (page == null) {
-                    InspectorHint("未选中文档")
-                } else {
-                    Text("当前文档", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
-                    Spacer(modifier = Modifier.height(Spacing.xs))
-                    Text(page.title, style = MaterialTheme.typography.bodyMedium)
-                    Spacer(modifier = Modifier.height(Spacing.xs))
-                    Text(
-                        text = page.path,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = scheme.onSurfaceVariant
-                    )
-                    AppBadge(text = page.kind.label, modifier = Modifier.padding(top = Spacing.xs))
+                DesktopSectionView.Settings -> {
+                    DesktopKeyValue(label = "平台", value = "Windows / desktop")
+                    DesktopKeyValue(label = "本地优先", value = "是")
+                    Spacer(modifier = Modifier.height(Spacing.sm))
+                    InspectorText("数据只存在本机；不联网也能用。")
                 }
             }
-
-            DesktopSectionView.Settings -> {
-                InspectorField("平台", "Windows / desktop")
-                InspectorField("本地优先", "是")
-                InspectorText("数据只存在本机；不联网也能用。")
-            }
         }
-    }
-}
-
-@Composable
-private fun InspectorField(label: String, value: String) {
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }
 
@@ -487,16 +535,26 @@ private fun InspectorHint(text: String) {
 internal fun DesktopSettingsPane(container: AppContainer) {
     val scheme = MaterialTheme.colorScheme
     val themeMode by container.settings.themeMode.collectAsState()
+    Box(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        contentAlignment = Alignment.TopCenter
+    ) {
     Column(
         modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 48.dp, vertical = Spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(Spacing.lg)
+            .widthIn(max = 760.dp)
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.xl, vertical = Spacing.xl),
+        verticalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {
         Text(
             text = "设置",
             style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold)
+        )
+        Text(
+            text = "本地优先的个人知识库",
+            style = MaterialTheme.typography.bodyMedium,
+            color = scheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = Spacing.sm)
         )
 
         SettingsRow(title = "主题", description = "跟随系统时，Windows 切换深色会自动换肤。") {
@@ -534,6 +592,7 @@ internal fun DesktopSettingsPane(container: AppContainer) {
         SettingsRow(title = "关于", description = "羽记 Plume · KMP + Compose Multiplatform。") {
             Text(text = "0.1.0", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
         }
+        }
     }
 }
 
@@ -544,27 +603,24 @@ private fun SettingsRow(
     control: @Composable () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
-    Surface(
-        shape = RoundedCornerShape(Radius.card),
-        color = scheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth().widthIn(max = 900.dp)
-    ) {
+    Column(modifier = Modifier.widthIn(max = 760.dp).fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(Spacing.lg),
+            modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.lg),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = title, style = MaterialTheme.typography.titleSmall)
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = description,
                     style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant
+                    color = scheme.onSurfaceVariant.copy(alpha = 0.85f)
                 )
             }
-            Spacer(modifier = Modifier.width(Spacing.lg))
+            Spacer(modifier = Modifier.width(Spacing.xl))
             control()
         }
+        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.45f))
     }
 }
 
