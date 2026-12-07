@@ -45,7 +45,7 @@ platforms.
 | 🔗 **Wiki** | Footnote citations (`[^1]: source.pdf, p.3`), wiki links, back-references, source / annotation search. |
 | 🕸 **Knowledge network** | Pages, sources and citation edges resolved into a graph, plus a rotatable 3D cube view. |
 | 🩺 **Health check** | Lint for missing frontmatter, dangling citations, orphan pages, uncited sources. |
-| 🎨 **Design system** | Central tokens, Canvas-drawn icons (no icon dependency), light / dark themes. |
+| 🎨 **Design system** | Palette taken from the app icon, Canvas-drawn icons (no icon dependency), light / dark themes. |
 | 🖥 **Windows shell** | Native menu bar, shortcuts, system tray, single instance, `.md` association, drag & drop, DPI / multi-monitor aware. |
 | 🖼 **Images** | Insert local images through a platform `ImageStore` (desktop file dialog, Android picker, HarmonyOS system photo picker). |
 | 📱 **HarmonyOS** | Share Kit, Account Kit and system bar colour, bridged from Kotlin to ArkTS. |

@@ -118,7 +118,7 @@ TopicRepository（interface，commonMain/domain）
   平台入口（`MainActivity` / `MainViewController` / `main.kt`）传入带持久化的容器；`rememberAppContainer()` 默认给内存实现，供预览与鸿蒙使用。
 - `Navigator`：`sealed interface Screen { Notes / Settings / NoteEditor(noteId?) / Wiki / WikiPage(path) / WikiGraph / WikiLint / WikiOrbit(topicId?) }` +
   `mutableStateListOf` 返回栈，提供 `current / canGoBack / push / pop / switchTab`；`Screen.tab()` 把嵌套页归到所属 Tab，`App` 里用 `BackHandler` 接系统返回。
-- 主题：`AppSettings.themeMode`（`System / Light / Dark`）→ `PlumeTheme(darkTheme)`，切换即时生效；系统栏配色由 `SystemBarsEffect(darkTheme)`（expect/actual）同步到宿主窗口。
+- 主题：`AppSettings.themeMode`（`System / Light / Dark`）→ `PlumeTheme(darkTheme)`，切换即时生效；色板取自应用图标（`Brand` 五色 + `PlumePalette` 语义色）；系统栏配色由 `SystemBarsEffect(darkTheme)`（expect/actual）同步到宿主窗口。
 - **知识网络 vs 标签**：`Topic` 是「一个知识网络」（一个图谱空间），`WikiPage.topicId` 表示所属网络；文档的多重归类用 `tags`（百科页来自 frontmatter，笔记来自编辑页输入）。笔记不再持有 `topicId`。
 - **3D 视图**：`WikiOrbitScreen` 用 Compose Canvas 手写旋转/透视管线（`Vec3` + `rotate` + `perspective`），节点布在立方体 26 个壳点上，纯表现层、不依赖 3D 引擎。
 - **桌面外壳（Windows，`desktopMain/kotlin/com/asd/plume/shell/`）**：入口 `main.kt` 先解析命令行（`DesktopArgs`）、再抢单实例（`SingleInstance`：数据目录 `instance.lock` 的 `FileLock` + `127.0.0.1` 随机端口的 TCP 控制通道 + `instance.json`），

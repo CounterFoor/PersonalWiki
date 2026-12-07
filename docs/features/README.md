@@ -18,7 +18,7 @@
 | [platforms.md](platforms.md) | Android / iOS / Desktop / HarmonyOS 接入与打包 | ✅（iOS 🧪） |
 | [llm-wiki.md](llm-wiki.md) | AI 维护的个人维基（llmwiki 移植）：页面规范、脚注/跨链解析、引用图、lint、搜索 | ✅（鸿蒙内存 ⏳） |
 | [llm-wiki-4plus1.md](llm-wiki-4plus1.md) | 维基特性的 4+1 视图：逻辑 / 进程 / 开发 / 物理 / 场景 | ✅ |
-| [ui-design-system.md](ui-design-system.md) | 设计令牌、自绘图标、公共组件、八个屏幕的视觉重构与动效 | ✅ |
+| [ui-design-system.md](ui-design-system.md) | 设计令牌（配色取自应用图标）、自绘图标、公共组件、各屏幕视觉重构与动效 | ✅ |
 | [topics.md](topics.md) | 知识网络（Topic）与文档标签（Tag）：网络隔离图谱空间、文档多标签归类、两级筛选 | ✅ |
 | [wiki-network-picker.md](wiki-network-picker.md) | 知识网络筛选：最近使用 3 个 + 全量选择抽屉（搜索 / 未归属 / 新建）、`lastUsedAt` 存储与老库迁移 | ✅ |
 | [wiki-orbit-3d.md](wiki-orbit-3d.md) | 知识网络 3D 沉浸视图：可旋转立方体、节点跳转、引用边 | ✅ |

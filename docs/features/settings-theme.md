@@ -16,8 +16,8 @@
 | 文件 | 职责 |
 | --- | --- |
 | `.../settings/AppSettings.kt` | `enum class ThemeMode { System, Light, Dark }` + `StateFlow<ThemeMode>` + `setThemeMode()` |
-| `.../ui/settings/SettingsScreen.kt` | 三个分区；私有 `SectionCard` / `InfoRow` |
-| `.../ui/theme/Theme.kt` | `PlumeTheme(darkTheme, content)`，自定义蓝色系明暗两套 `ColorScheme` |
+| `.../ui/settings/SettingsScreen.kt` | 品牌卡（`BrandSurface` 靛蓝底板 + 白色纸飞机）与三个分区；分组卡用 `AppCard` |
+| `.../ui/theme/Theme.kt` | `PlumeTheme(darkTheme, content)`，明暗两套 `ColorScheme` 的色板取自应用图标（`Brand` 五色 + `PlumePalette` 语义色），见 [ui-design-system.md](ui-design-system.md) |
 | `.../platform/Platform.kt` | `expect val platformName: String`（各平台 actual） |
 | `.../App.kt` | 把 `themeMode` 映射成 `darkTheme` 布尔：`System → isSystemInDarkTheme()` |
 

@@ -108,7 +108,30 @@
 - 桌面窗口标题、Android launcher label、鸿蒙应用名：羽记
 - 关于页不展示版本号等工程信息（按用户要求移除，见 `docs/features/settings-theme.md`）
 
-## 五、待办
+## 五、应用配色（界面色板）
+
+界面不另起一套颜色：设计令牌直接引用图标调色板（`Theme.kt` 的 `Brand` 对象），数值与第三节的 `C` 一一对应。
+
+| 图标元素 | 值 | 界面里的角色 |
+| --- | --- | --- |
+| `planeDark` | `#2B309E` | 头图 / 品牌卡渐变起点；深色主题的 `primaryContainer` |
+| `planeMain` | `#434CD6` | 浅色主题主色（按钮、选中、链接、图标）；iOS 强调色 |
+| `planeLight` | `#7C89FF` | 高亮与渐变收尾；深色主题主色 |
+| `bgTop` | `#E9F0FF` | 浅色主题 `surfaceContainerHigh`（胶囊、徽章底） |
+| `bgBottom` | `#CEE0FF` | 浅色主题 `surfaceContainerHighest` 的来源（取亮一档 `#DDE5FF`） |
+| `paper` | `#FFFFFF` | 卡片与输入框的面 |
+
+派生规则：
+
+- **浅色**：底纸 `#F4F7FF`（bgTop 再提亮一档），容器色阶 `#F8FAFF / #F1F5FF / #E9EEFF / #DDE5FF`，描边 `#D6DEF6`，文字 `#161A2E` / `#555E7C`。
+- **深色**：带靛味的深空蓝 `#090C18` 起，容器 `#0D1120 / #141930 / #1B2140 / #252C52`，主色换成 `planeLight`。
+- **辅色与强调色不再用青绿 / 赭**：secondary 取长春花加深（`#5A64DD`）、tertiary 取底纸色相的饱和蓝（`#2563EB`），都仍在图标的蓝色家族里。
+- **唯一例外**：体检「提醒」的琥珀（浅 `#B4611E` / 深 `#F3B27A`），作为状态色放在 `PlumePalette.warn`，不占 colorScheme 的 tertiary。
+- **头图纹样**：右上柔光、两道斜向柔光带、右下三道速度虚线，对应图标背景光带与纸飞机尾迹。
+
+改图标配色时同步改 `Theme.kt` 的 `Brand`；两处不一致时以图标为准。完整令牌与组件说明见 [ui-design-system.md](../features/ui-design-system.md)。
+
+## 六、待办
 
 - iOS 侧 `CFBundleDisplayName` 已改为「羽记」，但 `.app` 产物名与 Xcode scheme 仍是 `PersonalWiki`/`Plume` 混合，第一次在 macOS 上打开工程时统一一次。
 - 应用商店素材（截图、宣传图）尚未制作，需要时按 `app-icon.png` 的配色扩一套。
