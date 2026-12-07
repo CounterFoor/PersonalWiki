@@ -21,7 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -42,12 +41,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.asd.plume.ui.components.AppBadge
+import com.asd.plume.ui.components.AppCard
 import com.asd.plume.ui.components.AppIcon
 import com.asd.plume.ui.components.AppIconKind
 import com.asd.plume.ui.components.Hairline
 import com.asd.plume.ui.components.IconAction
 import com.asd.plume.ui.components.SectionHeader
-import com.asd.plume.ui.components.StatPill
 import com.asd.plume.ui.theme.Radius
 import com.asd.plume.ui.theme.Spacing
 import com.asd.plume.wiki.ReferenceType
@@ -100,11 +99,7 @@ fun WikiGraphScreen(
             verticalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
             item {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(Radius.card),
-                    color = scheme.surface
-                ) {
+                AppCard(modifier = Modifier.fillMaxWidth()) {
                     GraphCanvas(
                         graph = graph,
                         wikiColor = wikiColor,
@@ -227,11 +222,7 @@ private fun GraphCanvas(
 @Composable
 private fun GraphSummary(graph: WikiGraph, wikiColor: Color, sourceColor: Color) {
     val scheme = MaterialTheme.colorScheme
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(Radius.card),
-        color = scheme.surfaceContainerLow
-    ) {
+    AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm)
@@ -290,13 +281,12 @@ private fun LegendDot(label: String, color: Color) {
 private fun GraphNodeRow(node: WikiNode, onOpenPage: (String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val isWiki = node.sourceKind == SourceKind.Wiki
-    Surface(
+    AppCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Radius.md))
             .clickable(enabled = isWiki) { onOpenPage(node.path) },
-        shape = RoundedCornerShape(Radius.md),
-        color = scheme.surface
+        shape = RoundedCornerShape(Radius.md)
     ) {
         Row(
             modifier = Modifier.padding(Spacing.md),

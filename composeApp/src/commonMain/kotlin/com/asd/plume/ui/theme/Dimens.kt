@@ -31,6 +31,19 @@ object Radius {
     val hero = 26.dp
 }
 
+/**
+ * 描边宽度令牌。
+ *
+ * 界面层级靠「面 + 细线」而不是阴影：浅色底已经是浅蓝，再叠阴影会显脏。
+ */
+object Border {
+    /** 卡片、输入框的描边。 */
+    val hairline = 1.dp
+
+    /** 分区标题左侧的短竖条、列表选中指示条。 */
+    val accent = 3.dp
+}
+
 object IconSize {
     val sm = 16.dp
     val md = 20.dp

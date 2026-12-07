@@ -14,7 +14,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -31,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.asd.plume.ui.components.AppBadge
+import com.asd.plume.ui.components.AppCard
 import com.asd.plume.ui.components.ChipRow
 import com.asd.plume.ui.components.AppIcon
 import com.asd.plume.ui.components.AppIconKind
@@ -40,7 +40,6 @@ import com.asd.plume.ui.components.TopicChip
 import com.asd.plume.image.rememberImageStore
 import com.asd.plume.ui.theme.Radius
 import com.asd.plume.ui.theme.Spacing
-import com.asd.plume.wiki.PageKind
 import com.asd.plume.wiki.ReferenceType
 import com.asd.plume.wiki.SourceKind
 import com.asd.plume.domain.TopicRepository
@@ -179,11 +178,7 @@ fun WikiPageScreen(
                 }
             }
 
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(Radius.card),
-                color = scheme.surface
-            ) {
+            AppCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(Spacing.lg)) {
                     // 笔记/页面里可能出现 `![alt](image://<id>)` 本地图片引用
                     MarkdownBody(
@@ -199,10 +194,9 @@ fun WikiPageScreen(
                 SectionTitle(icon = AppIconKind.Source, text = "引用来源", count = citations.size)
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     citations.forEach { citation ->
-                        Surface(
+                        AppCard(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(Radius.md),
-                            color = scheme.surfaceContainerLow
+                            shape = RoundedCornerShape(Radius.md)
                         ) {
                             Row(
                                 modifier = Modifier.padding(
@@ -290,15 +284,9 @@ fun WikiPageScreen(
 @Composable
 private fun PageHeadCard(page: com.asd.plume.wiki.WikiPage) {
     val scheme = MaterialTheme.colorScheme
-    val container = when (page.kind) {
-        PageKind.Entity -> scheme.tertiaryContainer
-        PageKind.Comparison -> scheme.secondaryContainer
-        else -> scheme.primaryContainer
-    }
-    Surface(
+    AppCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(Radius.card),
-        color = container
+        color = pageKindContainer(page.kind)
     ) {
         Column(
             modifier = Modifier.padding(Spacing.lg),
@@ -371,13 +359,12 @@ private fun LinkRow(
     onClick: (() -> Unit)?
 ) {
     val scheme = MaterialTheme.colorScheme
-    Surface(
+    AppCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Radius.md))
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
-        shape = RoundedCornerShape(Radius.md),
-        color = scheme.surfaceContainerLow
+        shape = RoundedCornerShape(Radius.md)
     ) {
         Row(
             modifier = Modifier.padding(Spacing.md),

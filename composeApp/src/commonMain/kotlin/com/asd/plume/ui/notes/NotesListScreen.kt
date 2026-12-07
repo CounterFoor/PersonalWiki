@@ -37,6 +37,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
@@ -46,6 +48,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.asd.plume.domain.Note
 import com.asd.plume.domain.NoteRepository
 import com.asd.plume.domain.TopicRepository
@@ -54,9 +57,11 @@ import com.asd.plume.navigation.AppCommands
 import com.asd.plume.navigation.Screen
 import com.asd.plume.platform.nowMillis
 import com.asd.plume.ui.components.AppBottomBar
+import com.asd.plume.ui.components.AppCard
 import com.asd.plume.ui.components.AppIcon
 import com.asd.plume.ui.components.ChipRow
 import com.asd.plume.ui.components.AppIconKind
+import com.asd.plume.ui.components.BrandMark
 import com.asd.plume.ui.components.EmptyState
 import com.asd.plume.ui.components.HeroHeader
 import com.asd.plume.ui.components.PillSearchField
@@ -64,6 +69,8 @@ import com.asd.plume.ui.components.RoundIconAction
 import com.asd.plume.ui.components.SectionHeader
 import com.asd.plume.ui.components.TopicChip
 import com.asd.plume.ui.components.TagPill
+import com.asd.plume.ui.theme.Border
+import com.asd.plume.ui.theme.LocalPlumePalette
 import com.asd.plume.ui.theme.Radius
 import com.asd.plume.ui.theme.Spacing
 import com.asd.plume.util.relativeTimeLabel
@@ -135,7 +142,16 @@ fun NotesListScreen(
                         notes.size.toString() to "条笔记",
                         tagCount.toString() to "个标签",
                         visibleNotes.count { it.tags.isNotEmpty() }.toString() to "有标签"
-                    )
+                    ),
+                    header = {
+                        BrandMark(size = 26.dp, iconSize = 15.dp)
+                        Spacer(modifier = Modifier.width(Spacing.sm))
+                        Text(
+                            text = "PLUME",
+                            style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.6.sp),
+                            color = Color.White.copy(alpha = 0.82f)
+                        )
+                    }
                 )
             }
             item(key = "search") {
@@ -222,23 +238,30 @@ fun NotesListScreen(
     }
 }
 
+/** 新建按钮：图标里那三档靛蓝做成渐变，白色加号。 */
 @Composable
 private fun CreateNoteFab(onClick: () -> Unit) {
+    val palette = LocalPlumePalette.current
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
+        color = Color.Transparent,
+        contentColor = Color.White,
         shadowElevation = 8.dp,
         modifier = Modifier
             .width(56.dp)
             .height(56.dp)
     ) {
-        Box(contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Brush.linearGradient(listOf(palette.brandDeep, palette.brand))),
+            contentAlignment = Alignment.Center
+        ) {
             AppIcon(
                 kind = AppIconKind.Plus,
                 size = 24.dp,
-                tint = MaterialTheme.colorScheme.onPrimary
+                tint = Color.White
             )
         }
     }
@@ -252,78 +275,75 @@ private fun NoteCard(
     onRequestDelete: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
+    val palette = LocalPlumePalette.current
     val clipboard = LocalClipboardManager.current
     var menuExpanded by remember { mutableStateOf(false) }
     Box {
-        Surface(
+        AppCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(Radius.card))
                 .onSecondaryClick { menuExpanded = true }
-                .clickable(onClick = onOpen),
-        shape = RoundedCornerShape(Radius.card),
-        color = scheme.surface,
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp
-    ) {
-        Row(modifier = Modifier.height(intrinsicSize = androidx.compose.foundation.layout.IntrinsicSize.Min)) {
-            // 左侧色条：卡片的一点点「书签感」，压低存在感
-            Box(
-                modifier = Modifier
-                    .width(3.dp)
-                    .fillMaxHeight()
-                    .background(scheme.primary.copy(alpha = 0.55f))
-            )
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(Spacing.lg),
-                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = note.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    RoundIconAction(
-                        kind = AppIconKind.Trash,
-                        contentDescription = "删除笔记",
-                        onClick = onRequestDelete,
-                        tint = scheme.onSurfaceVariant.copy(alpha = 0.7f)
-                    )
-                }
-                if (note.content.isNotBlank()) {
-                    Text(
-                        text = note.content,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = scheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+                .clickable(onClick = onOpen)
+        ) {
+            Row(modifier = Modifier.height(intrinsicSize = androidx.compose.foundation.layout.IntrinsicSize.Min)) {
+                // 左侧色条：靛蓝到长春花的竖向渐变，像夹在书里的一枚书签
+                Box(
+                    modifier = Modifier
+                        .width(Border.accent)
+                        .fillMaxHeight()
+                        .background(Brush.verticalGradient(listOf(palette.brand, palette.brandSoft)))
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(Spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                 ) {
-                    note.tags.take(3).forEach { tag -> TagPill(text = "#$tag") }
-                    Spacer(modifier = Modifier.weight(1f))
-                    AppIcon(
-                        kind = AppIconKind.Clock,
-                        size = 13.dp,
-                        tint = scheme.onSurfaceVariant.copy(alpha = 0.75f)
-                    )
-                    Text(
-                        text = relativeTimeLabel(now, note.updatedAt),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = scheme.onSurfaceVariant
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = note.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        RoundIconAction(
+                            kind = AppIconKind.Trash,
+                            contentDescription = "删除笔记",
+                            onClick = onRequestDelete,
+                            tint = scheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        )
+                    }
+                    if (note.content.isNotBlank()) {
+                        Text(
+                            text = note.content,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = scheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+                    ) {
+                        note.tags.take(3).forEach { tag -> TagPill(text = "#$tag") }
+                        Spacer(modifier = Modifier.weight(1f))
+                        AppIcon(
+                            kind = AppIconKind.Clock,
+                            size = 13.dp,
+                            tint = scheme.onSurfaceVariant.copy(alpha = 0.75f)
+                        )
+                        Text(
+                            text = relativeTimeLabel(now, note.updatedAt),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = scheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
-        }
         }
 
         // 右键菜单（D26）：与页面主题一致的 DropdownMenu，不用 AWT ContextMenuArea。

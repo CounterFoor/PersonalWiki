@@ -105,7 +105,7 @@ fun WikiOrbitScreen(
             .fillMaxSize()
             .background(
                 Brush.radialGradient(
-                    colors = listOf(Color(0xFF1A2144), Color(0xFF090C14)),
+                    colors = listOf(Color(0xFF1E2370), Color(0xFF070914)),
                     radius = 1800f
                 )
             )
@@ -167,7 +167,7 @@ fun WikiOrbitScreen(
                     val pa = rotate(a, yaw, pitch)
                     val pb = rotate(b, yaw, pitch)
                     drawLine(
-                        color = Color(0xFF6C7CFF).copy(alpha = 0.12f),
+                        color = Color(0xFF7C89FF).copy(alpha = 0.14f),
                         start = project(pa, center, cubeRadius),
                         end = project(pb, center, cubeRadius),
                         strokeWidth = 1.2f
@@ -181,9 +181,9 @@ fun WikiOrbitScreen(
                     val alpha = (0.52f - (from.depth + to.depth) * 0.10f).coerceIn(0.12f, 0.48f)
                     drawLine(
                         color = if (edge.type == ReferenceType.Citation) {
-                            Color(0xFF7EE3FF).copy(alpha = alpha)
+                            Color(0xFFC3CCFF).copy(alpha = alpha)
                         } else {
-                            Color(0xFFB6A6FF).copy(alpha = alpha * 0.9f)
+                            Color(0xFF7C89FF).copy(alpha = alpha * 0.9f)
                         },
                         start = from.center,
                         end = to.center,
@@ -259,8 +259,8 @@ fun WikiOrbitScreen(
             horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            LegendDot(color = Color(0xFF7EE3FF), label = "脚注引用")
-            LegendDot(color = Color(0xFFB6A6FF), label = "跨页链接")
+            LegendDot(color = Color(0xFFC3CCFF), label = "脚注引用")
+            LegendDot(color = Color(0xFF7C89FF), label = "跨页链接")
             LegendDot(color = Color.White.copy(alpha = 0.85f), label = "${nodes.size} 个文档")
         }
 
@@ -363,9 +363,9 @@ private fun LegendDot(color: Color, label: String) {
 }
 
 private fun PageKind.nodeColor(): Color = when (this) {
-    PageKind.Entity -> Color(0xFFFFB37A)
-    PageKind.Comparison -> Color(0xFFB6A6FF)
-    PageKind.Plan -> Color(0xFF7EE3FF)
-    PageKind.Concept -> Color(0xFF8FB4FF)
-    PageKind.Overview, PageKind.Other -> Color(0xFF9AA6C8)
+    PageKind.Entity -> Color(0xFF5AA2FF)
+    PageKind.Comparison -> Color(0xFFA7B1FF)
+    PageKind.Plan -> Color(0xFFC7D2FF)
+    PageKind.Concept -> Color(0xFF7C89FF)
+    PageKind.Overview, PageKind.Other -> Color(0xFF8E99BF)
 }

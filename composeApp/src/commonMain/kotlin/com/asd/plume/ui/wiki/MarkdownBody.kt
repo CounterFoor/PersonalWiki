@@ -2,6 +2,7 @@ package com.asd.plume.ui.wiki
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -112,6 +113,7 @@ fun MarkdownBody(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(10.dp))
                         .padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
                     if (block.language.isNotBlank()) {
@@ -140,7 +142,7 @@ fun MarkdownBody(
                             .width(2.dp)
                             .fillMaxHeight()
                             .clip(RoundedCornerShape(1.dp))
-                            .background(MaterialTheme.colorScheme.outlineVariant)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
                     )
                     Text(
                         text = inlineMarkdown(block.text),

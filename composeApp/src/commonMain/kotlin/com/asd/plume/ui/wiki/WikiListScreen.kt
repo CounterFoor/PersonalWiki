@@ -45,9 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,17 +55,19 @@ import com.asd.plume.domain.TopicRepository
 import com.asd.plume.navigation.Screen
 import com.asd.plume.ui.components.AppBadge
 import com.asd.plume.ui.components.AppBottomBar
+import com.asd.plume.ui.components.AppCard
 import com.asd.plume.ui.components.AppIcon
 import com.asd.plume.ui.components.AppIconKind
 import com.asd.plume.ui.components.ChipRow
 import com.asd.plume.ui.components.EmptyState
 import com.asd.plume.ui.components.Hairline
+import com.asd.plume.ui.components.HeroHeader
 import com.asd.plume.ui.components.IconAction
 import com.asd.plume.ui.components.PillSearchField
 import com.asd.plume.ui.components.SectionHeader
-import com.asd.plume.ui.components.StatPill
 import com.asd.plume.ui.components.TagPill
 import com.asd.plume.ui.components.TopicChip
+import com.asd.plume.ui.theme.Border
 import com.asd.plume.ui.theme.IconSize
 import com.asd.plume.ui.theme.Radius
 import com.asd.plume.ui.theme.Spacing
@@ -647,86 +647,50 @@ private fun WikiHero(
     onOpenGraph: () -> Unit,
     onOpenLint: () -> Unit
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val brush = Brush.linearGradient(
-        listOf(scheme.secondary, lerp(scheme.secondary, scheme.primary, 0.65f))
-    )
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(Radius.hero))
-            .background(brush)
-            .padding(Spacing.lg),
-        verticalArrangement = Arrangement.spacedBy(Spacing.xs)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            AppIcon(kind = AppIconKind.Wiki, size = 18.dp, tint = scheme.onSecondary)
+    HeroHeader(
+        title = "知识网络",
+        subtitle = "页面之间靠脚注引用与跨页链接相连，写入即更新图谱。",
+        stats = listOf(
+            pageCount.toString() to "页面",
+            sourceCount.toString() to "源文件",
+            edgeCount.toString() to "引用边"
+        ),
+        header = {
+            AppIcon(kind = AppIconKind.Wiki, size = 18.dp, tint = Color.White)
+            Spacer(modifier = Modifier.width(6.dp))
             Text(
-                text = "  百科",
-                style = MaterialTheme.typography.titleMedium,
-                color = scheme.onSecondary
+                text = "百科",
+                style = MaterialTheme.typography.labelLarge,
+                color = Color.White.copy(alpha = 0.9f)
             )
             Spacer(modifier = Modifier.weight(1f))
             IconAction(
                 kind = AppIconKind.Graph,
                 label = "图谱",
                 onClick = onOpenGraph,
-                tint = scheme.onSecondary,
-                container = scheme.onSecondary.copy(alpha = 0.18f)
+                tint = Color.White,
+                container = Color.White.copy(alpha = 0.16f)
             )
+            Spacer(modifier = Modifier.width(Spacing.xs))
             IconAction(
                 kind = AppIconKind.Lint,
                 label = "体检",
                 onClick = onOpenLint,
-                tint = scheme.onSecondary,
-                container = scheme.onSecondary.copy(alpha = 0.18f)
+                tint = Color.White,
+                container = Color.White.copy(alpha = 0.16f)
             )
         }
-        Text(
-            text = "知识网络",
-            style = MaterialTheme.typography.displaySmall,
-            color = scheme.onSecondary
-        )
-        Text(
-            text = "页面之间靠脚注引用与跨页链接相连，写入即更新图谱。",
-            style = MaterialTheme.typography.bodySmall,
-            color = scheme.onSecondary.copy(alpha = 0.85f)
-        )
-        Row(
-            modifier = Modifier.padding(top = Spacing.sm),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
-        ) {
-            StatPill(
-                value = pageCount.toString(),
-                label = "页面",
-                container = scheme.onSecondary.copy(alpha = 0.18f),
-                content = scheme.onSecondary
-            )
-            StatPill(
-                value = sourceCount.toString(),
-                label = "源文件",
-                container = scheme.onSecondary.copy(alpha = 0.18f),
-                content = scheme.onSecondary
-            )
-            StatPill(
-                value = edgeCount.toString(),
-                label = "引用边",
-                container = scheme.onSecondary.copy(alpha = 0.18f),
-                content = scheme.onSecondary
-            )
-        }
-    }
+    )
 }
 
 @Composable
 private fun HubCard(page: WikiPage, onOpenPage: (String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Surface(
+    AppCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Radius.card))
             .clickable { onOpenPage(page.path) },
-        shape = RoundedCornerShape(Radius.card),
         color = scheme.primaryContainer
     ) {
         Column(
@@ -772,13 +736,11 @@ private fun HubCard(page: WikiPage, onOpenPage: (String) -> Unit) {
 @Composable
 private fun PageCard(page: WikiPage, onOpenPage: (String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Surface(
+    AppCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Radius.card))
-            .clickable { onOpenPage(page.path) },
-        shape = RoundedCornerShape(Radius.card),
-        color = scheme.surface
+            .clickable { onOpenPage(page.path) }
     ) {
         Row(
             modifier = Modifier.padding(Spacing.lg),
@@ -789,7 +751,7 @@ private fun PageCard(page: WikiPage, onOpenPage: (String) -> Unit) {
                 modifier = Modifier
                     .size(38.dp)
                     .clip(CircleShape)
-                    .background(kindContainer(page.kind)),
+                    .background(pageKindContainer(page.kind)),
                 contentAlignment = Alignment.Center
             ) {
                 AppIcon(
@@ -799,7 +761,7 @@ private fun PageCard(page: WikiPage, onOpenPage: (String) -> Unit) {
                         AppIconKind.Notes
                     },
                     size = IconSize.sm,
-                    tint = kindContent(page.kind)
+                    tint = pageKindContent(page.kind)
                 )
             }
             Column(
@@ -860,13 +822,11 @@ private fun PageCard(page: WikiPage, onOpenPage: (String) -> Unit) {
 @Composable
 private fun SearchHitCard(hit: SearchHit, onOpenPage: (String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Surface(
+    AppCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Radius.card))
-            .clickable { onOpenPage(hit.path) },
-        shape = RoundedCornerShape(Radius.card),
-        color = scheme.surface
+            .clickable { onOpenPage(hit.path) }
     ) {
         Column(
             modifier = Modifier.padding(Spacing.lg),
@@ -922,11 +882,7 @@ private fun SourcesSummaryCard(
     onOpenGraph: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(Radius.card),
-        color = scheme.surfaceContainerLow
-    ) {
+    AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm)
@@ -967,21 +923,6 @@ private fun NetworkMetric(label: String, value: String) {
     }
 }
 
-/** 页面类型 → 图标底色（概念=主色、实体=赭色、对比=青色）。 */
-@Composable
-private fun kindContainer(kind: PageKind) = when (kind) {
-    PageKind.Entity -> MaterialTheme.colorScheme.tertiaryContainer
-    PageKind.Comparison -> MaterialTheme.colorScheme.secondaryContainer
-    else -> MaterialTheme.colorScheme.primaryContainer
-}
-
-@Composable
-private fun kindContent(kind: PageKind) = when (kind) {
-    PageKind.Entity -> MaterialTheme.colorScheme.onTertiaryContainer
-    PageKind.Comparison -> MaterialTheme.colorScheme.onSecondaryContainer
-    else -> MaterialTheme.colorScheme.onPrimaryContainer
-}
-
 /**
  * 3D 知识网络入口。
  *
@@ -999,7 +940,8 @@ private fun OrbitEntryCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(Radius.card),
         color = scheme.primaryContainer,
-        contentColor = scheme.onPrimaryContainer
+        contentColor = scheme.onPrimaryContainer,
+        border = BorderStroke(Border.hairline, scheme.outlineVariant)
     ) {
         Row(
             modifier = Modifier.padding(Spacing.md),

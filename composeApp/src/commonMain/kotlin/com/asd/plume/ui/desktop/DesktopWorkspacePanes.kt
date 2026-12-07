@@ -57,8 +57,9 @@ import com.asd.plume.ui.theme.DesktopMetrics
 import com.asd.plume.ui.theme.IconSize
 import com.asd.plume.ui.theme.Radius
 import com.asd.plume.ui.theme.Spacing
+import com.asd.plume.ui.wiki.pageKindContainer
+import com.asd.plume.ui.wiki.pageKindContent
 import com.asd.plume.util.relativeTimeLabel
-import com.asd.plume.wiki.PageKind
 import com.asd.plume.wiki.WikiPage
 
 @Composable

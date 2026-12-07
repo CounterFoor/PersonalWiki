@@ -38,12 +38,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.asd.plume.ui.components.AppBadge
+import com.asd.plume.ui.components.AppCard
 import com.asd.plume.ui.components.AppIcon
 import com.asd.plume.ui.components.AppIconKind
 import com.asd.plume.ui.components.EmptyState
 import com.asd.plume.ui.components.HeroHeader
 import com.asd.plume.ui.components.IconAction
 import com.asd.plume.ui.components.SectionHeader
+import com.asd.plume.ui.theme.LocalPlumePalette
 import com.asd.plume.ui.theme.Radius
 import com.asd.plume.ui.theme.Spacing
 import com.asd.plume.wiki.LintFinding
@@ -131,13 +133,11 @@ fun WikiLintScreen(
 @Composable
 private fun FindingCard(finding: LintFinding, onOpenPage: (String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val palette = LocalPlumePalette.current
     val isError = finding.severity == LintSeverity.Error
-    val accent = if (isError) scheme.error else scheme.tertiary
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(Radius.card),
-        color = scheme.surface
-    ) {
+    // 提醒用琥珀（状态色，不是品牌色）：它必须与错误红一眼分开，又不混进品牌蓝里。
+    val accent = if (isError) scheme.error else palette.warn
+    AppCard(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

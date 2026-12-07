@@ -36,7 +36,8 @@ import com.asd.plume.ui.components.TagPill
 import com.asd.plume.ui.theme.DesktopMetrics
 import com.asd.plume.ui.theme.Spacing
 import com.asd.plume.ui.wiki.MarkdownBody
-import com.asd.plume.wiki.PageKind
+import com.asd.plume.ui.wiki.pageKindContainer
+import com.asd.plume.ui.wiki.pageKindContent
 import com.asd.plume.wiki.WikiPage
 import com.asd.plume.wiki.WikiRepository
 
@@ -251,31 +252,6 @@ private fun DesktopSection(title: String, count: Int) {
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
         )
-    }
-}
-
-/** 列表行里用的小徽章配色：不同页面类型给一点视觉区分。 */
-@Composable
-internal fun pageKindContainer(kind: PageKind): androidx.compose.ui.graphics.Color {
-    val scheme = MaterialTheme.colorScheme
-    return when (kind) {
-        PageKind.Overview -> scheme.primaryContainer
-        PageKind.Plan -> scheme.tertiaryContainer
-        PageKind.Concept -> scheme.secondaryContainer
-        PageKind.Entity -> scheme.surfaceContainerHighest
-        PageKind.Comparison -> scheme.primaryContainer
-        PageKind.Other -> scheme.surfaceContainerHigh
-    }
-}
-
-@Composable
-internal fun pageKindContent(kind: PageKind): androidx.compose.ui.graphics.Color {
-    val scheme = MaterialTheme.colorScheme
-    return when (kind) {
-        PageKind.Overview, PageKind.Comparison -> scheme.onPrimaryContainer
-        PageKind.Plan -> scheme.onTertiaryContainer
-        PageKind.Concept -> scheme.onSecondaryContainer
-        else -> scheme.onSurfaceVariant
     }
 }
 

@@ -48,6 +48,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,6 +64,7 @@ import com.asd.plume.navigation.DraftRequests
 import com.asd.plume.navigation.NoteDraft
 import com.asd.plume.ui.components.AppIcon
 import com.asd.plume.ui.components.AppIconKind
+import com.asd.plume.ui.components.BrandMark
 import com.asd.plume.ui.theme.DesktopMetrics
 import com.asd.plume.ui.theme.Radius
 import com.asd.plume.ui.theme.Spacing
@@ -524,15 +527,7 @@ private fun DesktopSidebar(
                 .padding(start = Spacing.md, end = Spacing.sm),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(scheme.primary),
-                contentAlignment = Alignment.Center
-            ) {
-                AppIcon(kind = AppIconKind.Wiki, size = 15.dp, tint = scheme.onPrimary)
-            }
+            BrandMark(size = 28.dp, iconSize = 15.dp)
             Spacer(modifier = Modifier.width(Spacing.sm))
             Text(
                 text = "羽记",
@@ -748,6 +743,12 @@ private fun DesktopTabItem(
                     else -> Color.Transparent
                 }
             )
+            // 激活页签顶上一道 2dp 主色线：白底页签在浅色条上不够醒目，这道线给出明确的「当前页」。
+            .drawBehind {
+                if (active) {
+                    drawRect(color = scheme.primary, size = Size(size.width, 2.dp.toPx()))
+                }
+            }
             .hoverable(interaction)
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(interactionSource = interaction, indication = null, onClick = onActivate)

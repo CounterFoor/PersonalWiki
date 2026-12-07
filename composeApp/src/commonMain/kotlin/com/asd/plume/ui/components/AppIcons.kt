@@ -45,7 +45,8 @@ enum class AppIconKind {
     Clock,
     Share,
     Account,
-    Info
+    Info,
+    Plume
 }
 
 @Composable
@@ -80,8 +81,25 @@ fun AppIcon(
             AppIconKind.Share -> drawShare(tint, stroke)
             AppIconKind.Account -> drawAccount(tint, stroke)
             AppIconKind.Info -> drawInfo(tint, stroke)
+            AppIconKind.Plume -> drawPlume(tint, stroke)
         }
     }
+}
+
+/**
+ * 纸飞机（品牌标）：与图标里的折纸飞机同向（朝右上），左翼尖 → 右上尖 → 下翼尖 → 内折点，
+ * 再用一条中缝把内折点连到右上尖。
+ */
+private fun DrawScope.drawPlume(tint: Color, stroke: Stroke) {
+    val plane = Path().apply {
+        moveTo(size.width * 0.14f, size.height * 0.50f)
+        lineTo(size.width * 0.86f, size.height * 0.16f)
+        lineTo(size.width * 0.60f, size.height * 0.84f)
+        lineTo(size.width * 0.46f, size.height * 0.58f)
+        close()
+    }
+    drawPath(plane, tint, style = stroke)
+    drawLine(tint, at(0.46f, 0.58f), at(0.86f, 0.16f), strokeWidth = stroke.width, cap = StrokeCap.Round)
 }
 
 /** 归一化坐标 → 画布坐标。 */

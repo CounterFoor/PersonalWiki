@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.asd.plume.ui.components.AppIcon
 import com.asd.plume.ui.components.AppIconKind
+import com.asd.plume.ui.theme.Border
 import com.asd.plume.ui.theme.DesktopMetrics
 import com.asd.plume.ui.theme.Radius
 import com.asd.plume.ui.theme.Spacing
@@ -77,7 +78,7 @@ internal fun DesktopRow(
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val background = when {
-        selected -> scheme.primary.copy(alpha = 0.10f)
+        selected -> scheme.primary.copy(alpha = 0.12f)
         hovered && enabled -> scheme.onSurface.copy(alpha = 0.045f)
         else -> Color.Transparent
     }
@@ -91,8 +92,8 @@ internal fun DesktopRow(
                     Modifier.drawBehind {
                         drawRoundRect(
                             color = scheme.primary,
-                            topLeft = Offset(0f, size.height * 0.26f),
-                            size = Size(3.dp.toPx(), size.height * 0.48f),
+                            topLeft = Offset(0f, size.height * 0.24f),
+                            size = Size(Border.accent.toPx(), size.height * 0.52f),
                             cornerRadius = CornerRadius(2.dp.toPx())
                         )
                     }
@@ -226,7 +227,8 @@ internal fun DesktopPrimaryButton(
 
 /**
  * 桌面搜索框：比手机端的胶囊更「扁平」——40dp 高、10dp 圆角、细描边，
- * 聚焦时描边转主色。搜索是列表页的高频动作，值得一个明确的焦点提示。
+ * 聚焦时描边转主色并在外面套一圈 3dp 的主色光环。搜索是列表页的高频动作，
+ * 值得一个明确的焦点提示。
  */
 @Composable
 internal fun DesktopSearchField(
@@ -238,16 +240,27 @@ internal fun DesktopSearchField(
     val scheme = MaterialTheme.colorScheme
     var focused by remember { mutableStateOf(false) }
     val borderColor = when {
-        focused -> scheme.primary.copy(alpha = 0.65f)
+        focused -> scheme.primary
         else -> scheme.outlineVariant.copy(alpha = 0.9f)
     }
+    val ring = 3.dp
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(40.dp)
+            // 光环画在 clip 之前：它要落在输入框外面，而不是被圆角裁掉。
+            .drawBehind {
+                if (!focused) return@drawBehind
+                drawRoundRect(
+                    color = scheme.primary.copy(alpha = 0.16f),
+                    topLeft = Offset(-ring.toPx(), -ring.toPx()),
+                    size = Size(size.width + ring.toPx() * 2, size.height + ring.toPx() * 2),
+                    cornerRadius = CornerRadius((Radius.sm + ring).toPx())
+                )
+            }
             .clip(RoundedCornerShape(Radius.sm))
             .background(if (focused) scheme.surface else scheme.surfaceContainerLow)
-            .border(1.dp, borderColor, RoundedCornerShape(Radius.sm))
+            .border(Border.hairline, borderColor, RoundedCornerShape(Radius.sm))
             .padding(start = 10.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)

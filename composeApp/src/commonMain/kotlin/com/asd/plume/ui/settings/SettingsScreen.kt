@@ -1,14 +1,17 @@
 package com.asd.plume.ui.settings
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,7 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.asd.plume.navigation.Screen
@@ -36,8 +39,10 @@ import com.asd.plume.settings.AppSettings
 import com.asd.plume.settings.ThemeMode
 import com.asd.plume.ui.components.AppBadge
 import com.asd.plume.ui.components.AppBottomBar
+import com.asd.plume.ui.components.AppCard
 import com.asd.plume.ui.components.AppIcon
 import com.asd.plume.ui.components.AppIconKind
+import com.asd.plume.ui.components.BrandSurface
 import com.asd.plume.ui.components.Hairline
 import com.asd.plume.ui.components.InfoRow
 import com.asd.plume.ui.components.TagPill
@@ -136,42 +141,37 @@ fun SettingsScreen(
     }
 }
 
+/** 品牌卡：与头图同一块靛蓝底板，白色纸飞机 + 名称。 */
 @Composable
 private fun BrandCard() {
-    val scheme = MaterialTheme.colorScheme
-    Surface(
+    BrandSurface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(Radius.card),
-        color = scheme.primaryContainer
+        shape = RoundedCornerShape(Radius.card)
     ) {
         Row(
             modifier = Modifier.padding(Spacing.lg),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
-            Surface(
-                shape = CircleShape,
-                color = scheme.primary,
-                contentColor = scheme.onPrimary,
-                modifier = Modifier.padding(0.dp)
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
             ) {
-                AppIcon(
-                    kind = AppIconKind.Wiki,
-                    size = 26.dp,
-                    tint = scheme.onPrimary,
-                    modifier = Modifier.padding(11.dp)
-                )
+                AppIcon(kind = AppIconKind.Plume, size = 22.dp, tint = Color.White)
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = "羽记",
                     style = MaterialTheme.typography.titleLarge,
-                    color = scheme.onPrimaryContainer
+                    color = Color.White
                 )
                 Text(
                     text = "本地优先的个人知识库",
                     style = MaterialTheme.typography.labelSmall,
-                    color = scheme.onPrimaryContainer.copy(alpha = 0.8f)
+                    color = Color.White.copy(alpha = 0.84f)
                 )
             }
         }
@@ -197,11 +197,7 @@ private fun SettingsGroup(
                 color = scheme.onSurfaceVariant
             )
         }
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(Radius.card),
-            color = scheme.surface
-        ) {
+        AppCard(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier.padding(Spacing.lg),
                 verticalArrangement = Arrangement.spacedBy(Spacing.md)

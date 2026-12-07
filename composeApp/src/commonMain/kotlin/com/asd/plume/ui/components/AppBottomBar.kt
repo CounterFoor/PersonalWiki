@@ -36,7 +36,8 @@ import com.asd.plume.ui.theme.Spacing
  * 底部导航：自绘「胶囊 + 图标 + 文字」。
  *
  * 不用 M3 的 NavigationBar，因为它会强制 80dp 高度并给未选中项留大量留白，
- * 三个 tab 的移动端更紧凑好看；选中态用主色容器做背景，宽度随选中动画过渡。
+ * 三个 tab 的移动端更紧凑好看；选中态是一枚实心主色胶囊（与图标里「靛蓝压在浅蓝上」
+ * 的关系一致），宽度随选中动画过渡。
  */
 @Composable
 fun AppBottomBar(
@@ -47,9 +48,9 @@ fun AppBottomBar(
     val scheme = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = scheme.surfaceContainerLow,
+        color = scheme.surface,
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
-        shadowElevation = 10.dp
+        shadowElevation = 8.dp
     ) {
         Row(
             modifier = Modifier
@@ -91,11 +92,11 @@ private fun BottomBarItem(
 ) {
     val scheme = MaterialTheme.colorScheme
     val container by animateColorAsState(
-        targetValue = if (selected) scheme.primaryContainer else Color.Transparent,
+        targetValue = if (selected) scheme.primary else Color.Transparent,
         label = "bottomBarContainer"
     )
     val content by animateColorAsState(
-        targetValue = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+        targetValue = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
         label = "bottomBarContent"
     )
     val horizontal by animateDpAsState(

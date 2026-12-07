@@ -1,17 +1,21 @@
 package com.asd.plume.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -23,14 +27,24 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -40,70 +54,189 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.asd.plume.ui.theme.Border
 import com.asd.plume.ui.theme.IconSize
+import com.asd.plume.ui.theme.LocalPlumePalette
+import com.asd.plume.ui.theme.PlumePalette
 import com.asd.plume.ui.theme.Radius
 import com.asd.plume.ui.theme.Spacing
 
 /**
- * 跨屏幕复用的呈现组件：头图、搜索框、徽章、分区标题、空态。
+ * 跨屏幕复用的呈现组件：头图、卡片、搜索框、徽章、分区标题、空态。
  *
  * 这些组件只描述「长什么样」，不包含业务逻辑，方便在笔记/百科/设置之间保持一致。
+ * 配色只有两个来源：主题令牌（MaterialTheme.colorScheme）与品牌色（LocalPlumePalette），
+ * 组件里不写第三种颜色。
  */
 
-/** 顶部渐变头图：大标题 + 一句副标题 + 若干统计。 */
+/**
+ * 顶部品牌头图：靛蓝渐变 + 图标同款纹样（右上柔光、斜向柔光带、右下速度虚线）。
+ *
+ * 底色用固定的品牌色，不随主题换色：头图是「品牌时刻」，浅深主题下都应该是同一块靛蓝，
+ * 文字与图标固定白色。[header] 是标题上方的一整行（栏目名 + 右侧入口），由调用方自己排。
+ */
 @Composable
 fun HeroHeader(
     title: String,
     subtitle: String,
     modifier: Modifier = Modifier,
-    stats: List<Pair<String, String>> = emptyList()
+    stats: List<Pair<String, String>> = emptyList(),
+    header: (@Composable RowScope.() -> Unit)? = null
 ) {
-    val scheme = MaterialTheme.colorScheme
-    // 渐变收一点：主色到青绿走 0.3 而不是 0.45，避免头图显得花。
-    val end = lerp(scheme.primary, scheme.tertiary, 0.3f)
-    val brush = Brush.linearGradient(listOf(scheme.primary, end))
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(Radius.hero))
-            .background(brush)
-            .padding(horizontal = Spacing.lg, vertical = Spacing.lg),
-        verticalArrangement = Arrangement.spacedBy(Spacing.xs)
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.displaySmall,
-            color = scheme.onPrimary
-        )
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = scheme.onPrimary.copy(alpha = 0.82f)
-        )
-        if (stats.isNotEmpty()) {
-            Row(
-                modifier = Modifier.padding(top = Spacing.sm),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
-            ) {
-                stats.forEach { (value, label) -> StatPill(value = value, label = label) }
+    BrandSurface(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(Radius.hero)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.lg, vertical = Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+        ) {
+            if (header != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = header
+                )
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.displaySmall,
+                color = Color.White
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.84f)
+            )
+            if (stats.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.padding(top = Spacing.sm),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                ) {
+                    stats.forEach { (value, label) -> StatPill(value = value, label = label) }
+                }
             }
         }
     }
 }
 
-/** 头图上的半透明统计胶囊。 */
+/**
+ * 品牌底板：靛蓝渐变 + 图标同款纹样。
+ *
+ * 头图、设置页品牌卡这类「品牌时刻」都从这里取底色：固定用图标的三档蓝，
+ * 浅深主题下是同一块靛蓝，上面的文字与图标固定白色。
+ */
+@Composable
+fun BrandSurface(
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(Radius.hero),
+    content: @Composable () -> Unit
+) {
+    val palette = LocalPlumePalette.current
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        palette.brandDeep,
+                        palette.brand,
+                        lerp(palette.brand, palette.brandSoft, 0.45f)
+                    )
+                )
+            )
+            .drawBehind { drawHeroMotif(palette) }
+    ) {
+        content()
+    }
+}
+
+/**
+ * 头图纹样：三样东西都来自应用图标——背景那条斜向柔光带、纸飞机身后的速度虚线、
+ * 以及左上浅、右下深的底纸渐变。透明度压得很低，只做质感，不与文字抢视线。
+ */
+private fun DrawScope.drawHeroMotif(palette: PlumePalette) {
+    val w = size.width
+    val h = size.height
+
+    // 右上角柔光：让渐变有「光从一侧打过来」的方向感
+    val glowCenter = Offset(w * 0.94f, h * 0.04f)
+    val glowRadius = w * 0.55f
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(palette.brandSoft.copy(alpha = 0.30f), Color.Transparent),
+            center = glowCenter,
+            radius = glowRadius
+        ),
+        radius = glowRadius,
+        center = glowCenter
+    )
+
+    // 斜向柔光带：一宽一窄两道，对应图标背景的光带
+    val wide = Path().apply {
+        moveTo(w * 0.60f, 0f)
+        lineTo(w * 0.86f, 0f)
+        lineTo(w * 0.58f, h)
+        lineTo(w * 0.32f, h)
+        close()
+    }
+    drawPath(wide, Color.White.copy(alpha = 0.07f))
+    val narrow = Path().apply {
+        moveTo(w * 0.90f, 0f)
+        lineTo(w * 0.96f, 0f)
+        lineTo(w * 0.68f, h)
+        lineTo(w * 0.62f, h)
+        close()
+    }
+    drawPath(narrow, Color.White.copy(alpha = 0.05f))
+
+    // 右下角三道速度虚线：长短递减，对应图标里纸飞机尾迹
+    val right = w - 18.dp.toPx()
+    val stroke = 2.5.dp.toPx()
+    listOf(34.dp, 22.dp, 12.dp).forEachIndexed { index, length ->
+        val y = h - (36.dp.toPx() - index * 10.dp.toPx())
+        drawLine(
+            color = Color.White.copy(alpha = 0.26f - index * 0.07f),
+            start = Offset(right - length.toPx(), y),
+            end = Offset(right, y),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round
+        )
+    }
+}
+
+/** 品牌小标：靛蓝渐变圆角块 + 纸飞机线稿。桌面侧栏头与设置品牌卡共用。 */
+@Composable
+fun BrandMark(
+    modifier: Modifier = Modifier,
+    size: Dp = 28.dp,
+    iconSize: Dp = 16.dp
+) {
+    val palette = LocalPlumePalette.current
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(RoundedCornerShape(size * 0.3f))
+            .background(Brush.linearGradient(listOf(palette.brandDeep, palette.brand))),
+        contentAlignment = Alignment.Center
+    ) {
+        AppIcon(kind = AppIconKind.Plume, size = iconSize, tint = Color.White)
+    }
+}
+
+/** 头图上的统计胶囊：半透明底 + 细描边，像一层玻璃。 */
 @Composable
 fun StatPill(
     value: String,
     label: String,
     modifier: Modifier = Modifier,
-    container: Color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.18f),
-    content: Color = MaterialTheme.colorScheme.onPrimary
+    container: Color = Color.White.copy(alpha = 0.14f),
+    content: Color = Color.White
 ) {
     Surface(
         modifier = modifier,
         shape = CircleShape,
-        color = container
+        color = container,
+        border = BorderStroke(Border.hairline, content.copy(alpha = 0.22f))
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -125,7 +258,30 @@ fun StatPill(
     }
 }
 
-/** 胶囊搜索框：左侧放大镜、右侧清除。 */
+/**
+ * 内容卡片：白面 + 1dp 描边。
+ *
+ * 浅色主题的底色已经是浅蓝，卡片再叠阴影会显脏；这里统一成「面 + 细线」，
+ * 手机 / 桌面 / 鸿蒙三端都靠这一层表达层级。
+ */
+@Composable
+fun AppCard(
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(Radius.card),
+    color: Color = MaterialTheme.colorScheme.surface,
+    border: BorderStroke? = BorderStroke(Border.hairline, MaterialTheme.colorScheme.outlineVariant),
+    content: @Composable () -> Unit
+) {
+    Surface(
+        modifier = modifier,
+        shape = shape,
+        color = color,
+        border = border,
+        content = content
+    )
+}
+
+/** 胶囊搜索框：左侧放大镜、右侧清除；聚焦时描边转主色。 */
 @Composable
 fun PillSearchField(
     value: String,
@@ -136,10 +292,16 @@ fun PillSearchField(
     onSearch: () -> Unit = {}
 ) {
     val scheme = MaterialTheme.colorScheme
+    var focused by remember { mutableStateOf(false) }
+    val borderColor by animateColorAsState(
+        targetValue = if (focused) scheme.primary.copy(alpha = 0.7f) else scheme.outlineVariant,
+        label = "searchBorder"
+    )
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = CircleShape,
-        color = scheme.surfaceContainerHigh
+        color = scheme.surface,
+        border = BorderStroke(Border.hairline, borderColor)
     ) {
         Row(
             modifier = Modifier
@@ -151,17 +313,18 @@ fun PillSearchField(
             AppIcon(
                 kind = AppIconKind.Search,
                 size = IconSize.sm,
-                tint = scheme.onSurfaceVariant
+                tint = if (focused) scheme.primary else scheme.onSurfaceVariant
             )
             Box(modifier = Modifier.weight(1f)) {
                 BasicTextField(
                     value = value,
                     onValueChange = onValueChange,
-                    modifier = if (focusRequester != null) {
-                        Modifier.fillMaxWidth().focusRequester(focusRequester)
-                    } else {
-                        Modifier.fillMaxWidth()
-                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier
+                        )
+                        .onFocusChanged { focused = it.isFocused },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurface),
                     cursorBrush = SolidColor(scheme.primary),
@@ -195,7 +358,7 @@ fun PillSearchField(
     }
 }
 
-/** 小标签胶囊，例如 `#架构`。 */
+/** 小标签胶囊，例如 #架构。 */
 @Composable
 fun TagPill(
     text: String,
@@ -234,7 +397,7 @@ fun AppBadge(
     }
 }
 
-/** 分区标题 + 可选计数与右侧操作。 */
+/** 分区标题：左侧 3dp 主色短竖条做锚点，计数收成小胶囊，右侧可选操作。 */
 @Composable
 fun SectionHeader(
     title: String,
@@ -243,29 +406,41 @@ fun SectionHeader(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null
 ) {
+    val scheme = MaterialTheme.colorScheme
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        Box(
+            modifier = Modifier
+                .width(Border.accent)
+                .height(14.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(scheme.primary)
+        )
+        Spacer(modifier = Modifier.width(Spacing.sm))
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface
+            color = scheme.onSurface
         )
         if (count != null) {
-            Spacer(modifier = Modifier.size(Spacing.sm))
-            Text(
-                text = count.toString(),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Spacer(modifier = Modifier.width(Spacing.sm))
+            Surface(shape = CircleShape, color = scheme.surfaceContainerHigh) {
+                Text(
+                    text = count.toString(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                )
+            }
         }
         Spacer(modifier = Modifier.weight(1f))
         if (actionLabel != null && onAction != null) {
             Text(
                 text = actionLabel,
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
+                color = scheme.primary,
                 modifier = Modifier
                     .clip(CircleShape)
                     .clickable { onAction() }
@@ -275,7 +450,7 @@ fun SectionHeader(
     }
 }
 
-/** 空态：圆形底 + 图标 + 两行文案（可选第三行快捷键提示）。 */
+/** 空态：圆形底 + 细环 + 图标 + 两行文案（可选第三行快捷键提示）。 */
 @Composable
 fun EmptyState(
     icon: AppIconKind,
@@ -284,6 +459,7 @@ fun EmptyState(
     modifier: Modifier = Modifier,
     hint: String? = null
 ) {
+    val scheme = MaterialTheme.colorScheme
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -295,13 +471,14 @@ fun EmptyState(
             modifier = Modifier
                 .size(52.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                .background(scheme.surfaceContainerHigh)
+                .border(Border.hairline, scheme.primary.copy(alpha = 0.16f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
             AppIcon(
                 kind = icon,
                 size = 22.dp,
-                tint = MaterialTheme.colorScheme.primary
+                tint = scheme.primary
             )
         }
         Text(
@@ -313,14 +490,14 @@ fun EmptyState(
         Text(
             text = message,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+            color = scheme.onSurfaceVariant.copy(alpha = 0.85f),
             textAlign = TextAlign.Center
         )
         if (hint != null) {
             Text(
                 text = hint,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                color = scheme.onSurfaceVariant.copy(alpha = 0.6f),
                 textAlign = TextAlign.Center
             )
         }
@@ -412,7 +589,7 @@ fun Hairline(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(1.dp)
+            .height(Border.hairline)
             .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     )
 }
