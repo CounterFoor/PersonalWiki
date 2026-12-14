@@ -11,6 +11,7 @@
 - **有设计令牌**：颜色、字号、间距、圆角、描边集中定义，屏幕里不再出现散落的魔法值。
 - **动效克制**：只保留转场、选中态、按压态三处动画，时长 120–260ms。
 - **桌面与移动共用一套词汇**：同一批组件在桌面上换成「56dp 工具栏 / 34dp 行高 / 悬停浅底 + 左侧指示条 / 阅读限宽 736dp」的密度，而不是另起一套控件。
+- **纸面工作台（2026-12-15，桌面 v2）**：桌面只留三样东西——画布上的纸面、墨色的字、一线靛蓝。侧栏直接画在画布 `background` 上，列表 / 详情 / 信息栏是浮起的白色 `PaperSheet`（14dp 靛蓝柔影 + 发丝描边，窗口四边与纸缝留 10dp）；原来贯穿全高的 1dp 竖分隔线改成「纸缝」命中区——静止时完全透明，悬停/拖动才在缝中浮出一枚 3×56dp 主色圆角竖条；交互原语（行、按钮、搜索框、页签、分段）统一 8–10dp 圆角 + 轻悬停。
 
 ## 用户可见行为
 
@@ -25,11 +26,13 @@
 | 体检 | 健康度头图（结构健康 / 需要修复 + 错误与提醒统计）、按严重度分组的描边卡片、左侧严重度色条（错误红 / 提醒琥珀）、`ERROR` / `WARN` 徽章 |
 | 3D 知识网络 | 深靛到近黑的径向底、立方体线框长春花、节点按类型取品牌蓝（概念长春花 / 实体天蓝 / 对比浅长春花 / 计划淡长春花 / 其他灰蓝）、引用边淡长春花、跨页链接长春花 |
 | 全局 | 页面切换淡入 + 轻微右滑（退出 120ms 淡出），底部 Tab 选中态从图标变为「实心主色胶囊 + 图标 + 文字」 |
-| 桌面三栏 | 侧栏品牌行改用品牌小标（靛蓝渐变块 + 纸飞机）；导航/标签/网络条目统一成「悬停浅底 + 选中左侧指示条」的 `DesktopRow`；底部工具区单独留白不再贴窗口底 |
-| 桌面列表 | 56dp 列表头：标题 + 弱化条数 + ⓘ + 「+ 新建」（仅笔记）；40dp 细描边搜索框（聚焦时主色描边 + 3dp 光环）；行悬停浅底、选中指示条；文档行图标块 26dp |
-| 桌面详情 | 标签条 40dp（激活为白底页签 + 顶部 2dp 主色线，`×` 只在悬停/激活出现）；正文阅读限宽 736dp、左右留白 40dp；引用来源页码单行不折行、可点击跳转；Markdown 表格按内容估算列宽并横向滚动，窄栏右侧有渐隐提示 |
-| 桌面信息栏 | 56dp 标题栏；概览用三列「数字 + 说明」统计（文档 / 引用边 / 网络、字符 / 标签 / 段落），下面接细线键值行（更新时间 / 标识 / 引用 / 被引用） |
-| 桌面设置 | 标题与副标题、行式设置项统一在 760dp 列内左对齐；不显示笔记/文档标签条 |
+| 桌面三栏 | 画布 `background` + 纸面 `PaperSheet`：侧栏无纸无分隔线直接落在画布上 → 列表纸 → 详情纸 → 信息栏纸，纸缝 10dp；选中 = 白色 / 10% 主色浅底圆角块（不再用左侧 3dp 指示条）；悬停 = 5% 墨色浅底、按压 9%；行不画涟漪 |
+| 桌面侧栏 | 品牌区 52dp（`BrandMark` 28dp + 羽记 + 微型大写副标「PLUME · 本地知识库」+ 折叠键）；导航三项（笔记带计数 / 百科 / 设置）；`DesktopSectionLabel` 微型字距标签（标签 / 知识网络共用一段可滚动区）；底部发丝线 + 三个工具入口；选中项为白色胶囊 + 主色文字 |
+| 桌面列表 | 56dp 栏头：15sp 半粗标题 + 圆角计数徽标 `DesktopCount` + ⓘ + 「+ 新建」（仅笔记）；36dp 搜索框（`surfaceContainer` 浅底，聚焦回纸白 + 主色描边 + 3dp 光环）；筛选条件收成一枚主色浅底小标签 + 「清除」；笔记行 13sp 标题 / 10.5sp 相对时间 / 12sp 摘要两行 / 最多 3 个 `TagPill`；文档行 26dp 类型色块（7dp 圆角） |
+| 桌面详情 | 页签条 38dp 是纸面内的一排「小书签」：激活 = `surfaceContainerHigh` 的 8dp 圆角小片（12sp 半粗）+ 下沿发丝线，关闭键只在激活或悬停出现；正文阅读列限宽 720dp、左右 44dp；笔记工具栏 56dp：`DesktopSegmented`（8dp 圆角浅槽 + 白色滑块）/ 删除 / 保存（8dp 圆角小方钮）；状态栏 30dp：主色小圆点 + 「已保存」/ 字数与 `Ctrl+S`；文档头 56dp：Kind 徽标 + 缩略路径 + 分享；Markdown 表格按内容估宽 + 横向滚动 + 右侧渐隐 |
+| 桌面信息栏 | 56dp 标题「信息」+ 关闭；三列统计（19sp 半粗数字 + 10.5sp 说明）：文档 / 引用边 / 网络、字符 / 标签 / 段落；发丝分隔的键值行（更新时间 / 标识 / 引用 / 被引用）；当前文档标题 + 路径 + Kind 徽标；不显示在设置页 |
+| 桌面设置 | 设置占一张居中的 800dp 纸（不参与三栏挤压），内部 760dp 列：标题 30sp + 副标「偏好、数据位置与版本信息。所有内容只保存在这台电脑上。」+ 行式设置项 + 发丝线，值用浅底 mono 小胶囊 |
+| 桌面空态 | 380dp 居中：`EmptyState` 圆底图标 + 标题 + 一行说明 + `hint` 浅底小胶囊（如「Ctrl+F 搜索文档 · Ctrl+2 切到百科」） |
 
 ## 代码设计
 
@@ -37,13 +40,13 @@
 
 | 文件 | 内容 |
 | --- | --- |
-| `composeApp/src/commonMain/kotlin/com/asd/plume/ui/theme/Dimens.kt` | `Spacing`（xs 4 / sm 8 / md 12 / lg 16 / xl 24 / xxl 32 / listBottom 112 / screenHorizontal 16）、`Radius`（xs 8 / sm 10 / md 14 / card 18 / hero 26）、**`Border`（hairline 1 / accent 3）**、`IconSize`（sm 16 / md 20 / lg 24 / hero 40）、`DesktopMetrics`（headerHeight 56 / tabStripHeight 40 / railPadding 12 / rowHeight 34 / readingMaxWidth 736 / readingPadding 40 / iconButton 28） |
+| `composeApp/src/commonMain/kotlin/com/asd/plume/ui/theme/Dimens.kt` | `Spacing`（xs 4 / sm 8 / md 12 / lg 16 / xl 24 / xxl 32 / listBottom 112 / screenHorizontal 16）、`Radius`（xs 8 / sm 10 / md 14 / card 18 / hero 26）、**`Border`（hairline 1 / accent 3）**、`IconSize`（sm 16 / md 20 / lg 24 / hero 40）、`DesktopMetrics`（headerHeight 56 / tabStripHeight 38 / railPadding 12 / rowHeight 34 / readingMaxWidth 720 / readingPadding 44 / iconButton 28 / sheetInset 10 / handleWidth 9） |
 | `.../ui/theme/Theme.kt` | `Brand`（图标五色：IndigoDeep `#2B309E` / Indigo `#434CD6` / Periwinkle `#7C89FF` / PaperTop `#E9F0FF` / PaperBottom `#CEE0FF`，与 `.tools/make-icon.js` 的 `C` 一一对应）、`PlumePalette` + `LocalPlumePalette`（品牌五色固定；`warn` / `warnContainer` / `onWarnContainer` 随主题，浅 `#B4611E / #FFE6CF / #4A2400`、深 `#F3B27A / #5A3714 / #FFDCBF`）、`LightColors`（primary `#434CD6`、primaryContainer `#E1E6FF`、secondary `#5A64DD`、tertiary `#2563EB`、background `#F4F7FF`、surface `#FFFFFF`、容器阶 `#F8FAFF / #F1F5FF / #E9EEFF / #DDE5FF`、outlineVariant `#D6DEF6`、文字 `#161A2E` / `#555E7C`）、`DarkColors`（primary `#7C89FF`、primaryContainer `#2B309E`、background `#090C18`、容器阶 `#0D1120 / #141930 / #1B2140 / #252C52`、文字 `#E6E9F8` / `#A9B2D3`）、`AppTypography`（displaySmall 32sp Bold … labelSmall 11sp；bodyLarge 15/24、bodyMedium 14/22、bodySmall 12/19）、`AppShapes`（6/8/10/14/18/26dp）、`PlumeTheme(darkTheme, content)`——先 `CompositionLocalProvider(LocalPlumePalette)`，再 `MaterialTheme`，**内部包一层 `Surface(background/onBackground)` 提供 `LocalContentColor`**，否则深色下未显式写 `color` 的文字会落回黑色 |
 | `.../ui/components/AppIcons.kt` | `enum class AppIconKind { Notes, Wiki, Settings, Search, Plus, Graph, Lint, Back, Forward, Tag, Trash, Close, Sparkle, Source, Clock, Share, Account, Info, Plume }` + `AppIcon(kind, modifier, size, tint)`；全部用 `Canvas` + `Stroke` 绘制，线宽按 `minDimension * 0.085f` 自适应；`Plume` 是与图标同向的纸飞机线稿 |
-| `.../ui/components/Common.kt` | `BrandSurface`（靛蓝渐变 + `drawHeroMotif`：右上柔光、两道斜向柔光带、右下三道速度虚线）、`HeroHeader(title, subtitle, stats, header)`、`BrandMark`（渐变圆角块 + 纸飞机）、`StatPill`（玻璃胶囊：半透明底 + 细描边）、**`AppCard`（白面 + 1dp 描边）**、`PillSearchField`（描边，聚焦转主色）、`TagPill`、`AppBadge`、`SectionHeader`（左侧 3dp 主色短竖条 + 计数胶囊）、`EmptyState`（圆底 + 细环）、`IconAction`、`RoundIconAction`、`InfoRow`、`Hairline`、`MetricText`、`TopicChip`、`ChipRow` |
+| `.../ui/components/Common.kt` | `BrandSurface`（靛蓝渐变 + `drawHeroMotif`：右上柔光、两道斜向柔光带、右下三道速度虚线）、`HeroHeader(title, subtitle, stats, header)`、`BrandMark`（渐变圆角块 + 纸飞机）、`StatPill`（玻璃胶囊：半透明底 + 细描边）、**`AppCard`（白面 + 1dp 描边）**、`PillSearchField`（描边，聚焦转主色）、`TagPill`、`AppBadge`、`SectionHeader`（左侧 3dp 主色短竖条 + 计数胶囊）、`EmptyState(icon, title, message, modifier, hint)`（圆底 + 细环 + 可选浅底提示胶囊）、`IconAction`、`RoundIconAction`、`InfoRow`、`Hairline`、`MetricText`、`TopicChip`、`ChipRow` |
 | `.../ui/components/AppBottomBar.kt` | `AppBottomBar(selected, onSelect)`；`BottomBarItem` 用 `animateColorAsState` 把选中项背景渐变到实心 `primary`、内容到 `onPrimary`，选中时展开文字 |
 | `.../ui/wiki/WikiKindStyle.kt` | `pageKindContainer(kind)` / `pageKindContent(kind)`：六种页面类型映射到品牌蓝四档（总览 / 对比 = primaryContainer、概念 = secondaryContainer、计划 / 实体 = tertiaryContainer、其他 = surfaceContainerHighest）；手机卡片、详情头卡、桌面列表行共用 |
-| `.../ui/desktop/DesktopKit.kt` | 桌面专用桌面密度组件：`DesktopRow`（悬停 4.5% 浅底 + 选中 12% 底 + 左侧 3dp 指示条）、`DesktopSectionLabel`、`DesktopIconButton`（28dp）、`DesktopPrimaryButton`、`DesktopSearchField`（40dp 细描边，聚焦时主色描边 + 3dp 外光环）、`ReadingColumn`（限宽 736 + 左右 40dp）、`DesktopStat`、`DesktopKeyValue` |
+| `.../ui/desktop/DesktopKit.kt` | 桌面「纸与墨」层：`PaperSheet`（`surface` 纸面 + 浅色 14dp 靛蓝柔影 + 发丝边；深色仅描边）、`DesktopRow`（悬停 5% 墨色 / 选中 10% 主色浅底，`showIndicator` 默认画左侧 3dp 指示条、侧栏传 `false`）、`DesktopSectionLabel`（10.5sp / 字距 1.4sp 微型标签）、`DesktopCount`（圆角计数徽标）、`DesktopIconButton`（28dp，悬停 6% 浅底）、`DesktopPrimaryButton`（8dp 圆角方钮：悬停向 onPrimary 推 10%、按下 18%；`filled=false` 为幽灵按钮）、`DesktopSearchField`（36dp 浅底、10dp 圆角，聚焦回纸白 + 主色描边 + 3dp 光环）、`ReadingColumn`（限宽 720 + 左右 44dp）、`DesktopStat`（19sp 半粗 + 10.5sp 说明）、`DesktopKeyValue`（发丝线键值行） |
 
 ### 屏幕文件
 
@@ -58,10 +61,10 @@
 | `ui/wiki/WikiLintScreen.kt` | `HeroHeader` + `SectionHeader` + `FindingCard`（`AppCard` + 左侧 4dp 严重度色条；错误取 `colorScheme.error`，提醒取 `LocalPlumePalette.current.warn`） |
 | `ui/wiki/WikiOrbitScreen.kt` | 深靛径向底 + 立方体线框 / 引用边 / 节点三档品牌蓝；`nodeColor()` 与列表徽章同一套语义 |
 | `ui/wiki/MarkdownBody.kt` | `MarkdownBody(body, modifier, imageStore, bodyStyle)`；代码块加 1dp 描边、引用块竖条改主色；`MdTable` 按内容估算列宽，容器横向滚动并在可继续滚动时右侧渐隐 |
-| `ui/desktop/DesktopWorkspace.kt` | `BoxWithConstraints` 内做响应式分栏；`DesktopSidebar`（`BrandMark` 品牌行 + 分组标签 + `DesktopRow` 条目 + 底部工具区）、`DesktopTabStrip` / `DesktopTabItem`（40dp 页签，激活页签顶部 2dp 主色线） |
-| `ui/desktop/DesktopWorkspacePanes.kt` | `DesktopListPane`（56dp 头 + `DesktopSearchField` + `NoteRow` / `PageRow`）、`DesktopInspector`（三列统计 + 键值行）、`DesktopSettingsPane`（760dp 列）、`DesktopEmptyDetail` |
-| `ui/desktop/DesktopNoteEditor.kt` | 工具栏 56dp + `DesktopSegmented`（浅槽白滑块）+ `ReadingColumn` 编辑区（最小高 320dp）+ 30dp 状态栏 |
-| `ui/desktop/DesktopWikiPane.kt` | `DesktopWikiPagePane(..., onOpenPage)`：56dp 头（Kind + 缩略路径）、`ReadingColumn` 正文、引用来源页码 `maxLines = 1 / softWrap = false`、被引用行可点击跳转 |
+| `ui/desktop/DesktopWorkspace.kt` | `BoxWithConstraints` 内做响应式分栏；响应式：`maxInspector = maxWidth - sidebarWidth - list - 440`（≥240dp），`maxList` 同样留 440dp 正文（≥280dp）；`PaperSheet` 包裹列表/详情/信息栏（窗口四边与纸缝 10dp）；`ResizeHandle`（9dp 缝隙命中区，悬停/拖动才显示 3×56dp 主色条，`onDragEnd` 落盘）；设置页 = 居中 800dp 纸 · 不显示页签条；`DesktopSidebar`（品牌区 52dp + 导航 + 可滚动分组 + 底部工具）、`DesktopTabStrip` / `DesktopTabItem`（38dp 小书签，激活 `surfaceContainerHigh` 8dp 圆角片 + 发丝线） |
+| `ui/desktop/DesktopWorkspacePanes.kt` | `DesktopListPane`（56dp 栏头标题 15sp + `DesktopCount` + `DesktopSearchField` + 主色浅底筛选标签 + `NoteRow` / `PageRow`）、`DesktopInspector`（三列统计 + 键值行）、`DesktopSettingsPane`（760dp 列 + 浅底 mono 值胶囊）、`DesktopEmptyDetail` / `EmptyState`（380dp，可带 `hint`） |
+| `ui/desktop/DesktopNoteEditor.kt` | 工具栏 56dp + `DesktopSegmented`（8dp 圆角浅槽白滑块）+ `ReadingColumn` 编辑区 + 30dp 状态栏（主色小圆点 + 已保存 / 字数·Ctrl+S） |
+| `ui/desktop/DesktopWikiPane.kt` | `DesktopWikiPagePane(..., onOpenPage)`：56dp 头（Kind 徽标 + 缩略路径 + 分享）、`ReadingColumn` 正文（`bodyLarge`）、引用来源页码 `maxLines = 1 / softWrap = false`、被引用行可点击跳转 |
 | `App.kt` | 用 `AnimatedContent(targetState = navigator.current, ...)` 包住 `when (screen)`；新增可选参数 `startScreen: Screen = Screen.Notes` |
 | `composeApp/src/desktopMain/kotlin/com/asd/plume/main.kt` | 读环境变量 `PLUME_START`（`wiki` / `graph` / `lint` / `settings` / `page`）直接打开对应屏幕，用于截图与视觉走查 |
 | `iosApp/iosApp/Assets.xcassets/AccentColor.colorset/Contents.json` | iOS 强调色补成图标主色 `#434CD6`（原来留空，系统默认蓝） |
@@ -80,10 +83,12 @@
 - **图谱**：固定圆环布局，不支持拖拽/缩放/力导向；节点多时（>40）会拥挤。
 - **表格**：窄侧栏下表格按「内容估算列宽 + 横向滚动」呈现，右侧渐隐提示可滚，不做单元格换行压缩（避免每行只剩 3–4 个字）。
 - **深色主题**：文字颜色依赖 `PlumeTheme` 提供的 `LocalContentColor`；新增自绘布局若包在 `MaterialTheme` 之外，需要自己指定 `color`。
+- **纸面工作台（桌面 v2）**：`PaperSheet` 的投影只在浅色主题生效（深色用 `outlineVariant` 描边分层）；纸缝手柄静止时完全透明，9dp 命中区即视觉上的 10dp 纸缝；`DesktopTabStrip` 关闭键固定占 22dp，只在激活 / 悬停时绘制，避免页签左右抖动；窗口变窄仍按「先压信息栏、再压列表、正文 ≥ 440dp」处理，纸面内边距不随窗口变化。
+- **桌面截图重拍方式**：`PLUME_START` 只覆盖初始屏幕（`notes` / `wiki` / `page` + `PLUME_PAGE` / `settings` / `graph` / `lint`）；锁屏状态下无法点击操作，用 `PrintWindow(flags=2)` 抓帧；若窗口刚重排过出现旧帧条带，先 `ShowWindow(hidden)` 再 `ShowWindow(show)` 强制新帧后重抓。
 - **加载态**：仓库是同步内存/本地查询，没有骨架屏；未来接远端同步时需要 `Shimmer` 组件。
 - **无障碍**：图标按钮都有 `contentDescription`，但自定义 Canvas 图标没有语义描述细节；对比度按令牌取值（主色白字约 6.5:1、正文对底 ≥ 6:1），尚未做自动化对比度检测。
 - **平台差异**：iOS 使用同一套 Compose 渲染；鸿蒙走 CPF-KMP-CMP fork，字体回退由系统决定（已验证渲染一致）。
-- **截图**：`docs/screenshots/` 仍是改版前的配色，尚未重拍（见验证方式）。
+- **截图**：桌面四张 `desktop-workspace-*.png` 已于 2026-12-15 按 v2 重拍（1440×900）；手机 / 鸿蒙截图仍是改版前配色，待重拍。
 
 ## 验证方式
 
@@ -101,4 +106,5 @@ PLUME_START=wiki ./gradlew.bat :composeApp:run
 - 2026-11-26：`desktopTest` 46 例绿，APK 12,126,215 B；`compileKotlinOhosArm64` BUILD SUCCESSFUL。
 - 2026-12-05：桌面三栏与共用组件按「简洁精美」重排；`:composeApp:compileKotlinDesktop` BUILD SUCCESSFUL，1280×860 与 1264×861 实机走查（浅色 + 深色）通过。
 - 2026-12-08：配色改版为图标色板（本文档当前版本）。`:composeApp:compileKotlinDesktop` BUILD SUCCESSFUL（仅原有弃用告警）；`:composeApp:desktopTest` 30 个测试类 **213 tests / 0 failures**；`:shared:compileKotlinOhosArm64` BUILD SUCCESSFUL（1m 2s，仅原有告警）。**实机走查与截图未做**——本轮只做了编译与单测，`docs/screenshots/` 下的桌面 / 手机 / 鸿蒙截图仍是旧配色，需要按上面的命令重拍。
+- 2026-12-15：桌面 v2「纸面工作台」视觉语言落地（`PaperSheet`、`DesktopKit` 圆角/密度统一、侧栏与页签条重做、空态 `hint`）。`:composeApp:compileKotlinDesktop` BUILD SUCCESSFUL、`:composeApp:desktopTest` 30 个测试类 **213 tests / 0 failures**、`:composeApp:createDistributable -x downloadWix` BUILD SUCCESSFUL。桌面四张 1440×900 截图按 `PLUME_START=notes/wiki/page/settings` 重拍：`desktop-workspace-notes.png`、`desktop-workspace-wiki.png`、`desktop-workspace-wiki-page.png`、`desktop-workspace-settings.png`。本轮桌面被锁屏，**未做交互级实机走查（悬停/拖拽/深色切换）**，只做了四屏静态验收；手机 / 鸿蒙截图仍是旧配色。
 - 踩坑记录：`commonMain` 不能引用 `java.lang.Math`（Kotlin/Native 无此类），数学函数统一用 `kotlin.math`；`PlumeTheme` 若只调 `MaterialTheme`，`LocalContentColor` 是黑色，深色主题会出现「深底黑字」。

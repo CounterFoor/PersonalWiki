@@ -1,6 +1,6 @@
 # 桌面三栏工作区（Windows / macOS / Linux）
 
-> 状态：✅ 已实现（`desktopTest` 213 tests / 0 failures），Windows 实机走查通过（含分栏拖拽、宽度记忆、深色主题与 1264×861 窄窗响应式）。
+> 状态：✅ 已实现（`desktopTest` 213 tests / 0 failures）。2026-12-15 起桌面采用 **v2 纸面工作台**视觉语言；本轮完成编译、单测与四屏（笔记 / 百科空态 / 百科正文 / 设置）1440×900 静态截图验收，桌面被锁屏未做交互级走查（详见 §6）。
 >
 > 关联文档：[windows-desktop-shell.md](windows-desktop-shell.md)（托盘 / 单实例 / 文件关联）、
 > [windows-desktop.md](windows-desktop.md)（打包与数据目录）、[ui-design-system.md](ui-design-system.md)（设计令牌）。
@@ -21,16 +21,16 @@ Windows 版不再复用手机端的「单页 + 底部 Tab」交互，而是按�
 
 | 区域 | 行为 |
 | --- | --- |
-| 左导航 228dp | 品牌行（品牌小标：靛蓝渐变块 + 纸飞机；羽记 + 折叠按钮）；导航三项（笔记带条数 / 百科 / 设置）；标签列表（`#tag` + 条数，点击即筛笔记）；知识网络列表（全部网络 + 各网络，点击即筛文档）；底部工具：引用图谱、结构体检、3D 知识网络。**不再有「新建笔记」分组**（新建只留在列表头），条目统一「悬停浅底 + 选中左侧 3dp 指示条」，底部工具区与上方分组拉开留白 |
-| 中列表 344dp | 56dp 列表头：标题 + 弱化条数 + 信息栏开关（ⓘ）+「+ 新建」（仅笔记）；40dp 细描边搜索框（聚焦时主色描边 + 3dp 光环）；筛选条件可一键清除；笔记行（标题 / 相对时间 / 首行摘要 / 最多 3 个标签）、文档行（24dp Kind 色块 / 标题 / 一句话描述），整行悬停浅底 |
-| 右详情 自适应 | 笔记：工具栏 56dp（编辑 / 预览分段、状态、删除、保存）+ 阅读限宽 736dp 编辑区（最小高 320dp）+ 30dp 状态栏；文档：56dp 头（Kind 徽标 + 缩略路径 + 分享）、限宽 736dp 正文、引用来源（页码 `p.26` 不折行，行可点击跳转）、被引用；未选中时显示引导性空态 |
-| 信息栏 272dp | 笔记：三列统计（字符 / 标签 / 段落）+ 更新时间、标签、标识；文档：三列统计（文档 / 引用边 / 网络）+ 当前文档标题/路径/Kind + 引用与被引用条数；设置页不显示 |
-| 设置页 | 标题 + 副标题与 4 个行式设置项统一在 760dp 列内左对齐（主题分段、数据位置、文件关联、关于）；本页不显示标签条 |
+| 左导航 228dp | 侧栏直接画在画布上（无纸面、无分隔线）。品牌区 52dp：品牌小标（靛蓝渐变块 + 纸飞机，28dp）+ 羽记 + 微型大写副标「PLUME · 本地知识库」+ 折叠按钮；导航三项（笔记带计数 / 百科 / 设置），选中为**白色胶囊 + 主色文字**（不再画左侧指示条）；微型字距分组标签「标签」「知识网络」（标签区与网络区共用一段可滚动区）；底部发丝线 + 引用图谱、结构体检、3D 知识网络。**没有「新建笔记」分组**，条目悬停 5% 墨色浅底 |
+| 中列表 344dp | 一张浮起的纸。56dp 栏头：15sp 半粗标题 + 圆角计数徽标 `DesktopCount` + 信息栏开关（ⓘ）+「+ 新建」（仅笔记）；36dp 搜索框（`surfaceContainer` 浅底，聚焦回纸白 + 主色描边 + 3dp 光环）；筛选条件收成一枚主色浅底小标签 + 「清除」；笔记行（13sp 标题 / 相对时间 / 两行摘要 / 最多 3 个 `TagPill`）、文档行（26dp 类型色块 / 标题 / 一句话描述）；选中 = 10% 主色浅底圆角块，行不画涟漪 |
+| 右详情 自适应 | 另一张纸，顶上是 38dp 页签条（纸面内的一排小书签）。笔记：工具栏 56dp（`DesktopSegmented` 编辑/预览、删除、保存）+ 阅读列（限宽 720dp、左右 44dp）+ 30dp 状态栏（主色小圆点 + 已保存 / 字数·`Ctrl+S`）；文档：56dp 头（Kind 徽标 + 缩略路径 + 分享）、720dp 阅读列（正文 `bodyLarge`）、引用来源（页码 `p.26` 单行不折行，行可点击跳转）、被引用；未选中时显示 380dp 空态（圆底图标 + 标题 + 一行说明 + 浅底快捷键提示胶囊） |
+| 信息栏 272dp | 第三张纸。56dp 标题「信息」+ 关闭；笔记：三列统计（19sp 数字：字符 / 标签 / 段落）+ 发丝键值行（更新时间、标识）+ 标签胶囊；文档：三列统计（文档 / 引用边 / 网络）+ 当前文档标题/路径/Kind + 引用与被引用条数；设置页不显示 |
+| 设置页 | 一张居中的 800dp 纸（不参与三栏挤压）；内部 760dp 列：30sp 标题「设置」+ 一行小字副标 + 4 个行式设置项 + 发丝线（主题分段、数据位置、文件关联、关于）；值用浅底 mono 小胶囊；本页不显示页签条 |
 | 首次进入 | 自动选中最新一篇笔记，避免右栏空白像「没加载完」 |
 | 折叠侧栏 | 侧栏收起后列表头出现「展开」按钮；折叠状态只在本次会话内保留 |
-| 分栏宽度 | 三处 1dp 分隔线是 7dp 命中区，悬停变主色；拖动即改宽，松手立刻记入 `pane.sidebar/list/inspector`，重启恢复（默认 228 / 344 / 272dp）；窗口变窄时按「先压信息栏、再压列表」收缩，保证正文至少 440dp |
+| 分栏宽度 | 纸与纸之间的 10dp 纸缝就是命中区（`handleWidth = 9dp`）：静止时完全透明，悬停/拖动才在缝中央浮出 3×56dp 主色圆角竖条；拖动即改宽，松手立刻记入 `pane.sidebar/list/inspector`，重启恢复（默认 228 / 344 / 272dp）；窗口变窄时按「先压信息栏、再压列表」收缩，保证正文至少 440dp |
 | 多窗口 | `Ctrl+Shift+N`（或「文件 → 新窗口」）再开一个窗口，两个窗口共享同一份数据、各自的标签条；原生菜单栏只在主窗口 |
-| 多标签页 | 详情区顶部一条 40dp 页签：打开过的笔记/文档各占一格，激活为白底 + 顶部 2dp 主色线、`×` 只在悬停或激活时出现，`Ctrl+W` 关闭；关闭当前项回落到最后一个；保存草稿后标签原位换成笔记标题 |
+| 多标签页 | 详情纸内顶部一条 38dp 页签：打开过的笔记/文档各占一格，激活为 `surfaceContainerHigh` 8dp 圆角小书签（12sp 半粗）+ 下沿发丝线、`×` 只在悬停或激活时出现（固定占 22dp 防抖动），`Ctrl+W` 关闭；关闭当前项回落到最后一个；保存草稿后标签原位换成笔记标题 |
 
 快捷键沿用外壳层：`Ctrl+N` 新建、`Ctrl+S` 保存、`Ctrl+F` 搜索、`Ctrl+W` 关闭标签、`Ctrl+1/2` 切换笔记/百科、`Ctrl+Shift+N` 新窗口、
 `Ctrl+I` 开关信息栏、`Alt+←` / `Esc` 返回、`Ctrl+Shift+D` 打开数据目录、`Ctrl+Q` 退出。
@@ -41,13 +41,13 @@ Windows 版不再复用手机端的「单页 + 底部 Tab」交互，而是按�
 
 | 文件 | 作用 |
 | --- | --- |
-| `composeApp/src/commonMain/kotlin/com/asd/plume/ui/desktop/DesktopWorkspace.kt` | 三栏骨架（`BoxWithConstraints` 响应式宽度）、状态（section/选中项/草稿/工具页）、`DesktopSidebar`、`DesktopTabStrip` / `DesktopTabItem` |
-| `…/ui/desktop/DesktopWorkspacePanes.kt` | `DesktopSectionView`、`DesktopListPane`（含 `NoteRow` / `PageRow`）、`DesktopNotesDetail`、`DesktopInspector`（三列统计 + 键值行）、`DesktopSettingsPane`、`DesktopEmptyDetail` |
+| `composeApp/src/commonMain/kotlin/com/asd/plume/ui/desktop/DesktopWorkspace.kt` | 三栏骨架（`BoxWithConstraints` 响应式宽度）、状态（section/选中项/草稿/工具页）、画布 + `PaperSheet` 纸面布局、`ResizeHandle`（纸缝手柄）、`DesktopSidebar`、`DesktopTabStrip` / `DesktopTabItem`；新增 `initialScreen: Screen = Screen.Notes` 供 `PLUME_START` 指定初始屏 |
+| `…/ui/desktop/DesktopWorkspacePanes.kt` | `DesktopSectionView`、`DesktopListPane`（栏头 + `DesktopCount` + 搜索 + 主色浅底筛选标签 + `NoteRow` / `PageRow`）、`DesktopNotesDetail`、`DesktopInspector`（三列统计 + 发丝键值行）、`DesktopSettingsPane`（760dp 列 + 浅底 mono 值胶囊）、`DesktopEmptyDetail` |
 | `…/ui/desktop/DesktopNoteEditor.kt` | `DesktopNoteEditorPane` 与工具栏 / 正文 / 状态栏、`DesktopSegmented`、`DesktopConfirmDialog` |
 | `…/ui/desktop/DesktopWikiPane.kt` | `DesktopWikiPagePane(..., onOpenPage)`：限宽正文、引用/被引用行可点击跳转 |
-| `…/ui/desktop/DesktopKit.kt` | 桌面密度组件：`DesktopRow`、`DesktopSectionLabel`、`DesktopIconButton`、`DesktopPrimaryButton`、`DesktopSearchField`、`ReadingColumn`、`DesktopStat`、`DesktopKeyValue` |
+| `…/ui/desktop/DesktopKit.kt` | 桌面「纸与墨」层：`PaperSheet`、`DesktopRow`、`DesktopSectionLabel`、`DesktopCount`、`DesktopIconButton`、`DesktopPrimaryButton`（8dp 圆角小方钮）、`DesktopSearchField`（36dp 浅底）、`ReadingColumn`（720/44）、`DesktopStat`、`DesktopKeyValue` |
 | `…/ui/wiki/MarkdownBody.kt` | 共用 Markdown 渲染：正文样式可注入（桌面传 bodyLarge）、表格按内容估宽 + 横向滚动 + 右侧渐隐 |
-| `composeApp/src/desktopMain/kotlin/com/asd/plume/main.kt` | 菜单栏（视图 → 信息栏）、`onKeyEvent` 兜底（含 `Ctrl+I`） |
+| `composeApp/src/desktopMain/kotlin/com/asd/plume/main.kt` | 菜单栏（视图 → 信息栏）、`onKeyEvent` 兜底（含 `Ctrl+I`）；`desktopStartScreen()` 读 `PLUME_START`（`wiki` / `graph` / `lint` / `settings` / `page`，`page` 可配 `PLUME_PAGE`） |
 | `…/navigation/AppCommand.kt` | 新增 `AppCommand.ToggleInspector` |
 
 ### 3.2 为什么绕过 Navigator
@@ -58,7 +58,7 @@ Windows 版不再复用手机端的「单页 + 底部 Tab」交互，而是按�
 
 ```kotlin
 if (isDesktopPlatform) {
-    DesktopWorkspace(container = container)
+    DesktopWorkspace(container = container, initialScreen = startScreen)
 } else {
     AnimatedContent(targetState = navigator.current) { … }
 }
@@ -77,6 +77,7 @@ DesktopWorkspace
 ├─ tagFilter / search                     // 列表筛选，跨 section 保留
 ├─ composerKey + draft: NoteDraft?        // 新建与「拖入 .md」共用
 ├─ sidebarOpen / inspectorOpen
+├─ initialScreen（默认 Screen.Notes；PLUME_START 走查入口）
 └─ tool: DesktopTool?                     // Graph / Lint / Orbit(topicId)
 ```
 
@@ -110,15 +111,17 @@ Ctrl+N / 菜单「新建笔记」 ──▶ AppCommand.NewNote ──▶ App 忽
 ## 5. 边界与已知取舍
 
 - **不做多窗口**：一个窗口承载三栏；分屏请用系统贴靠。
+- **纸面留白**：`DesktopMetrics.sheetInset = 10dp` 同时是窗口四边留白与纸缝宽度；纸面圆角 `Radius.card = 18dp`，浅色主题 14dp 靛蓝柔影 + `#E4E9F4` 发丝边，深色主题只用描边分层。
 - **分栏宽度可拖拽**：区间 `180–320 / 280–560 / 220–420`，`clamped()` 兜住越界与 `NaN`；只在 `onDragEnd` 写一次 prefs，避免拖动过程频繁 `flush`。
 - **响应式收缩**：窗口变窄时 `BoxWithConstraints` 先压信息栏（不低于 240dp），再压列表栏（不低于 280dp），保证正文 ≥ 440dp；三栏宽度偏好本身不改写。
-- **标签条**：只在笔记/百科两区显示，设置页是全屏页不显示；`×` 悬停才出现，避免一排关闭键把页签挤满。
+- **页签条**：只在笔记/百科两区显示（设置页独立成纸，不显示）；无打开的页签时不占高度；`×` 只在激活或悬停出现且位置固定，避免一排关闭键把页签挤满、悬停时左右抖动。
 - **Markdown 表格**：列宽按内容估算（半角≈6dp，CJK 记 2 单位，上限 34 半角），窄栏横向滚动并右侧渐隐；不再按 `weight` 硬挤（会出现每行 3–4 个字）。
 - **主题**：`PlumeTheme` 内包一层 `Surface` 提供 `LocalContentColor`，深色主题下未显式写 `color` 的文字不会变黑。
 - **标签不持久化**：重启回到「自动选中最新一篇」；标签上限未设，超过一屏可横向滚动。
 - **折叠侧栏不持久化**：重启回到展开态（避免用户误折叠后找不到导航）。
 - **信息栏默认关闭**：首次进入优先把宽度给详情；`Ctrl+I` 或 ⓘ 打开。
 - **两套 UI 并存**：`isDesktopPlatform` 是唯一开关；不要在两个分支里复制业务逻辑，数据与命令必须共用。
+- **视觉语言**：桌面 = 画布上的纸面、墨色的字、一线靛蓝；不再用整屏竖线分隔，也不在深色/浅色下各自维护几何——只换 MaterialTheme 令牌。移动端保持原有品牌渐变头图语言。
 - **绘图注意**：`DesktopIconButton` 的 `modifier` 参数用于在列表头 / 详情右上角定位；
   覆盖层与内容要按「后绘制在上」的顺序摆放。
 
@@ -126,15 +129,16 @@ Ctrl+N / 菜单「新建笔记」 ──▶ AppCommand.NewNote ──▶ App 忽
 
 | 项 | 结果 |
 | --- | --- |
-| `:composeApp:compileKotlinDesktop` | BUILD SUCCESSFUL（2026-12-05，18s） |
+| `:composeApp:compileKotlinDesktop`（2026-12-15，v2） | BUILD SUCCESSFUL |
 | `:composeApp:desktopTest` | 30 个测试类，**213 tests / 0 failures** |
-| Windows 实机（1280×860、1264×861） | 三栏渲染正常；自动选中最新笔记；点 ⓘ / `Ctrl+I` 开关信息栏（窄窗自动压到 270dp）；点「百科」切列表与文档正文（表格横向滚动 + 右侧渐隐、引用页码单行、被引用可点击）；状态栏显示「已保存 / 61 字 · Ctrl+S 保存」；深色主题全文可读 |
-| 截图 | `docs/screenshots/desktop-workspace-notes.png`、`desktop-workspace-wiki.png`、`desktop-workspace-wiki-page.png`、`desktop-workspace-inspector.png`、`desktop-workspace-resize.png`、`desktop-workspace-tabs.png`（2026-12-05 全部按新版重拍） |
-| 多标签实机 | 打开两篇笔记各占一格、切回/关闭（`Ctrl+W`）正常；打开百科文档追加第三格且与笔记标签并存（截图 `desktop-workspace-tabs.png`） |
-| 分栏拖拽实机 | 侧栏 +70 → `pane.sidebar=297`；列表 +70 → `pane.list=413`；信息栏 −60 → `pane.inspector=331`；重启后三者恢复（截图 `desktop-workspace-resize.png`） |
-| 2026-12-08 配色改版 | 整套配色改为应用图标色板（见 [ui-design-system.md](ui-design-system.md)）：`compileKotlinDesktop` BUILD SUCCESSFUL、`desktopTest` 213 tests / 0 failures；**实机走查与截图未重拍**，上表 2026-12-05 的截图仍是旧配色 |
+| `:composeApp:createDistributable -x downloadWix` | BUILD SUCCESSFUL（产物 `composeApp/build/compose/binaries/main/app/Plume/Plume.exe`；本机 WiX 下载失败，需 `-x downloadWix` 跳过，安装包未生成） |
+| 四屏静态验收（1440×900，打包产物） | 用 `PLUME_START=notes/wiki/page/settings` 启动打包应用、`PrintWindow(flags=2)` 抓帧：纸面三栏、选中胶囊、页签小书签、空态 hint 胶囊、设置 800dp 纸均正常；截图 `docs/screenshots/desktop-workspace-notes.png`、`desktop-workspace-wiki.png`、`desktop-workspace-wiki-page.png`、`desktop-workspace-settings.png` |
+| 交互级走查（悬停 / 纸缝拖拽 / 多页签 / 深色 / 信息栏打开态） | ⏸ **本轮未做**：打包时桌面被锁屏（LogonUI），模拟鼠标/键盘无法送达，只能静态截图；这些路径沿用 2026-12-05 的实机结论与 2026-12-15 的单测，建议解锁后补走查 |
+| 历史截图（v1，2026-12-05） | `desktop-workspace-inspector.png`、`desktop-workspace-resize.png`、`desktop-workspace-tabs.png` 为旧视觉存档，不代表 v2；v2 的信息栏打开态 / 拖拽 / 多页签未重拍 |
+| 2026-12-08 配色改版 | 见 [ui-design-system.md](ui-design-system.md)，本轮 v2 沿用该色板并统一到 `MaterialTheme` 令牌 |
 
 ## 7. 后续
 
-1. 多标签页（同一窗口切换多个笔记/文档）、多窗口（`Window` 多开 + 每窗独立导航）。
-2. 列表虚拟化在万级笔记下的表现（当前 `LazyColumn` 已够用，待压测）。
+1. 解锁后补交互级实机走查（悬停、纸缝拖拽、多页签、信息栏打开态、深色主题）并按 v2 重拍这几张截图。
+2. 补安装包打包（本机 `downloadWix` 访问 github 失败，`build/wix311` 目前只是占位；`createDistributable -x downloadWix` 可出 app-image）。
+3. 列表虚拟化在万级笔记下的表现（当前 `LazyColumn` 已够用，待压测）。
