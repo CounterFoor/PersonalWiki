@@ -1,5 +1,7 @@
 package com.asd.plume.ui.desktop
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -62,6 +64,7 @@ import com.asd.plume.navigation.AppCommand
 import com.asd.plume.navigation.AppCommands
 import com.asd.plume.navigation.DraftRequests
 import com.asd.plume.navigation.NoteDraft
+import com.asd.plume.navigation.Screen
 import com.asd.plume.ui.components.AppIcon
 import com.asd.plume.ui.components.AppIconKind
 import com.asd.plume.ui.components.BrandMark
@@ -112,7 +115,9 @@ fun DesktopWorkspace(
     container: AppContainer,
     modifier: Modifier = Modifier,
     commands: SharedFlow<AppCommand> = AppCommands.commands,
-    handleExternalDrafts: Boolean = true
+    handleExternalDrafts: Boolean = true,
+    /** 仅预览/截图用：`PLUME_START` 指定的起始屏；正常启动是笔记列表。 */
+    initialScreen: Screen = Screen.Notes
 ) {
     val scheme = MaterialTheme.colorScheme
     val notes by container.noteRepository.observeNotes().collectAsState(initial = emptyList())
@@ -121,7 +126,16 @@ fun DesktopWorkspace(
     val topics by container.topicRepository.observeTopics().collectAsState(initial = emptyList())
 
     var paneWidths by remember { mutableStateOf(loadDesktopPaneWidths()) }
-    var section by remember { mutableStateOf(DesktopSectionView.Notes) }
+    val initialPage = (initialScreen as? Screen.WikiPage)?.path
+    var section by remember {
+        mutableStateOf(
+            when (initialScreen) {
+                Screen.Wiki, is Screen.WikiPage -> DesktopSectionView.Wiki
+                Screen.Settings -> DesktopSectionView.Settings
+                else -> DesktopSectionView.Notes
+            }
+        )
+    }
     var sidebarOpen by remember { mutableStateOf(true) }
     var inspectorOpen by remember { mutableStateOf(false) }
 
@@ -130,15 +144,28 @@ fun DesktopWorkspace(
     var draft by remember { mutableStateOf<NoteDraft?>(null) }
 
     // 标签页：打开过的笔记/文档都留在条上，关闭才移除（D32）。
-    var tabs by remember { mutableStateOf<List<DesktopTab>>(emptyList()) }
-    var activeTab by remember { mutableStateOf<DesktopTab?>(null) }
+    var tabs by remember {
+        mutableStateOf(if (initialPage != null) listOf<DesktopTab>(DesktopTab.Page(initialPage)) else emptyList())
+    }
+    var activeTab by remember {
+        mutableStateOf<DesktopTab?>(if (initialPage != null) DesktopTab.Page(initialPage) else null)
+    }
 
-    var selectedPage by remember { mutableStateOf<String?>(null) }
+    var selectedPage by remember { mutableStateOf(initialPage) }
     var selectedTopic by remember { mutableStateOf<String?>(null) }
     var tagFilter by remember { mutableStateOf<String?>(null) }
     var search by remember { mutableStateOf("") }
 
-    var tool by remember { mutableStateOf<DesktopTool?>(null) }
+    var tool by remember {
+        mutableStateOf<DesktopTool?>(
+            when (initialScreen) {
+                Screen.WikiGraph -> DesktopTool.Graph
+                Screen.WikiLint -> DesktopTool.Lint
+                is Screen.WikiOrbit -> DesktopTool.Orbit(initialScreen.topicId)
+                else -> null
+            }
+        )
+    }
 
     fun activate(tab: DesktopTab) {
         if (tabs.none { it.key == tab.key }) tabs = tabs + tab
@@ -286,8 +313,9 @@ fun DesktopWorkspace(
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        // 窗口变窄时先压信息栏、再压列表栏，保证正文至少 380dp：
+        // 窗口变窄时先压信息栏、再压列表栏，保证正文至少 440dp：
         // 否则标题会被挤成竖排、表格只剩一个字宽，还不如把侧栏收起来。
+        val inset = DesktopMetrics.sheetInset
         val sidebarWidth = if (sidebarOpen) paneWidths.sidebar else 0.dp
         val inspectorVisible = inspectorOpen && section != DesktopSectionView.Settings
         val maxInspector = (maxWidth - sidebarWidth - paneWidths.list - 440.dp)
@@ -297,154 +325,216 @@ fun DesktopWorkspace(
             (if (inspectorVisible) inspectorWidth else 0.dp) - 440.dp).coerceAtLeast(280.dp)
         val listWidth = paneWidths.list.coerceAtMost(maxList)
 
+        // 画布 + 纸面：侧栏直接画在画布上；列表 / 详情 / 信息栏各自是一张浮起的纸。
         Row(modifier = Modifier.fillMaxSize().background(scheme.background)) {
-        if (sidebarOpen) {
-            DesktopSidebar(
-                section = section,
-                onSection = { next ->
-                    section = next
-                    if (next != DesktopSectionView.Notes) draft = null
-                },
-                notes = notes,
-                topics = topics,
-                selectedTopic = selectedTopic,
-                onSelectTopic = { selectedTopic = it; section = DesktopSectionView.Wiki },
-                noteTags = notes.flatMap { it.tags }.distinct().sorted(),
-                tagFilter = tagFilter,
-                onTag = { tag -> tagFilter = tag; section = DesktopSectionView.Notes },
-                onOpenGraph = { tool = DesktopTool.Graph },
-                onOpenLint = { tool = DesktopTool.Lint },
-                onOpenOrbit = { tool = DesktopTool.Orbit(selectedTopic) },
-                onCollapse = { sidebarOpen = false },
-                width = sidebarWidth
-            )
-            ResizeHandle(onDelta = { delta ->
-                paneWidths = paneWidths.copy(sidebar = paneWidths.sidebar + delta).clamped()
-            }, onDragEnd = { saveDesktopPaneWidths(paneWidths) })
-        }
-
-        if (section != DesktopSectionView.Settings) {
-            Column(modifier = Modifier.width(listWidth).fillMaxHeight()) {
-                DesktopListPane(
+            if (sidebarOpen) {
+                DesktopSidebar(
                     section = section,
+                    onSection = { next ->
+                        section = next
+                        if (next != DesktopSectionView.Notes) draft = null
+                    },
                     notes = notes,
-                    pages = pages,
                     topics = topics,
-                    selectedNoteId = selectedNoteId,
-                    selectedPage = selectedPage,
                     selectedTopic = selectedTopic,
+                    onSelectTopic = { selectedTopic = it; section = DesktopSectionView.Wiki },
+                    noteTags = notes.flatMap { it.tags }.distinct().sorted(),
                     tagFilter = tagFilter,
-                    search = search,
-                    onSearch = { search = it },
-                    onOpenSidebar = { sidebarOpen = true },
-                    onPickNote = { note -> openNote(note.id) },
-                    onPickPage = { page -> openPage(page.path) },
-                    onNewNote = { startNewNote() },
-                    onClearFilters = { selectedTopic = null; tagFilter = null; search = "" },
-                    onToggleInspector = { inspectorOpen = !inspectorOpen },
-                    sidebarCollapsed = !sidebarOpen
+                    onTag = { tag -> tagFilter = tag; section = DesktopSectionView.Notes },
+                    onOpenGraph = { tool = DesktopTool.Graph },
+                    onOpenLint = { tool = DesktopTool.Lint },
+                    onOpenOrbit = { tool = DesktopTool.Orbit(selectedTopic) },
+                    onCollapse = { sidebarOpen = false },
+                    width = sidebarWidth
                 )
+                ResizeHandle(onDelta = { delta ->
+                    paneWidths = paneWidths.copy(sidebar = paneWidths.sidebar + delta).clamped()
+                }, onDragEnd = { saveDesktopPaneWidths(paneWidths) })
             }
-            ResizeHandle(onDelta = { delta ->
-                paneWidths = paneWidths.copy(list = paneWidths.list + delta).clamped()
-            }, onDragEnd = { saveDesktopPaneWidths(paneWidths) })
-        }
 
-        Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
-            // 设置是全屏页，没有「文档/笔记」概念；留一排标签只会让右上角显得空。
             if (section != DesktopSectionView.Settings) {
-            DesktopTabStrip(
-                tabs = tabs,
-                activeTab = activeTab,
-                titleOf = { tab ->
-                    when (tab) {
-                        is DesktopTab.Note -> notes.firstOrNull { it.id == tab.id }?.title ?: "笔记"
-                        is DesktopTab.Page -> pages.firstOrNull { it.path == tab.path }?.title ?: "文档"
-                        is DesktopTab.Draft -> draft?.title?.takeIf { it.isNotBlank() } ?: "新笔记"
-                    }
-                },
-                onActivate = { tab -> if (tab.key != activeTab?.key) activate(tab) },
-                onClose = { tab -> closeTab(tab) }
-            )
-            }
-
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            when (section) {
-                DesktopSectionView.Notes -> DesktopNotesDetail(
-                    container = container,
-                    selectedNoteId = selectedNoteId,
-                    draft = draft,
-                    composerKey = composerKey,
-                    onSaved = { id ->
-                        selectedNoteId = id
-                        draft = null
-                        tabs = tabs.map { if (it is DesktopTab.Draft) DesktopTab.Note(id) else it }
-                        activeTab = DesktopTab.Note(id)
-                    },
-                    onDeleted = {
-                        val tab = activeTab
-                        if (tab != null) closeTab(tab) else { selectedNoteId = null; composerKey += 1 }
-                    },
-                    onDraftConsumed = { draft = null },
-                    onNewNote = { startNewNote() }
-                )
-
-                DesktopSectionView.Wiki -> {
-                    val path = selectedPage
-                    if (path == null) {
-                        DesktopEmptyDetail(
-                            icon = AppIconKind.Wiki,
-                            title = "选择一篇文档",
-                            message = "左侧是知识网络，中间是文档列表；选中后在这里阅读全文、引用与反链。"
+                Box(
+                    modifier = Modifier
+                        .width(listWidth)
+                        .fillMaxHeight()
+                        .padding(
+                            start = if (sidebarOpen) 0.dp else inset,
+                            top = inset,
+                            bottom = inset
                         )
-                    } else {
-                        DesktopWikiPagePane(
-                            repository = container.wikiRepository,
-                            path = path,
-                            shareService = container.shareService,
-                            onOpenPage = { target -> openPage(target) }
+                ) {
+                    PaperSheet(modifier = Modifier.fillMaxSize()) {
+                        DesktopListPane(
+                            section = section,
+                            notes = notes,
+                            pages = pages,
+                            topics = topics,
+                            selectedNoteId = selectedNoteId,
+                            selectedPage = selectedPage,
+                            selectedTopic = selectedTopic,
+                            tagFilter = tagFilter,
+                            search = search,
+                            onSearch = { search = it },
+                            onOpenSidebar = { sidebarOpen = true },
+                            onPickNote = { note -> openNote(note.id) },
+                            onPickPage = { page -> openPage(page.path) },
+                            onNewNote = { startNewNote() },
+                            onClearFilters = { selectedTopic = null; tagFilter = null; search = "" },
+                            onToggleInspector = { inspectorOpen = !inspectorOpen },
+                            sidebarCollapsed = !sidebarOpen
                         )
                     }
                 }
-
-                DesktopSectionView.Settings -> DesktopSettingsPane(container)
+                ResizeHandle(onDelta = { delta ->
+                    paneWidths = paneWidths.copy(list = paneWidths.list + delta).clamped()
+                }, onDragEnd = { saveDesktopPaneWidths(paneWidths) })
             }
-            }
-        }
 
-        if (inspectorOpen && section != DesktopSectionView.Settings) {
-            ResizeHandle(onDelta = { delta ->
-                paneWidths = paneWidths.copy(inspector = paneWidths.inspector - delta).clamped()
-            }, onDragEnd = { saveDesktopPaneWidths(paneWidths) })
-            DesktopInspector(
-                section = section,
-                note = notes.firstOrNull { it.id == selectedNoteId },
-                page = pages.firstOrNull { it.path == selectedPage },
-                pageCount = pages.size,
-                edgeCount = graph.edges.size,
-                citationCount = if (selectedPage == null) {
-                    0
-                } else {
-                    graph.edges.count { it.sourceId == selectedPage && it.type == ReferenceType.Citation }
-                },
-                backlinkCount = if (selectedPage == null) {
-                    0
-                } else {
-                    graph.edges.count { it.targetId == selectedPage }
-                },
-                topics = topics,
-                width = inspectorWidth,
-                onToggle = { inspectorOpen = false }
-            )
-        }
+            if (section == DesktopSectionView.Settings) {
+                // 设置是独立一页：居中一张 800dp 的纸，不参与三栏的挤压计算。
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .padding(
+                            start = if (sidebarOpen) 0.dp else inset,
+                            top = inset,
+                            bottom = inset,
+                            end = inset
+                        ),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    PaperSheet(
+                        modifier = Modifier
+                            .widthIn(max = 800.dp)
+                            .fillMaxWidth()
+                            .fillMaxHeight()
+                    ) {
+                        DesktopSettingsPane(container)
+                    }
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .padding(
+                            top = inset,
+                            bottom = inset,
+                            end = if (inspectorVisible) 0.dp else inset
+                        )
+                ) {
+                    PaperSheet(modifier = Modifier.fillMaxSize()) {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            // 页签贴在纸面顶上；没有打开的页签时不占位置。
+                            DesktopTabStrip(
+                                tabs = tabs,
+                                activeTab = activeTab,
+                                titleOf = { tab ->
+                                    when (tab) {
+                                        is DesktopTab.Note -> notes.firstOrNull { it.id == tab.id }?.title ?: "笔记"
+                                        is DesktopTab.Page -> pages.firstOrNull { it.path == tab.path }?.title ?: "文档"
+                                        is DesktopTab.Draft -> draft?.title?.takeIf { it.isNotBlank() } ?: "新笔记"
+                                    }
+                                },
+                                onActivate = { tab -> if (tab.key != activeTab?.key) activate(tab) },
+                                onClose = { tab -> closeTab(tab) }
+                            )
+
+                            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                when (section) {
+                                    DesktopSectionView.Notes -> DesktopNotesDetail(
+                                        container = container,
+                                        selectedNoteId = selectedNoteId,
+                                        draft = draft,
+                                        composerKey = composerKey,
+                                        onSaved = { id ->
+                                            selectedNoteId = id
+                                            draft = null
+                                            tabs = tabs.map { if (it is DesktopTab.Draft) DesktopTab.Note(id) else it }
+                                            activeTab = DesktopTab.Note(id)
+                                        },
+                                        onDeleted = {
+                                            val tab = activeTab
+                                            if (tab != null) {
+                                                closeTab(tab)
+                                            } else {
+                                                selectedNoteId = null
+                                                composerKey += 1
+                                            }
+                                        },
+                                        onDraftConsumed = { draft = null },
+                                        onNewNote = { startNewNote() }
+                                    )
+
+                                    DesktopSectionView.Wiki -> {
+                                        val path = selectedPage
+                                        if (path == null) {
+                                            DesktopEmptyDetail(
+                                                icon = AppIconKind.Wiki,
+                                                title = "选择一篇文档",
+                                                message = "在中间列表选一篇文档，阅读全文、引用与反链。",
+                                                hint = "Ctrl+F 搜索文档 · Ctrl+2 切到百科"
+                                            )
+                                        } else {
+                                            DesktopWikiPagePane(
+                                                repository = container.wikiRepository,
+                                                path = path,
+                                                shareService = container.shareService,
+                                                onOpenPage = { target -> openPage(target) }
+                                            )
+                                        }
+                                    }
+
+                                    DesktopSectionView.Settings -> Unit
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (inspectorVisible) {
+                    ResizeHandle(onDelta = { delta ->
+                        paneWidths = paneWidths.copy(inspector = paneWidths.inspector - delta).clamped()
+                    }, onDragEnd = { saveDesktopPaneWidths(paneWidths) })
+                    Box(
+                        modifier = Modifier
+                            .width(inspectorWidth)
+                            .fillMaxHeight()
+                            .padding(top = inset, bottom = inset, end = inset)
+                    ) {
+                        PaperSheet(modifier = Modifier.fillMaxSize()) {
+                            DesktopInspector(
+                                section = section,
+                                note = notes.firstOrNull { it.id == selectedNoteId },
+                                page = pages.firstOrNull { it.path == selectedPage },
+                                pageCount = pages.size,
+                                edgeCount = graph.edges.size,
+                                citationCount = if (selectedPage == null) {
+                                    0
+                                } else {
+                                    graph.edges.count { it.sourceId == selectedPage && it.type == ReferenceType.Citation }
+                                },
+                                backlinkCount = if (selectedPage == null) {
+                                    0
+                                } else {
+                                    graph.edges.count { it.targetId == selectedPage }
+                                },
+                                topics = topics,
+                                onToggle = { inspectorOpen = false }
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
 
 /**
- * 可拖拽的分栏手柄：视觉上是 1dp 线，命中区 7dp，方便鼠标抓住。
+ * 可拖拽的分栏手柄：纸与纸之间的缝隙就是命中区，静止时完全透明（没有贯穿全高的分隔线）。
  *
- * - 悬停时线变主色，给出「这里能拖」的提示（桌面端没有触屏的按下反馈）。
+ * - 悬停 / 拖动时缝隙中央浮出一枚 3×56dp 的主色圆角竖条，提示「这里能拖」。
  * - 每个拖动结束才写偏好，避免拖动过程里频繁 flush。
  */
 @Composable
@@ -457,10 +547,15 @@ private fun ResizeHandle(onDelta: (Dp) -> Unit, onDragEnd: () -> Unit) {
     // 所以回调必须经过 rememberUpdatedState，否则读到的是首次组合时旧宽度。
     val latestDelta by rememberUpdatedState(onDelta)
     val latestEnd by rememberUpdatedState(onDragEnd)
+    val bar by animateColorAsState(
+        targetValue = if (hovered) scheme.primary.copy(alpha = 0.55f) else Color.Transparent,
+        animationSpec = tween(140),
+        label = "resizeHandleBar"
+    )
     Box(
         modifier = Modifier
             .fillMaxHeight()
-            .width(7.dp)
+            .width(DesktopMetrics.handleWidth)
             .hoverable(interaction)
             .pointerInput(density) {
                 detectHorizontalDragGestures(
@@ -475,24 +570,12 @@ private fun ResizeHandle(onDelta: (Dp) -> Unit, onDragEnd: () -> Unit) {
     ) {
         Box(
             modifier = Modifier
-                .fillMaxHeight()
-                .width(if (hovered) 2.dp else 1.dp)
-                .background(
-                    if (hovered) scheme.primary.copy(alpha = 0.55f)
-                    else scheme.outlineVariant.copy(alpha = 0.35f)
-                )
+                .height(56.dp)
+                .width(3.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(bar)
         )
     }
-}
-
-@Composable
-private fun VerticalRule() {
-    Box(
-        modifier = Modifier
-            .fillMaxHeight()
-            .width(1.dp)
-            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-    )
 }
 
 @Composable
@@ -517,24 +600,40 @@ private fun DesktopSidebar(
         modifier = Modifier
             .width(width)
             .fillMaxHeight()
-            .background(scheme.surfaceContainerLow)
-            .padding(vertical = Spacing.md)
+            .padding(vertical = DesktopMetrics.sheetInset)
     ) {
+        // 品牌区：和列表头同高（52dp）；副标用一行微型大写字，让侧栏有「刊头」的质感。
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(DesktopMetrics.headerHeight)
-                .padding(start = Spacing.md, end = Spacing.sm),
+                .padding(start = Spacing.sm + 2.dp, end = Spacing.xs),
             verticalAlignment = Alignment.CenterVertically
         ) {
             BrandMark(size = 28.dp, iconSize = 15.dp)
-            Spacer(modifier = Modifier.width(Spacing.sm))
-            Text(
-                text = "羽记",
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "羽记",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = scheme.onSurface
+                )
+                Text(
+                    text = "PLUME · 本地知识库",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 9.sp,
+                        lineHeight = 12.sp,
+                        letterSpacing = 0.9.sp
+                    ),
+                    color = scheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    maxLines = 1
+                )
+            }
+            DesktopIconButton(
+                kind = AppIconKind.Back,
+                onClick = onCollapse,
+                modifier = Modifier.size(30.dp)
             )
-            Spacer(modifier = Modifier.weight(1f))
-            DesktopIconButton(kind = AppIconKind.Back, onClick = onCollapse)
         }
 
         Spacer(modifier = Modifier.height(Spacing.xs))
@@ -563,7 +662,7 @@ private fun DesktopSidebar(
 
         // 标签与知识网络共用一段滚动区：标签少时不会把知识网络顶到窗口中部留下空洞。
         Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-            SidebarGroup("标签")
+            DesktopSectionLabel("标签")
             noteTags.forEach { tag ->
                 SidebarItem(
                     icon = null,
@@ -583,7 +682,7 @@ private fun DesktopSidebar(
                 )
             }
 
-            SidebarGroup("知识网络")
+            DesktopSectionLabel("知识网络")
             SidebarItem(
                 icon = null,
                 label = "全部网络",
@@ -605,24 +704,14 @@ private fun DesktopSidebar(
         }
 
         HorizontalDivider(
-            modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm),
-            color = scheme.outlineVariant.copy(alpha = 0.4f)
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            color = scheme.outlineVariant.copy(alpha = 0.55f)
         )
         SidebarAction(icon = AppIconKind.Graph, label = "引用图谱", onClick = onOpenGraph)
         SidebarAction(icon = AppIconKind.Lint, label = "结构体检", onClick = onOpenLint)
         SidebarAction(icon = AppIconKind.Sparkle, label = "3D 知识网络", onClick = onOpenOrbit)
-        Spacer(modifier = Modifier.height(Spacing.xs))
+        Spacer(modifier = Modifier.height(2.dp))
     }
-}
-
-@Composable
-private fun SidebarGroup(title: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
-        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
-        modifier = Modifier.padding(start = Spacing.lg, top = Spacing.lg, bottom = Spacing.xs)
-    )
 }
 
 @Composable
@@ -635,36 +724,71 @@ private fun SidebarItem(
     dense: Boolean = false
 ) {
     val scheme = MaterialTheme.colorScheme
+    val hasHash = label.startsWith("#")
+    val labelStyle = MaterialTheme.typography.bodyMedium.copy(
+        fontSize = if (dense) 12.5.sp else 13.sp,
+        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+    )
+    val labelColor = when {
+        selected -> scheme.primary
+        dense -> scheme.onSurface.copy(alpha = 0.74f)
+        else -> scheme.onSurface.copy(alpha = 0.86f)
+    }
     DesktopRow(
         onClick = onClick,
         selected = selected,
-        modifier = Modifier.padding(horizontal = Spacing.sm, vertical = 1.dp),
+        selectedContainer = scheme.surface,
+        showIndicator = false,
+        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
         contentPadding = PaddingValues(
-            horizontal = Spacing.sm,
-            vertical = if (dense) 6.dp else 7.dp
+            horizontal = if (dense) 10.dp else 10.dp,
+            vertical = if (dense) 5.dp else 6.dp
         )
     ) {
         if (icon != null) {
             AppIcon(
                 kind = icon,
-                size = 15.dp,
-                tint = if (selected) scheme.primary else scheme.onSurfaceVariant
+                size = 16.dp,
+                tint = if (selected) scheme.primary else scheme.onSurfaceVariant.copy(alpha = 0.82f)
             )
-            Spacer(modifier = Modifier.width(Spacing.sm))
+            Spacer(modifier = Modifier.width(10.dp))
         }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (selected) scheme.primary else scheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (hasHash) {
+                Text(
+                    text = "#",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = scheme.onSurfaceVariant.copy(alpha = 0.5f)
+                )
+                Text(
+                    text = label.removePrefix("#"),
+                    style = labelStyle,
+                    color = labelColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            } else {
+                Text(
+                    text = label,
+                    style = labelStyle,
+                    color = labelColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
         if (trailing != null) {
             Text(
                 text = trailing,
-                style = MaterialTheme.typography.labelSmall,
-                color = scheme.onSurfaceVariant.copy(alpha = 0.75f)
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                color = if (selected) {
+                    scheme.primary.copy(alpha = 0.72f)
+                } else {
+                    scheme.onSurfaceVariant.copy(alpha = 0.65f)
+                }
             )
         }
     }
@@ -675,20 +799,24 @@ private fun SidebarAction(icon: AppIconKind, label: String, onClick: () -> Unit)
     val scheme = MaterialTheme.colorScheme
     DesktopRow(
         onClick = onClick,
-        modifier = Modifier.padding(horizontal = Spacing.sm, vertical = 1.dp),
-        contentPadding = PaddingValues(horizontal = Spacing.sm, vertical = 7.dp)
+        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
     ) {
-        AppIcon(kind = icon, size = 15.dp, tint = scheme.onSurfaceVariant)
-        Spacer(modifier = Modifier.width(Spacing.sm))
-        Text(text = label, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface)
+        AppIcon(kind = icon, size = 15.dp, tint = scheme.onSurfaceVariant.copy(alpha = 0.8f))
+        Spacer(modifier = Modifier.width(10.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.5.sp),
+            color = scheme.onSurface.copy(alpha = 0.82f)
+        )
     }
 }
 
 /**
- * 详情区的标签条：打开过的笔记/文档留在条上，点一下切回，× 关闭。
+ * 详情纸面顶部的页签条：打开过的笔记/文档留在条上，点一下切回，× 关闭。
  *
- * 视觉上把激活页做成「贴住正文的白色页签」：条底是浅灰，页签是 surface，
- * 下沿不留线，读起来像是纸页直接压在工作台上，而不是又一个彩色胶囊。
+ * v2 里它不再是「窗口顶部的一条灰带」，而是纸面内部的一排小书签：
+ * 激活项是 surfaceContainerHigh 的 8dp 圆角小片，下沿一道发丝线把书签和正文分开。
  */
 @Composable
 private fun DesktopTabStrip(
@@ -700,24 +828,26 @@ private fun DesktopTabStrip(
 ) {
     if (tabs.isEmpty()) return
     val scheme = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(DesktopMetrics.tabStripHeight)
-            .background(scheme.surfaceContainerLow)
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
-    ) {
-        tabs.forEach { tab ->
-            DesktopTabItem(
-                title = titleOf(tab),
-                active = tab.key == activeTab?.key,
-                onActivate = { onActivate(tab) },
-                onClose = { onClose(tab) }
-            )
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(DesktopMetrics.tabStripHeight)
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            tabs.forEach { tab ->
+                DesktopTabItem(
+                    title = titleOf(tab),
+                    active = tab.key == activeTab?.key,
+                    onActivate = { onActivate(tab) },
+                    onClose = { onClose(tab) }
+                )
+            }
         }
+        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
     }
 }
 
@@ -731,63 +861,54 @@ private fun DesktopTabItem(
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    val shape = RoundedCornerShape(topStart = Radius.xs, topEnd = Radius.xs)
-    Box(
+    val container by animateColorAsState(
+        targetValue = when {
+            active -> scheme.surfaceContainerHigh
+            hovered -> scheme.onSurface.copy(alpha = 0.045f)
+            else -> Color.Transparent
+        },
+        animationSpec = tween(120),
+        label = "desktopTab"
+    )
+    Row(
         modifier = Modifier
-            .height(DesktopMetrics.tabStripHeight)
-            .clip(shape)
-            .background(
-                when {
-                    active -> scheme.surface
-                    hovered -> scheme.onSurface.copy(alpha = 0.045f)
-                    else -> Color.Transparent
-                }
-            )
-            // 激活页签顶上一道 2dp 主色线：白底页签在浅色条上不够醒目，这道线给出明确的「当前页」。
-            .drawBehind {
-                if (active) {
-                    drawRect(color = scheme.primary, size = Size(size.width, 2.dp.toPx()))
-                }
-            }
+            .height(28.dp)
+            .clip(RoundedCornerShape(Radius.xs))
+            .background(container)
             .hoverable(interaction)
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(interactionSource = interaction, indication = null, onClick = onActivate)
+            .padding(start = 10.dp, end = 3.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontSize = 12.sp,
+                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal
+            ),
+            color = if (active) scheme.onSurface else scheme.onSurfaceVariant.copy(alpha = 0.88f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 168.dp)
+        )
+        Spacer(modifier = Modifier.width(3.dp))
+        // 关闭键只在当前标签或悬停时出现；固定占位，悬停时页签不会左右抖动。
+        Box(
             modifier = Modifier
-                .height(DesktopMetrics.tabStripHeight)
-                .padding(start = Spacing.md, end = Spacing.xs),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal
+                .size(22.dp)
+                .clip(RoundedCornerShape(5.dp))
+                .then(
+                    if (active || hovered) Modifier.clickable(onClick = onClose) else Modifier
                 ),
-                color = if (active) scheme.onSurface else scheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 168.dp)
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            // 关闭键只在当前标签或悬停时出现：一排常驻的 × 是桌面标签条最吵的东西。
+            contentAlignment = Alignment.Center
+        ) {
             if (active || hovered) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
-                        .clickable(onClick = onClose)
-                        .padding(4.dp)
-                ) {
-                    AppIcon(
-                        kind = AppIconKind.Close,
-                        size = 12.dp,
-                        tint = if (active) {
-                            scheme.onSurfaceVariant.copy(alpha = 0.8f)
-                        } else {
-                            scheme.onSurfaceVariant.copy(alpha = 0.7f)
-                        }
-                    )
-                }
+                AppIcon(
+                    kind = AppIconKind.Close,
+                    size = 11.dp,
+                    tint = scheme.onSurfaceVariant.copy(alpha = 0.8f)
+                )
             }
         }
     }

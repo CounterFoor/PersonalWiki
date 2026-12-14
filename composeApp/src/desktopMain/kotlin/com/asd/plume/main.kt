@@ -720,7 +720,9 @@ private fun desktopStartScreen(): Screen =
         "graph" -> Screen.WikiGraph
         "lint" -> Screen.WikiLint
         "settings" -> Screen.Settings
-        "page" -> Screen.WikiPage("overview.md")
+        "page" -> Screen.WikiPage(
+            System.getenv("PLUME_PAGE")?.trim()?.takeIf { it.isNotEmpty() } ?: "overview.md"
+        )
         "orbit" -> Screen.WikiOrbit(null)
         else -> Screen.Notes
     }

@@ -60,7 +60,7 @@ import com.asd.plume.ui.wiki.WikiPageScreen
  * Desktop 的 Window 都只调用这里的 [App]。
  *
  * [container] 可注入，测试里可以换成假仓库。
- * [startScreen] 只用于预览与截图（桌面端通过 `PERSONALWIKI_START` 环境变量指定），
+ * [startScreen] 只用于预览与截图（桌面端通过 `PLUME_START` 环境变量指定），
  * 正常启动是笔记列表。
  */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -148,7 +148,7 @@ fun App(
                 .background(MaterialTheme.colorScheme.background)
         ) {
         if (isDesktopPlatform) {
-            DesktopWorkspace(container = container)
+            DesktopWorkspace(container = container, initialScreen = startScreen)
         } else {
             AnimatedContent(
                 targetState = navigator.current,

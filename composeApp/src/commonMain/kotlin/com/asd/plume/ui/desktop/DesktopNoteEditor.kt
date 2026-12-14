@@ -1,6 +1,11 @@
 package com.asd.plume.ui.desktop
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,6 +43,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.asd.plume.domain.Note
 import com.asd.plume.domain.NoteRepository
 import com.asd.plume.image.ImageImportResult
@@ -251,9 +258,9 @@ private fun DesktopEditorToolbar(
 ) {
     val scheme = MaterialTheme.colorScheme
     Row(
-        modifier = Modifier.fillMaxWidth().height(DesktopMetrics.headerHeight).padding(horizontal = Spacing.lg),
+        modifier = Modifier.fillMaxWidth().height(DesktopMetrics.headerHeight).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         DesktopSegmented(
             options = DesktopEditorMode.entries.map { it.label },
@@ -261,17 +268,17 @@ private fun DesktopEditorToolbar(
             onSelect = { onModeChange(DesktopEditorMode.entries[it]) }
         )
         if (status != null) {
-            Spacer(modifier = Modifier.width(Spacing.sm))
+            Spacer(modifier = Modifier.width(4.dp))
             Text(
                 text = status,
-                style = MaterialTheme.typography.labelSmall,
-                color = scheme.onSurfaceVariant.copy(alpha = 0.85f)
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                color = scheme.onSurfaceVariant.copy(alpha = 0.8f)
             )
         }
         Spacer(modifier = Modifier.weight(1f))
         if (canDelete) {
             DesktopIconButton(kind = AppIconKind.Trash, onClick = onDelete)
-            Spacer(modifier = Modifier.width(Spacing.xs))
+            Spacer(modifier = Modifier.width(4.dp))
         }
         DesktopPrimaryButton(text = "保存", onClick = onSave, enabled = canSave)
     }
@@ -308,14 +315,20 @@ private fun DesktopEditorBody(
                         singleLine = true,
                         textStyle = MaterialTheme.typography.headlineLarge.copy(
                             color = scheme.onSurface,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 28.sp,
+                            letterSpacing = (-0.4).sp
                         ),
                         cursorBrush = SolidColor(scheme.primary)
                     )
                     if (title.isBlank()) {
                         Text(
                             text = "标题",
-                            style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
+                            style = MaterialTheme.typography.headlineLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 28.sp,
+                                letterSpacing = (-0.4).sp
+                            ),
                             color = scheme.onSurfaceVariant.copy(alpha = 0.35f)
                         )
                     }
@@ -359,26 +372,26 @@ private fun DesktopEditorBody(
                     Surface(
                         onClick = onInsertImage,
                         enabled = !importing,
-                        shape = RoundedCornerShape(50),
-                        color = scheme.surfaceContainerHigh,
+                        shape = RoundedCornerShape(Radius.xs),
+                        color = scheme.surfaceContainer,
                         contentColor = scheme.onSurfaceVariant
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             AppIcon(kind = AppIconKind.Plus, size = 12.dp, tint = scheme.onSurfaceVariant)
                             Text(
                                 text = if (importing) "正在插入…" else "插入图片",
-                                style = MaterialTheme.typography.labelSmall
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp)
                             )
                         }
                     }
                     Text(
                         text = if (imageSupported) "Markdown · 图片复制进数据目录" else "当前平台暂不支持插入图片",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = scheme.onSurfaceVariant.copy(alpha = 0.65f)
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                        color = scheme.onSurfaceVariant.copy(alpha = 0.6f)
                     )
                 }
 
@@ -386,7 +399,10 @@ private fun DesktopEditorBody(
                     value = content,
                     onValueChange = onContentChange,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 320.dp),
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(
+                        color = scheme.onSurface,
+                        lineHeight = 27.sp
+                    ),
                     cursorBrush = SolidColor(scheme.primary)
                 )
             }
@@ -397,26 +413,37 @@ private fun DesktopEditorBody(
 @Composable
 private fun DesktopEditorStatusBar(charCount: Int, savedAt: Long?, sourceLabel: String?) {
     val scheme = MaterialTheme.colorScheme
-    Surface(color = scheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.45f))
         Row(
-            modifier = Modifier.fillMaxWidth().height(30.dp).padding(horizontal = Spacing.lg),
+            modifier = Modifier.fillMaxWidth().height(30.dp).padding(horizontal = 18.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            AppIcon(kind = AppIconKind.Clock, size = 12.dp, tint = scheme.onSurfaceVariant.copy(alpha = 0.8f))
+            // 一枚小圆点代替时钟图标：已保存是靛蓝，未保存是中性灰。
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(
+                        if (savedAt != null) scheme.primary.copy(alpha = 0.85f)
+                        else scheme.outline.copy(alpha = 0.55f)
+                    )
+            )
+            Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = when {
-                    savedAt != null -> "  已保存"
-                    sourceLabel != null -> "  来自 $sourceLabel"
-                    else -> "  尚未保存"
+                    savedAt != null -> "已保存"
+                    sourceLabel != null -> "来自 $sourceLabel"
+                    else -> "尚未保存"
                 },
-                style = MaterialTheme.typography.labelSmall,
-                color = scheme.onSurfaceVariant.copy(alpha = 0.8f)
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                color = scheme.onSurfaceVariant.copy(alpha = 0.75f)
             )
             Spacer(modifier = Modifier.weight(1f))
             Text(
                 text = "$charCount 字 · Ctrl+S 保存",
-                style = MaterialTheme.typography.labelSmall,
-                color = scheme.onSurfaceVariant.copy(alpha = 0.7f)
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                color = scheme.onSurfaceVariant.copy(alpha = 0.62f)
             )
         }
     }
@@ -434,7 +461,7 @@ internal fun parseDesktopTags(raw: String): List<String> =
         .filter { it.isNotEmpty() }
         .distinct()
 
-/** 圆角分段控件（桌面用：浅槽 + 白色滑块，比手机端 chip 更安静）。 */
+/** 圆角分段控件（桌面用：8dp 圆角浅槽 + 白色滑块，和按钮、搜索框同一套圆角语言）。 */
 @Composable
 internal fun DesktopSegmented(
     options: List<String>,
@@ -444,29 +471,53 @@ internal fun DesktopSegmented(
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(scheme.surfaceContainerHigh)
+            .clip(RoundedCornerShape(Radius.xs))
+            .background(scheme.surfaceContainer)
             .padding(2.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         options.forEachIndexed { index, label ->
             val selected = index == selectedIndex
-            Surface(
-                onClick = { onSelect(index) },
-                shape = RoundedCornerShape(50),
-                color = if (selected) scheme.surface else Color.Transparent,
-                contentColor = if (selected) scheme.onSurface else scheme.onSurfaceVariant,
-                shadowElevation = if (selected) 1.dp else 0.dp
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal
-                    ),
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                )
-            }
+            SegmentedItem(label = label, selected = selected, onClick = { onSelect(index) })
         }
+    }
+}
+
+@Composable
+private fun SegmentedItem(label: String, selected: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val shape = RoundedCornerShape(6.dp)
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(
+                when {
+                    selected -> scheme.surface
+                    hovered -> scheme.onSurface.copy(alpha = 0.05f)
+                    else -> Color.Transparent
+                }
+            )
+            .then(
+                if (selected) {
+                    Modifier.border(1.dp, scheme.outlineVariant.copy(alpha = 0.55f), shape)
+                } else {
+                    Modifier
+                }
+            )
+            .hoverable(interaction)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(horizontal = 11.dp, vertical = 4.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 11.5.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+            ),
+            color = if (selected) scheme.onSurface else scheme.onSurfaceVariant
+        )
     }
 }
 
@@ -480,39 +531,43 @@ internal fun DesktopConfirmDialog(
 ) {
     val scheme = MaterialTheme.colorScheme
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(Radius.card), color = scheme.surface, tonalElevation = 6.dp) {
+        Surface(shape = RoundedCornerShape(16.dp), color = scheme.surface, tonalElevation = 6.dp) {
             Column(
-                modifier = Modifier.width(380.dp).padding(Spacing.xl),
-                verticalArrangement = Arrangement.spacedBy(Spacing.md)
+                modifier = Modifier.width(380.dp).padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(text = title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(text = message, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 20.sp),
+                    color = scheme.onSurfaceVariant
+                )
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End)
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
                 ) {
                     Surface(
                         onClick = onDismiss,
-                        shape = RoundedCornerShape(50),
-                        color = scheme.surfaceContainerHigh,
+                        shape = RoundedCornerShape(Radius.xs),
+                        color = scheme.surfaceContainer,
                         contentColor = scheme.onSurfaceVariant
                     ) {
                         Text(
                             text = "取消",
                             style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
                         )
                     }
                     Surface(
                         onClick = onConfirm,
-                        shape = RoundedCornerShape(50),
+                        shape = RoundedCornerShape(Radius.xs),
                         color = scheme.error,
                         contentColor = scheme.onError
                     ) {
                         Text(
                             text = confirmLabel,
                             style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
                         )
                     }
                 }

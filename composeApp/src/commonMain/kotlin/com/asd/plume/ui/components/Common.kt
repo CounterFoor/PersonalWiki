@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -358,7 +359,7 @@ fun PillSearchField(
     }
 }
 
-/** 小标签胶囊，例如 #架构。 */
+/** 小标签（#架构）：6dp 圆角的浅底签，和桌面页签/按钮共用同一套圆角语言。 */
 @Composable
 fun TagPill(
     text: String,
@@ -366,12 +367,12 @@ fun TagPill(
     container: Color = MaterialTheme.colorScheme.secondaryContainer,
     content: Color = MaterialTheme.colorScheme.onSecondaryContainer
 ) {
-    Surface(modifier = modifier, shape = CircleShape, color = container) {
+    Surface(modifier = modifier, shape = RoundedCornerShape(6.dp), color = container) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelSmall,
             color = content,
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.5.dp),
             maxLines = 1
         )
     }
@@ -450,7 +451,7 @@ fun SectionHeader(
     }
 }
 
-/** 空态：圆形底 + 细环 + 图标 + 两行文案（可选第三行快捷键提示）。 */
+/** 空态：圆角图标砖 + 标题 + 说明 + 一条快捷键提示（放在浅底 chip 里）。 */
 @Composable
 fun EmptyState(
     icon: AppIconKind,
@@ -463,43 +464,52 @@ fun EmptyState(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = Spacing.xxl, horizontal = Spacing.xl),
+            .padding(vertical = Spacing.xl, horizontal = Spacing.xl),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Box(
             modifier = Modifier
                 .size(52.dp)
-                .clip(CircleShape)
-                .background(scheme.surfaceContainerHigh)
-                .border(Border.hairline, scheme.primary.copy(alpha = 0.16f), CircleShape),
+                .clip(RoundedCornerShape(16.dp))
+                .background(scheme.primary.copy(alpha = 0.08f)),
             contentAlignment = Alignment.Center
         ) {
             AppIcon(
                 kind = icon,
-                size = 22.dp,
-                tint = scheme.primary
+                size = 24.dp,
+                tint = scheme.primary.copy(alpha = 0.9f)
             )
         }
         Text(
             text = title,
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.titleMedium,
+            color = scheme.onSurface,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 2.dp)
+            modifier = Modifier.padding(top = 4.dp)
         )
         Text(
             text = message,
-            style = MaterialTheme.typography.bodySmall,
-            color = scheme.onSurfaceVariant.copy(alpha = 0.85f),
-            textAlign = TextAlign.Center
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 20.sp),
+            color = scheme.onSurfaceVariant.copy(alpha = 0.78f),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.widthIn(max = 300.dp)
         )
         if (hint != null) {
-            Text(
-                text = hint,
-                style = MaterialTheme.typography.labelSmall,
-                color = scheme.onSurfaceVariant.copy(alpha = 0.6f),
-                textAlign = TextAlign.Center
-            )
+            Box(
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(scheme.surfaceContainer)
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = hint,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                    color = scheme.onSurfaceVariant.copy(alpha = 0.72f),
+                    textAlign = TextAlign.Center
+                )
+            }
         }
     }
 }
