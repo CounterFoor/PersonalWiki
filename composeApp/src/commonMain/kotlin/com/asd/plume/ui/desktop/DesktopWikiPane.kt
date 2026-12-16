@@ -102,8 +102,8 @@ internal fun DesktopWikiPagePane(
             AppBadge(text = page.kind.label)
             Text(
                 text = page.path.displayPath(),
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                color = scheme.onSurfaceVariant.copy(alpha = 0.78f),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
+                color = scheme.onSurfaceVariant.copy(alpha = 0.72f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
@@ -126,20 +126,20 @@ internal fun DesktopWikiPagePane(
                 }
             )
         }
-        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
+        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.8f))
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
         ) {
-            ReadingColumn(modifier = Modifier.padding(top = 26.dp, bottom = 32.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            ReadingColumn(modifier = Modifier.padding(top = 30.dp, bottom = 40.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text(
                         text = page.title,
                         style = MaterialTheme.typography.headlineLarge.copy(
                             fontWeight = FontWeight.Bold,
-                            fontSize = 28.sp,
-                            lineHeight = 36.sp,
+                            fontSize = 30.sp,
+                            lineHeight = 40.sp,
                             letterSpacing = (-0.4).sp
                         ),
                         color = scheme.onSurface
@@ -148,10 +148,10 @@ internal fun DesktopWikiPagePane(
                         Text(
                             text = page.description,
                             style = MaterialTheme.typography.bodyLarge.copy(
-                                fontSize = 15.sp,
-                                lineHeight = 24.sp
+                                fontSize = 16.sp,
+                                lineHeight = 26.sp
                             ),
-                            color = scheme.onSurfaceVariant.copy(alpha = 0.95f)
+                            color = scheme.onSurfaceVariant.copy(alpha = 0.92f)
                         )
                     }
                     Row(
@@ -160,8 +160,8 @@ internal fun DesktopWikiPagePane(
                     ) {
                         Text(
                             text = page.date,
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                            color = scheme.onSurfaceVariant.copy(alpha = 0.68f)
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp, letterSpacing = 0.3.sp),
+                            color = scheme.onSurfaceVariant.copy(alpha = 0.62f)
                         )
                         if (page.tags.isNotEmpty()) {
                             FlowRow(
@@ -173,28 +173,32 @@ internal fun DesktopWikiPagePane(
                         }
                     }
                     HorizontalDivider(
-                        modifier = Modifier.padding(top = 2.dp, bottom = 4.dp),
-                        color = scheme.outlineVariant.copy(alpha = 0.45f)
+                        modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
+                        color = scheme.outlineVariant.copy(alpha = 0.8f)
                     )
                     MarkdownBody(
                         body = page.body,
                         modifier = Modifier.fillMaxWidth(),
                         imageStore = imageStore,
-                        bodyStyle = MaterialTheme.typography.bodyLarge.copy(lineHeight = 27.sp)
+                        bodyStyle = MaterialTheme.typography.bodyLarge.copy(
+                            fontSize = 16.sp,
+                            lineHeight = 29.sp,
+                            letterSpacing = 0.15.sp
+                        )
                     )
                     if (citations.isNotEmpty()) {
                         DesktopSection("引用来源", citations.size)
                         citations.forEach { edge ->
                             Column(modifier = Modifier.fillMaxWidth()) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     AppBadge(text = "[${edge.label}]")
                                     Text(
                                         text = edge.sourceId,
-                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
                                         color = scheme.onSurface,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -204,13 +208,13 @@ internal fun DesktopWikiPagePane(
                                         Text(
                                             text = "p.${edge.page}",
                                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                            color = scheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                            color = scheme.onSurfaceVariant.copy(alpha = 0.65f),
                                             maxLines = 1,
                                             softWrap = false
                                         )
                                     }
                                 }
-                                HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.4f))
+                                HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.55f))
                             }
                         }
                     }
@@ -261,13 +265,14 @@ private fun String.displayPath(): String {
 private fun DesktopSection(title: String, count: Int) {
     val scheme = MaterialTheme.colorScheme
     Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = title,
             style = MaterialTheme.typography.titleSmall.copy(
-                fontSize = 13.5.sp,
+                fontSize = 13.sp,
+                letterSpacing = 0.3.sp,
                 fontWeight = FontWeight.SemiBold
             ),
             color = scheme.onSurface
@@ -281,7 +286,7 @@ private fun DesktopSection(title: String, count: Int) {
                 .weight(1f)
                 .height(1.dp)
                 .clip(RoundedCornerShape(50))
-                .background(scheme.outlineVariant.copy(alpha = 0.5f))
+                .background(scheme.outlineVariant.copy(alpha = 0.65f))
         )
     }
 }

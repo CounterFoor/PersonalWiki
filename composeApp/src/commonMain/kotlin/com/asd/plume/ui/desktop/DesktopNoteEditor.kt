@@ -40,6 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -302,7 +303,7 @@ private fun DesktopEditorBody(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
     ) {
-        ReadingColumn(modifier = Modifier.padding(vertical = Spacing.xl)) {
+        ReadingColumn(modifier = Modifier.padding(top = 28.dp, bottom = Spacing.xl)) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(Spacing.md)
@@ -316,7 +317,8 @@ private fun DesktopEditorBody(
                         textStyle = MaterialTheme.typography.headlineLarge.copy(
                             color = scheme.onSurface,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 28.sp,
+                            fontSize = 30.sp,
+                            lineHeight = 39.sp,
                             letterSpacing = (-0.4).sp
                         ),
                         cursorBrush = SolidColor(scheme.primary)
@@ -326,7 +328,8 @@ private fun DesktopEditorBody(
                             text = "标题",
                             style = MaterialTheme.typography.headlineLarge.copy(
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 28.sp,
+                                fontSize = 30.sp,
+                                lineHeight = 39.sp,
                                 letterSpacing = (-0.4).sp
                             ),
                             color = scheme.onSurfaceVariant.copy(alpha = 0.35f)
@@ -372,26 +375,26 @@ private fun DesktopEditorBody(
                     Surface(
                         onClick = onInsertImage,
                         enabled = !importing,
-                        shape = RoundedCornerShape(Radius.xs),
-                        color = scheme.surfaceContainer,
+                        shape = RoundedCornerShape(percent = 50),
+                        color = scheme.surfaceContainerHigh,
                         contentColor = scheme.onSurfaceVariant
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.5.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             AppIcon(kind = AppIconKind.Plus, size = 12.dp, tint = scheme.onSurfaceVariant)
                             Text(
                                 text = if (importing) "正在插入…" else "插入图片",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp)
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
                             )
                         }
                     }
                     Text(
                         text = if (imageSupported) "Markdown · 图片复制进数据目录" else "当前平台暂不支持插入图片",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                        color = scheme.onSurfaceVariant.copy(alpha = 0.6f)
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                        color = scheme.onSurfaceVariant.copy(alpha = 0.64f)
                     )
                 }
 
@@ -401,7 +404,9 @@ private fun DesktopEditorBody(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 320.dp),
                     textStyle = MaterialTheme.typography.bodyLarge.copy(
                         color = scheme.onSurface,
-                        lineHeight = 27.sp
+                        fontSize = 16.sp,
+                        lineHeight = 29.sp,
+                        letterSpacing = 0.15.sp
                     ),
                     cursorBrush = SolidColor(scheme.primary)
                 )
@@ -414,7 +419,7 @@ private fun DesktopEditorBody(
 private fun DesktopEditorStatusBar(charCount: Int, savedAt: Long?, sourceLabel: String?) {
     val scheme = MaterialTheme.colorScheme
     Column(modifier = Modifier.fillMaxWidth()) {
-        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.45f))
+        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.7f))
         Row(
             modifier = Modifier.fillMaxWidth().height(30.dp).padding(horizontal = 18.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -436,13 +441,13 @@ private fun DesktopEditorStatusBar(charCount: Int, savedAt: Long?, sourceLabel: 
                     sourceLabel != null -> "来自 $sourceLabel"
                     else -> "尚未保存"
                 },
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                color = scheme.onSurfaceVariant.copy(alpha = 0.75f)
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                color = scheme.onSurfaceVariant.copy(alpha = 0.78f)
             )
             Spacer(modifier = Modifier.weight(1f))
             Text(
                 text = "$charCount 字 · Ctrl+S 保存",
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                 color = scheme.onSurfaceVariant.copy(alpha = 0.62f)
             )
         }
@@ -472,7 +477,7 @@ internal fun DesktopSegmented(
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(Radius.xs))
-            .background(scheme.surfaceContainer)
+            .background(scheme.surfaceContainerHigh)
             .padding(2.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
@@ -501,19 +506,19 @@ private fun SegmentedItem(label: String, selected: Boolean, onClick: () -> Unit)
             )
             .then(
                 if (selected) {
-                    Modifier.border(1.dp, scheme.outlineVariant.copy(alpha = 0.55f), shape)
+                    Modifier.border(1.dp, scheme.outlineVariant.copy(alpha = 0.85f), shape)
                 } else {
                     Modifier
                 }
             )
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 11.dp, vertical = 4.dp)
+            .padding(horizontal = 11.dp, vertical = 4.5.dp)
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 11.5.sp,
+                fontSize = 12.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
             ),
             color = if (selected) scheme.onSurface else scheme.onSurfaceVariant
@@ -548,8 +553,8 @@ internal fun DesktopConfirmDialog(
                 ) {
                     Surface(
                         onClick = onDismiss,
-                        shape = RoundedCornerShape(Radius.xs),
-                        color = scheme.surfaceContainer,
+                        shape = RoundedCornerShape(percent = 50),
+                        color = scheme.surfaceContainerHigh,
                         contentColor = scheme.onSurfaceVariant
                     ) {
                         Text(
@@ -560,7 +565,7 @@ internal fun DesktopConfirmDialog(
                     }
                     Surface(
                         onClick = onConfirm,
-                        shape = RoundedCornerShape(Radius.xs),
+                        shape = RoundedCornerShape(percent = 50),
                         color = scheme.error,
                         contentColor = scheme.onError
                     ) {

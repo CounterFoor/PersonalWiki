@@ -26,15 +26,15 @@ object Spacing {
 object Radius {
     val xs = 8.dp
     val sm = 10.dp
-    val md = 14.dp
-    val card = 18.dp
-    val hero = 26.dp
+    val md = 12.dp
+    val card = 16.dp
+    val hero = 24.dp
 }
 
 /**
  * 描边宽度令牌。
  *
- * 界面层级靠「面 + 细线」而不是阴影：浅色底已经是浅蓝，再叠阴影会显脏。
+ * 界面层级靠「面 + 细线」而不是重阴影：暖纸底上只叠一层极淡的暖调投影。
  */
 object Border {
     /** 卡片、输入框的描边。 */
@@ -60,7 +60,7 @@ object IconSize {
 object DesktopMetrics {
     /** 每一栏的头部高度：侧栏、列表、详情、信息栏共用，横向看过去是一条线。 */
     val headerHeight = 56.dp
-    val tabStripHeight = 38.dp
+    val tabStripHeight = 40.dp
 
     /** 侧栏/信息栏内部的左右内距。 */
     val railPadding = 12.dp
@@ -69,17 +69,14 @@ object DesktopMetrics {
     val rowHeight = 34.dp
 
     /** 正文阅读列的最大宽度：超过这个宽度行长得难读。 */
-    val readingMaxWidth = 720.dp
+    val readingMaxWidth = 700.dp
 
     /** 正文阅读列的左右留白。 */
-    val readingPadding = 44.dp
+    val readingPadding = 40.dp
 
     /** 工具条上的小按钮边长。 */
     val iconButton = 28.dp
 
-    /** 纸面卡片离窗口边缘的留白（画布露出的一圈）。 */
-    val sheetInset = 10.dp
-
-    /** 分栏手柄的命中宽度，也是两张纸面之间的留缝。 */
-    val handleWidth = 9.dp
+    /** 分栏手柄的命中宽度（发丝分隔线两侧各 5dp）。 */
+    val handleWidth = 10.dp
 }

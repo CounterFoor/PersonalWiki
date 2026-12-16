@@ -39,7 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -48,7 +47,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontWeight
@@ -65,54 +63,107 @@ import com.asd.plume.ui.theme.Radius
 import com.asd.plume.ui.theme.Spacing
 
 /**
- * 桌面工作区的「纸与墨」层。
+ * 桌面工作区的「墨栏暖纸」层。
  *
- * v2 的视觉语言只有三件事：**画布上的纸面**、**墨色的字**、**一线靛蓝**。
- * - 纸面（[PaperSheet]）浮在画布上，靠柔和投影与发丝描边分层，不再用整屏竖线把窗口切碎；
- * - 交互原语（行、按钮、搜索框）以「8~12dp 圆角 + 轻悬停」统一，不再混用胶囊与直角；
- * - 颜色只从 MaterialTheme 取，深浅主题共用一套几何。
+ * v4 的视觉语言只有三件事：**墨色侧栏**、**暖纸连续台面**、**一线靛蓝**。
+ * - 侧栏是深色墨条（[InkRail]），不随主题翻转；列表是暖沙色的索引纸，详情是暖白稿纸，三者平铺相接，
+ *   靠 1dp 发丝线与色温差分层，不再浮起一堆带投影的圆角卡片；
+ * - 交互原语（行、按钮、搜索框）以「8~12dp 圆角 + 轻悬停」统一；主按钮是唯一的胶囊；
+ * - 详情区仍是纸白底，内容只从 MaterialTheme 取色，深浅主题共用一套几何。
  */
 
 /**
- * 纸面：一张浮在画布上的白纸。
- *
- * 浅色主题用偏靛的柔和投影 + 一圈发丝边；深色主题投影几乎不可见，改用描边分层。
+ * 墨色侧栏的固定配色：侧栏永远深色，深色主题下再沉一档。
+ * 这些值只服务侧栏内部（不进入 MaterialTheme），因此不会污染纸面与正文。
  */
+internal object InkRail {
+    val background = Color(0xFF1E1C19)
+    val backgroundDark = Color(0xFF141311)
+    val text = Color(0xFFF0EBE1)
+    val secondary = Color(0xFFB9B1A3)
+    val faint = Color(0xFF8E877A)
+    val dim = Color(0xFF6E685D)
+    val hover = Color(0x0DFFFFFF)
+    val selected = Color(0x17FFFFFF)
+    val accent = Color(0xFF9AA3FF)
+    val divider = Color(0xFF35312C)
+}
+
+/** 墨栏里的一行：悬停/选中都是白墨叠加；选中项左侧亮一条浅靛短竖线。 */
 @Composable
-internal fun PaperSheet(
+internal fun RailRow(
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(Radius.card),
-    content: @Composable () -> Unit
+    selected: Boolean = false,
+    dense: Boolean = false,
+    content: @Composable RowScope.() -> Unit
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val dark = scheme.surface.luminance() < 0.25f
-    val shadowColor = scheme.primary.copy(alpha = 0.16f)
-    val hairline = if (dark) scheme.outlineVariant.copy(alpha = 0.55f) else Color(0xFFE4E9F4)
-    Box(
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val pressed by interaction.collectIsPressedAsState()
+    val background = when {
+        selected -> InkRail.selected
+        pressed -> Color(0x1AFFFFFF)
+        hovered -> InkRail.hover
+        else -> Color.Transparent
+    }
+    Row(
         modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Radius.sm))
+            .background(background)
             .then(
-                if (dark) {
-                    Modifier
+                if (selected) {
+                    Modifier.drawBehind {
+                        drawRoundRect(
+                            color = InkRail.accent,
+                            topLeft = Offset(0f, (size.height - 14.dp.toPx()) / 2f),
+                            size = Size(2.4.dp.toPx(), 14.dp.toPx()),
+                            cornerRadius = CornerRadius(1.5.dp.toPx())
+                        )
+                    }
                 } else {
-                    Modifier.shadow(
-                        elevation = 14.dp,
-                        shape = shape,
-                        clip = false,
-                        ambientColor = shadowColor,
-                        spotColor = shadowColor
-                    )
+                    Modifier
                 }
             )
-            .clip(shape)
-            .background(scheme.surface)
-            .border(Border.hairline, hairline, shape),
-        propagateMinConstraints = true
+            .hoverable(interaction)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = if (dense) 5.dp else 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content
+    )
+}
+
+/** 墨栏里的小图标钮（品牌区的折叠键）。 */
+@Composable
+internal fun RailIconButton(
+    kind: AppIconKind,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    Box(
+        modifier = modifier
+            .size(28.dp)
+            .clip(RoundedCornerShape(7.dp))
+            .background(if (hovered) InkRail.hover else Color.Transparent)
+            .hoverable(interaction)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center
     ) {
-        content()
+        AppIcon(kind = kind, size = 15.dp, tint = if (hovered) InkRail.text else InkRail.faint)
     }
 }
 
-/** 桌面行：悬停浅底、选中主色浅底 + 左侧 3dp 指示条；不画点击涟漪（桌面不需要）。 */
+/**
+ * 桌面行：悬停浅底、选中主色浅底 + 左侧短指示条；不画点击涟漪（桌面不需要）。
+ *
+ * [selectedBorder] 给暖纸上的选中项补一圈发丝线，
+ * 免得白底在暖底上只靠明度差显得发虚。
+ */
 @Composable
 internal fun DesktopRow(
     onClick: () -> Unit,
@@ -123,6 +174,7 @@ internal fun DesktopRow(
     contentPadding: PaddingValues = PaddingValues(horizontal = 10.dp, vertical = 7.dp),
     selectedContainer: Color? = null,
     showIndicator: Boolean = true,
+    selectedBorder: Boolean = false,
     content: @Composable RowScope.() -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -130,9 +182,9 @@ internal fun DesktopRow(
     val hovered by interaction.collectIsHoveredAsState()
     val pressed by interaction.collectIsPressedAsState()
     val target = when {
-        selected -> selectedContainer ?: scheme.primary.copy(alpha = 0.10f)
-        pressed && enabled -> scheme.onSurface.copy(alpha = 0.09f)
-        hovered && enabled -> scheme.onSurface.copy(alpha = 0.05f)
+        selected -> selectedContainer ?: scheme.primary.copy(alpha = 0.07f)
+        pressed && enabled -> scheme.onSurface.copy(alpha = 0.075f)
+        hovered && enabled -> scheme.onSurface.copy(alpha = 0.04f)
         else -> Color.Transparent
     }
     val background by animateColorAsState(
@@ -146,13 +198,20 @@ internal fun DesktopRow(
             .clip(shape)
             .background(background)
             .then(
+                if (selected && selectedBorder) {
+                    Modifier.border(Border.hairline, scheme.outlineVariant.copy(alpha = 0.75f), shape)
+                } else {
+                    Modifier
+                }
+            )
+            .then(
                 if (selected && showIndicator) {
                     Modifier.drawBehind {
                         drawRoundRect(
                             color = scheme.primary,
-                            topLeft = Offset(0f, (size.height - 16.dp.toPx()) / 2f),
-                            size = Size(Border.accent.toPx() - 0.5.dp.toPx(), 16.dp.toPx()),
-                            cornerRadius = CornerRadius(2.dp.toPx())
+                            topLeft = Offset(0f, (size.height - 14.dp.toPx()) / 2f),
+                            size = Size(Border.accent.toPx() - 0.6.dp.toPx(), 14.dp.toPx()),
+                            cornerRadius = CornerRadius(1.5.dp.toPx())
                         )
                     }
                 } else {
@@ -187,8 +246,8 @@ internal fun DesktopSectionLabel(
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, letterSpacing = 1.4.sp),
-            color = scheme.onSurfaceVariant.copy(alpha = 0.68f)
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 1.6.sp),
+            color = scheme.onSurfaceVariant.copy(alpha = 0.62f)
         )
         if (trailing != null) {
             Spacer(modifier = Modifier.weight(1f))
@@ -201,27 +260,17 @@ internal fun DesktopSectionLabel(
     }
 }
 
-/** 小计数徽标：侧栏和列表头的数字都收进这枚 6dp 圆角的浅底里。 */
+/** 列表头的小计数：只留一个安静的数字，不再套一块浅底徽标。 */
 @Composable
 internal fun DesktopCount(text: String, highlighted: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
-            .background(
-                if (highlighted) scheme.primary.copy(alpha = 0.12f)
-                else scheme.onSurface.copy(alpha = 0.055f)
-            )
-            .padding(horizontal = 6.dp, vertical = 1.5.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-            color = if (highlighted) scheme.primary else scheme.onSurfaceVariant.copy(alpha = 0.85f),
-            maxLines = 1
-        )
-    }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
+        color = if (highlighted) scheme.primary else scheme.onSurfaceVariant.copy(alpha = 0.62f),
+        maxLines = 1,
+        modifier = Modifier.padding(start = 1.dp, top = 1.dp)
+    )
 }
 
 /** 图标按钮：悬停有浅底，按下不再缩放；桌面工具条统一用它。 */
@@ -264,8 +313,8 @@ internal fun DesktopIconButton(
 /**
  * 工具条上的按钮（保存 / 新建）。
  *
- * v2 把胶囊收成 8dp 圆角的小方钮：它和搜索框、行选中、页签共用同一套圆角语言；
- * 悬停时颜色向 onPrimary 轻推 8%，按下再推一档，反馈克制但明确。
+ * v3 里它是全界面唯一的胶囊钮：实心靛蓝 + 白字，悬停向白轻推 8%，按下再推一档；
+ * [filled] = false 时退成幽灵按钮。
  */
 @Composable
 internal fun DesktopPrimaryButton(
@@ -300,7 +349,7 @@ internal fun DesktopPrimaryButton(
     }
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(Radius.xs))
+            .clip(RoundedCornerShape(percent = 50))
             .background(container)
             .hoverable(interaction, enabled = enabled)
             .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
@@ -310,7 +359,7 @@ internal fun DesktopPrimaryButton(
                 enabled = enabled,
                 onClick = onClick
             )
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 14.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
@@ -331,7 +380,7 @@ internal fun DesktopPrimaryButton(
 /**
  * 桌面搜索框：36dp 高、10dp 圆角的浅底输入框。
  *
- * 平时只靠一层浅底和纸面区分；悬停描边微亮，聚焦后底色回到纸白并套一圈主色光环。
+ * 平时只靠一层暖浅底和纸面区分；悬停描边微亮，聚焦后底色回到纸白并套一圈主色光环。
  */
 @Composable
 internal fun DesktopSearchField(
@@ -359,7 +408,7 @@ internal fun DesktopSearchField(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(36.dp)
+            .height(38.dp)
             // 光环画在 clip 之前：它要落在输入框外面，而不是被圆角裁掉。
             .drawBehind {
                 if (ringAlpha <= 0.01f) return@drawBehind
@@ -376,7 +425,7 @@ internal fun DesktopSearchField(
                 Border.hairline,
                 when {
                     focused -> scheme.primary
-                    hovered -> scheme.outline.copy(alpha = 0.55f)
+                    hovered -> scheme.outline.copy(alpha = 0.5f)
                     else -> Color.Transparent
                 },
                 RoundedCornerShape(Radius.sm)
@@ -408,7 +457,7 @@ internal fun DesktopSearchField(
                 Text(
                     text = placeholder,
                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
-                    color = scheme.onSurfaceVariant.copy(alpha = 0.68f),
+                    color = scheme.onSurfaceVariant.copy(alpha = 0.62f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

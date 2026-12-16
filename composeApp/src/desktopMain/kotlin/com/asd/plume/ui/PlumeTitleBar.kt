@@ -1,0 +1,430 @@
+package com.asd.plume.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.WindowPlacement
+import androidx.compose.ui.window.WindowState
+import com.asd.plume.ui.components.BrandMark
+import com.asd.plume.ui.theme.PlumeTheme
+import java.awt.Point
+import kotlin.math.roundToInt
+
+/** 自绘标题栏的高度；与 DesktopSettings 的独立工具栏无关，只属于窗口最上面这一条。 */
+internal val TitleBarHeight = 40.dp
+
+/**
+ * 自绘标题栏（含菜单行）的配色。
+ *
+ * 和墨色侧栏同源，深浅主题下都是这一条深色顶边：暖白字 + 一线哑光分隔。
+ * 这样窗口最上方不再出现系统默认的浅蓝标题栏与白底菜单条。
+ */
+internal object ChromeColors {
+    val background = Color(0xFF171614)
+    val divider = Color(0x12FFFFFF)
+    val text = Color(0xFFF0EBE1)
+    val muted = Color(0xFFB6AEA0)
+    val faint = Color(0xFF8E877A)
+    val hairline = Color(0x1FFFFFFF)
+    val hover = Color(0x12FFFFFF)
+    val pressed = Color(0x1FFFFFFF)
+    val closeHover = Color(0xFFC4423C)
+    val closePressed = Color(0xFFA8362F)
+}
+
+/** 标题栏菜单里的一项；[shortcut] 只是展示，真正的快捷键由窗口级 key 处理兜底。 */
+internal data class ChromeMenuItem(
+    val label: String,
+    val shortcut: String? = null,
+    val danger: Boolean = false,
+    val onClick: () -> Unit
+)
+
+/** 一个下拉菜单；[items] 里的 null 表示一条分隔线。 */
+internal data class ChromeMenu(
+    val label: String,
+    val items: List<ChromeMenuItem?>
+)
+
+/**
+ * 无边框窗口的自绘顶栏：品牌标 + 四个菜单 + 可拖拽空白区 + 最小化 / 最大化 / 关闭。
+ *
+ * - 左侧品牌区与右侧空白区都能拖动窗口；双击在「最大化 / 还原」间切换；
+ * - 下拉菜单用应用自己的纸色与圆角，不依赖系统菜单条；
+ * - 关闭走调用方传入的 [onClose]（主窗口仍是「问 / 最小化 / 退出」三态策略）。
+ */
+@Composable
+internal fun PlumeTitleBar(
+    windowState: WindowState,
+    window: java.awt.Window,
+    darkTheme: Boolean,
+    menus: List<ChromeMenu>,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    // 注意：PlumeTheme 内部是一个 fillMaxSize 的 Surface，必须先由外层 Box 钉死 40dp 高度，
+    // 否则在 Column 里它会吃掉整扇窗口的高度（无权重子项拿到的是「剩余最大高度」）。
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(TitleBarHeight)
+    ) {
+        PlumeTheme(darkTheme = darkTheme) {
+            var openMenu by remember { mutableStateOf<String?>(null) }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(ChromeColors.background)
+            ) {
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // 品牌区：可拖拽、可双击。
+                Row(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .chromeDrag(window, windowState)
+                        .padding(start = 14.dp, end = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    BrandMark(size = 20.dp, iconSize = 11.dp)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "羽记",
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 2.sp
+                        ),
+                        color = ChromeColors.text
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .height(14.dp)
+                        .background(ChromeColors.hairline)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+
+                menus.forEach { menu ->
+                    ChromeMenuButton(
+                        menu = menu,
+                        open = openMenu == menu.label,
+                        onOpen = { openMenu = menu.label },
+                        onClose = { if (openMenu == menu.label) openMenu = null }
+                    )
+                }
+
+                // 空白区：同样可拖拽 / 双击。
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .chromeDrag(window, windowState)
+                )
+
+                ChromeWindowButton(ChromeGlyph.Minimize) { windowState.isMinimized = true }
+                ChromeWindowButton(
+                    kind = if (windowState.placement == WindowPlacement.Maximized) ChromeGlyph.Restore else ChromeGlyph.Maximize
+                ) {
+                    windowState.placement =
+                        if (windowState.placement == WindowPlacement.Maximized) WindowPlacement.Floating
+                        else WindowPlacement.Maximized
+                }
+                ChromeWindowButton(ChromeGlyph.Close, danger = true, onClick = onClose)
+            }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(ChromeColors.divider)
+                )
+            }
+        }
+    }
+}
+
+/** 拖动移动窗口；双击最大化 / 还原。最大化时起拖会先还原，再跟随鼠标移动。 */
+private fun Modifier.chromeDrag(window: java.awt.Window, state: WindowState): Modifier = this
+    .pointerInput(window, state) {
+        detectDragGestures { change, dragAmount ->
+            change.consume()
+            if (state.placement == WindowPlacement.Maximized) {
+                state.placement = WindowPlacement.Floating
+            }
+            val location = window.location
+            window.location = Point(
+                location.x + dragAmount.x.roundToInt(),
+                location.y + dragAmount.y.roundToInt()
+            )
+        }
+    }
+    .pointerInput(window, state) {
+        detectTapGestures(
+            onDoubleTap = {
+                state.placement =
+                    if (state.placement == WindowPlacement.Maximized) WindowPlacement.Floating
+                    else WindowPlacement.Maximized
+            }
+        )
+    }
+
+@Composable
+private fun ChromeMenuButton(
+    menu: ChromeMenu,
+    open: Boolean,
+    onOpen: () -> Unit,
+    onClose: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val pressed by interaction.collectIsPressedAsState()
+    val highlighted = open || hovered || pressed
+    Box {
+        Box(
+            modifier = Modifier
+                .height(26.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(if (highlighted) ChromeColors.hover else Color.Transparent)
+                .hoverable(interaction)
+                .pointerHoverIcon(PointerIcon.Hand)
+                .clickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    onClick = { if (open) onClose() else onOpen() }
+                )
+                .padding(horizontal = 10.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = menu.label,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 0.8.sp
+                ),
+                color = if (highlighted) ChromeColors.text else ChromeColors.muted
+            )
+        }
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = onClose,
+            modifier = Modifier.width(256.dp),
+            offset = DpOffset(0.dp, 4.dp),
+            shape = RoundedCornerShape(12.dp),
+            containerColor = scheme.surface,
+            tonalElevation = 0.dp,
+            shadowElevation = 14.dp,
+            border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.9f))
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(1.dp)
+            ) {
+                menu.items.forEach { item ->
+                    if (item == null) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                            color = scheme.outlineVariant.copy(alpha = 0.75f)
+                        )
+                    } else {
+                        ChromeMenuRow(item = item, onDismiss = onClose)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChromeMenuRow(item: ChromeMenuItem, onDismiss: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val pressed by interaction.collectIsPressedAsState()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(32.dp)
+            .clip(RoundedCornerShape(7.dp))
+            .background(
+                when {
+                    pressed -> scheme.onSurface.copy(alpha = 0.09f)
+                    hovered -> scheme.onSurface.copy(alpha = 0.055f)
+                    else -> Color.Transparent
+                }
+            )
+            .hoverable(interaction)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(interactionSource = interaction, indication = null) {
+                onDismiss()
+                item.onClick()
+            }
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = item.label,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
+            color = if (item.danger) scheme.error else scheme.onSurface
+        )
+        if (item.shortcut != null) {
+            Spacer(modifier = Modifier.width(20.dp))
+            Text(
+                text = item.shortcut,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 10.5.sp,
+                    letterSpacing = 0.4.sp
+                ),
+                color = (if (item.danger) scheme.error else scheme.onSurfaceVariant).copy(alpha = 0.68f)
+            )
+        }
+    }
+}
+
+private enum class ChromeGlyph { Minimize, Maximize, Restore, Close }
+
+@Composable
+private fun ChromeWindowButton(
+    kind: ChromeGlyph,
+    danger: Boolean = false,
+    onClick: () -> Unit
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val pressed by interaction.collectIsPressedAsState()
+    val background = when {
+        danger && pressed -> ChromeColors.closePressed
+        danger && hovered -> ChromeColors.closeHover
+        pressed -> ChromeColors.pressed
+        hovered -> ChromeColors.hover
+        else -> Color.Transparent
+    }
+    val tint = when {
+        danger && hovered -> Color.White
+        hovered -> ChromeColors.text
+        else -> ChromeColors.muted
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxHeight()
+            .width(46.dp)
+            .background(background)
+            .hoverable(interaction)
+            .pointerHoverIcon(PointerIcon.Default)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(14.dp)) {
+            val w = size.width
+            val h = size.height
+            val strokeWidth = 1.1.dp.toPx()
+            val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            when (kind) {
+                ChromeGlyph.Minimize -> drawLine(
+                    color = tint,
+                    start = Offset(w * 0.5f - 4.2.dp.toPx(), h * 0.5f),
+                    end = Offset(w * 0.5f + 4.2.dp.toPx(), h * 0.5f),
+                    strokeWidth = strokeWidth,
+                    cap = StrokeCap.Round
+                )
+
+                ChromeGlyph.Close -> {
+                    val a = 3.6.dp.toPx()
+                    drawLine(tint, Offset(a, a), Offset(w - a, h - a), strokeWidth, StrokeCap.Round)
+                    drawLine(tint, Offset(w - a, a), Offset(a, h - a), strokeWidth, StrokeCap.Round)
+                }
+
+                ChromeGlyph.Maximize -> drawRoundRect(
+                    color = tint,
+                    topLeft = Offset(w * 0.2f, h * 0.2f),
+                    size = Size(w * 0.6f, h * 0.6f),
+                    cornerRadius = CornerRadius(1.8.dp.toPx()),
+                    style = stroke
+                )
+
+                ChromeGlyph.Restore -> {
+                    // 后面的小方框：只画露出来的上边与右边
+                    val offset = 1.9.dp.toPx()
+                    val side = w * 0.5f
+                    val backLeft = w * 0.3f + offset
+                    val backTop = h * 0.14f
+                    drawRoundRect(
+                        color = tint,
+                        topLeft = Offset(backLeft, backTop),
+                        size = Size(side, side),
+                        cornerRadius = CornerRadius(1.4.dp.toPx()),
+                        style = stroke
+                    )
+                    drawRoundRect(
+                        color = ChromeColors.background,
+                        topLeft = Offset(backLeft - 2.dp.toPx(), backTop + 2.dp.toPx()),
+                        size = Size(side, side - 2.dp.toPx())
+                    )
+                    drawRoundRect(
+                        color = tint,
+                        topLeft = Offset(w * 0.16f, h * 0.34f),
+                        size = Size(side, side),
+                        cornerRadius = CornerRadius(1.4.dp.toPx()),
+                        style = stroke
+                    )
+                }
+            }
+        }
+    }
+}

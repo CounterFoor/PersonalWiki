@@ -130,7 +130,7 @@ internal fun DesktopListPane(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(DesktopMetrics.headerHeight)
-                .padding(start = 14.dp, end = 8.dp),
+                .padding(start = 16.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // 「展开侧栏」只在侧栏真的收起时出现；常驻会让栏头看起来像有两条返回路径。
@@ -145,8 +145,9 @@ internal fun DesktopListPane(
                     DesktopSectionView.Settings -> "设置"
                 },
                 style = MaterialTheme.typography.titleSmall.copy(
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.1).sp
                 ),
                 color = scheme.onSurface
             )
@@ -176,25 +177,25 @@ internal fun DesktopListPane(
             value = search,
             onValueChange = onSearch,
             placeholder = if (section == DesktopSectionView.Notes) "搜索笔记" else "搜索文档",
-            modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp)
+            modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp)
         )
 
         if (filterLabel.isNotBlank()) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 9.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     modifier = Modifier
                         .weight(1f, fill = false)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(scheme.primary.copy(alpha = 0.08f))
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(scheme.surfaceContainer)
+                        .padding(horizontal = 8.dp, vertical = 3.5.dp)
                 ) {
                     Text(
                         text = filterLabel,
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                        color = scheme.primary.copy(alpha = 0.9f),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                        color = scheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -202,21 +203,21 @@ internal fun DesktopListPane(
                 Spacer(modifier = Modifier.weight(1f))
                 Text(
                     text = "清除",
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                    color = scheme.onSurfaceVariant.copy(alpha = 0.8f),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Medium),
+                    color = scheme.primary,
                     modifier = Modifier
                         .clip(RoundedCornerShape(5.dp))
                         .clickable(onClick = onClearFilters)
-                        .padding(horizontal = 6.dp, vertical = 3.dp)
+                        .padding(horizontal = 7.dp, vertical = 3.dp)
                 )
             }
         }
 
-        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
+        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.8f))
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(vertical = 6.dp)
+            contentPadding = PaddingValues(vertical = 8.dp)
         ) {
             when (section) {
                 DesktopSectionView.Notes -> {
@@ -264,15 +265,18 @@ private fun NoteRow(note: Note, selected: Boolean, timeLabel: String, onClick: (
     DesktopRow(
         onClick = onClick,
         selected = selected,
+        selectedContainer = scheme.surface,
+        selectedBorder = true,
         modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 9.dp)
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = note.title.ifBlank { "无标题" },
                     style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = 13.sp,
+                        fontSize = 13.5.sp,
+                        lineHeight = 19.sp,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                     ),
                     color = if (selected) scheme.primary else scheme.onSurface,
@@ -284,7 +288,7 @@ private fun NoteRow(note: Note, selected: Boolean, timeLabel: String, onClick: (
                 Text(
                     text = timeLabel,
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                    color = scheme.onSurfaceVariant.copy(alpha = 0.58f),
+                    color = scheme.onSurfaceVariant.copy(alpha = 0.55f),
                     maxLines = 1
                 )
             }
@@ -292,16 +296,16 @@ private fun NoteRow(note: Note, selected: Boolean, timeLabel: String, onClick: (
             if (snippet.isNotBlank()) {
                 Text(
                     text = snippet,
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 18.sp),
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 19.sp),
                     color = scheme.onSurfaceVariant.copy(alpha = 0.82f),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 3.dp)
+                    modifier = Modifier.padding(top = 4.dp)
                 )
             }
             if (note.tags.isNotEmpty()) {
                 Row(
-                    modifier = Modifier.padding(top = 6.dp),
+                    modifier = Modifier.padding(top = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     note.tags.take(3).forEach { TagPill(text = "#$it") }
@@ -317,26 +321,29 @@ private fun PageRow(page: WikiPage, selected: Boolean, onClick: () -> Unit) {
     DesktopRow(
         onClick = onClick,
         selected = selected,
+        selectedContainer = scheme.surface,
+        selectedBorder = true,
         modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp)
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
     ) {
         Box(
-            modifier = Modifier.size(26.dp).clip(RoundedCornerShape(7.dp))
+            modifier = Modifier.size(28.dp).clip(RoundedCornerShape(8.dp))
                 .background(pageKindContainer(page.kind)),
             contentAlignment = Alignment.Center
         ) {
             AppIcon(
                 kind = AppIconKind.Wiki,
-                size = 13.dp,
+                size = 14.dp,
                 tint = pageKindContent(page.kind)
             )
         }
-        Spacer(modifier = Modifier.width(10.dp))
+        Spacer(modifier = Modifier.width(11.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = page.title,
                 style = MaterialTheme.typography.bodyMedium.copy(
-                    fontSize = 13.sp,
+                    fontSize = 13.5.sp,
+                    lineHeight = 19.sp,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                 ),
                 color = if (selected) scheme.primary else scheme.onSurface,
@@ -345,11 +352,11 @@ private fun PageRow(page: WikiPage, selected: Boolean, onClick: () -> Unit) {
             )
             Text(
                 text = page.listSubtitle(),
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 16.sp),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp, lineHeight = 17.sp),
                 color = scheme.onSurfaceVariant.copy(alpha = 0.78f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 1.dp)
+                modifier = Modifier.padding(top = 2.dp)
             )
         }
     }
@@ -428,22 +435,22 @@ internal fun DesktopInspector(
             Text(
                 text = "信息",
                 style = MaterialTheme.typography.labelMedium.copy(
-                    fontSize = 11.5.sp,
-                    letterSpacing = 1.sp,
-                    fontWeight = FontWeight.Medium
+                    fontSize = 10.5.sp,
+                    letterSpacing = 1.6.sp,
+                    fontWeight = FontWeight.SemiBold
                 ),
-                color = scheme.onSurfaceVariant
+                color = scheme.onSurfaceVariant.copy(alpha = 0.66f)
             )
             Spacer(modifier = Modifier.weight(1f))
             DesktopIconButton(kind = AppIconKind.Close, onClick = onToggle)
         }
-        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
+        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.8f))
 
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 6.dp, vertical = 2.dp)
+                .padding(horizontal = 8.dp, vertical = 2.dp)
         ) {
             when (section) {
                 DesktopSectionView.Notes -> if (note == null) {
@@ -462,7 +469,7 @@ internal fun DesktopInspector(
                     }
                     HorizontalDivider(
                         modifier = Modifier.padding(horizontal = 10.dp),
-                        color = scheme.outlineVariant.copy(alpha = 0.45f)
+                        color = scheme.outlineVariant.copy(alpha = 0.6f)
                     )
                     Box(modifier = Modifier.padding(horizontal = 10.dp)) {
                         DesktopKeyValue(
@@ -503,7 +510,7 @@ internal fun DesktopInspector(
                     }
                     HorizontalDivider(
                         modifier = Modifier.padding(horizontal = 10.dp),
-                        color = scheme.outlineVariant.copy(alpha = 0.45f)
+                        color = scheme.outlineVariant.copy(alpha = 0.6f)
                     )
                     if (page == null) {
                         Box(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
@@ -591,25 +598,26 @@ internal fun DesktopSettingsPane(container: AppContainer) {
             modifier = Modifier
                 .widthIn(max = 760.dp)
                 .fillMaxWidth()
-                .padding(horizontal = 36.dp, vertical = 30.dp)
+                .padding(horizontal = 40.dp, vertical = 36.dp)
         ) {
             Text(
                 text = "设置",
                 style = MaterialTheme.typography.headlineLarge.copy(
-                    fontSize = 28.sp,
+                    fontSize = 30.sp,
+                    lineHeight = 38.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.4).sp
+                    letterSpacing = (-0.5).sp
                 ),
                 color = scheme.onSurface
             )
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = "偏好、数据位置与版本信息。所有内容只保存在这台电脑上。",
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 20.sp),
                 color = scheme.onSurfaceVariant.copy(alpha = 0.85f)
             )
-            Spacer(modifier = Modifier.height(14.dp))
-            HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.6f))
+            Spacer(modifier = Modifier.height(18.dp))
+            HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.8f))
 
             SettingsRow(title = "主题", description = "跟随系统时，Windows 切换深色会自动换肤。") {
                 DesktopSegmented(
@@ -672,13 +680,13 @@ private fun MonoValue(text: String) {
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(6.dp))
-            .background(scheme.surfaceContainer)
-            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .background(scheme.surfaceContainerHigh)
+            .padding(horizontal = 9.dp, vertical = 5.dp)
     ) {
         Text(
             text = text,
             style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
-            color = scheme.onSurfaceVariant.copy(alpha = 0.9f),
+            color = scheme.onSurfaceVariant.copy(alpha = 0.88f),
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis
@@ -695,29 +703,29 @@ private fun SettingsRow(
     val scheme = MaterialTheme.colorScheme
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Medium
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold
                     ),
                     color = scheme.onSurface
                 )
-                Spacer(modifier = Modifier.height(3.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = description,
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 18.sp),
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 19.sp),
                     color = scheme.onSurfaceVariant.copy(alpha = 0.85f)
                 )
             }
             Spacer(modifier = Modifier.width(24.dp))
             control()
         }
-        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
+        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.65f))
     }
 }
 

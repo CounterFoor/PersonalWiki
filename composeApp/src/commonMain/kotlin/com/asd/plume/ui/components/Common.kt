@@ -405,7 +405,7 @@ fun PillSearchField(
     }
 }
 
-/** 小标签（#架构）：6dp 圆角的浅底签，和桌面页签/按钮共用同一套圆角语言。 */
+/** 小标签（#架构）：暖沙底的胶囊签，和桌面主按钮同属「圆润」的一极。 */
 @Composable
 fun TagPill(
     text: String,
@@ -413,12 +413,12 @@ fun TagPill(
     container: Color = MaterialTheme.colorScheme.secondaryContainer,
     content: Color = MaterialTheme.colorScheme.onSecondaryContainer
 ) {
-    Surface(modifier = modifier, shape = RoundedCornerShape(6.dp), color = container) {
+    Surface(modifier = modifier, shape = RoundedCornerShape(percent = 50), color = container) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, letterSpacing = 0.1.sp),
             color = content,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.5.dp),
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
             maxLines = 1
         )
     }
@@ -516,27 +516,27 @@ fun EmptyState(
     ) {
         Box(
             modifier = Modifier
-                .size(52.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(scheme.primary.copy(alpha = 0.08f)),
+                .size(56.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(scheme.surfaceContainerHigh),
             contentAlignment = Alignment.Center
         ) {
             AppIcon(
                 kind = icon,
-                size = 24.dp,
-                tint = scheme.primary.copy(alpha = 0.9f)
+                size = 25.dp,
+                tint = scheme.primary
             )
         }
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
             color = scheme.onSurface,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 4.dp)
         )
         Text(
             text = message,
-            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 20.sp),
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 21.sp),
             color = scheme.onSurfaceVariant.copy(alpha = 0.78f),
             textAlign = TextAlign.Center,
             modifier = Modifier.widthIn(max = 300.dp)
@@ -545,14 +545,14 @@ fun EmptyState(
             Box(
                 modifier = Modifier
                     .padding(top = 2.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(scheme.surfaceContainer)
-                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(scheme.surfaceContainerHigh)
+                    .padding(horizontal = 9.dp, vertical = 4.dp)
             ) {
                 Text(
                     text = hint,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                    color = scheme.onSurfaceVariant.copy(alpha = 0.72f),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                    color = scheme.onSurfaceVariant.copy(alpha = 0.78f),
                     textAlign = TextAlign.Center
                 )
             }

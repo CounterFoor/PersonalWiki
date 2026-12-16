@@ -20,16 +20,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * 「羽与纸」配色：整套色板直接取自应用图标（`docs/branding/app-icon.png`），
+ * 品牌五色：取自应用图标（`docs/branding/app-icon.png`），
  * 数值与 `.tools/make-icon.js` 顶部的 `C` 调色板一一对应。
  *
- * 界面里不再出现图标之外的色相：
- * - 主色 = 纸飞机主面的靛蓝；
- * - 容器与底纸 = 图标底色那一档浅蓝；
- * - 高亮 = 纸飞机亮面的长春花（深色主题下它就是主色）。
- *
- * 唯一的例外是「提醒」保留琥珀：体检的 WARN 必须能与错误红一眼分开，
- * 它是状态色而不是品牌色，所以放进 [PlumePalette] 而不是 colorScheme 的 tertiary。
+ * v3「暖纸墨韵」把品牌五色从「整屏铺底」收回到「品牌时刻」——图标、头图、主按钮与链接；
+ * 界面底色与容器改用暖中性纸色（见 [LightColors]/[DarkColors]），
+ * 让靛蓝在暖纸上只作点睛，而不再把整屏染成冷蓝。
  */
 object Brand {
     /** 纸飞机暗面（planeDark）：头图起点、按下态。 */
@@ -82,39 +78,38 @@ private val DarkPalette = PlumePalette(
 val LocalPlumePalette = staticCompositionLocalOf { LightPalette }
 
 /**
- * 浅色：白纸 + 浅蓝底纸 + 靛蓝墨。
+ * 浅色「暖纸墨韵」：米灰画布 + 暖白纸面 + 墨色字，靛蓝只留给交互。
  *
- * surface 色阶按图标的底纸渐变（`#E9F0FF → #CEE0FF`）向上收敛，
- * 卡片靠「白面 + 1dp 描边」浮在浅蓝底上，而不是靠阴影。
+ * - 画布 `#F3F1EC`（暖石色）托起 `#FFFEFB` 的纸面；层级靠明度差 + 发丝线 + 暖调投影；
+ * - 正文墨色 `#1E1C18`，次级文字 `#6E675B`，发丝线 `#E5E0D6`，全是偏黄的低饱和中性色；
+ * - secondary / tertiary 容器是暖沙与浅橄榄，给标签与页面类型一点温度，不再抢靛蓝的戏。
  */
 private val LightColors = lightColorScheme(
     primary = Brand.Indigo,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFE1E6FF),
-    onPrimaryContainer = Color(0xFF1B1F7A),
-    secondary = Color(0xFF5A64DD),
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE7EAFF),
-    onSecondaryContainer = Color(0xFF252B80),
-    tertiary = Color(0xFF2563EB),
+    primaryContainer = Color(0xFFE6E7F8),
+    onPrimaryContainer = Color(0xFF1E2377),
+    secondary = Color(0xFF6A6252),
+    onSecondary = Color(0xFFFFFDF8),
+    secondaryContainer = Color(0xFFF1ECE2),
+    onSecondaryContainer = Color(0xFF544B3B),
+    tertiary = Color(0xFF5E6E3F),
     onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFDDE9FF),
-    onTertiaryContainer = Color(0xFF0C2C6E),
-    // 浅色阶按 docs/branding §五「派生规则」取自图标底纸：底纸 #F4F7FF，#F8FAFF → #DDE5FF 四档容器。
-    // 底纸比旧值 #E8ECF7 更亮、更偏靛；卡片（白面 + 描边）与纸面之间的层次靠描边表达，不靠压暗背景。
-    background = Color(0xFFF4F7FF),
-    onBackground = Color(0xFF141829),
-    surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF141829),
-    surfaceVariant = Color(0xFFE9EEFF),
-    onSurfaceVariant = Color(0xFF56607F),
+    tertiaryContainer = Color(0xFFE8EDDA),
+    onTertiaryContainer = Color(0xFF37441F),
+    background = Color(0xFFEFEAE1),
+    onBackground = Color(0xFF1D1B17),
+    surface = Color(0xFFFFFEFB),
+    onSurface = Color(0xFF1D1B17),
+    surfaceVariant = Color(0xFFEDE7DB),
+    onSurfaceVariant = Color(0xFF6B6457),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF8FAFF),
-    surfaceContainer = Color(0xFFF1F5FF),
-    surfaceContainerHigh = Color(0xFFE9F0FF),
-    surfaceContainerHighest = Color(0xFFDDE5FF),
-    outline = Color(0xFF98A1BC),
-    outlineVariant = Color(0xFFD6DEF6),
+    surfaceContainerLow = Color(0xFFF7F3EB),
+    surfaceContainer = Color(0xFFF2EEE6),
+    surfaceContainerHigh = Color(0xFFEAE4D8),
+    surfaceContainerHighest = Color(0xFFE3DCD0),
+    outline = Color(0xFFA39B8B),
+    outlineVariant = Color(0xFFE3DCCF),
     error = Color(0xFFB3261E),
     onError = Color.White,
     errorContainer = Color(0xFFF9DEDC),
@@ -122,38 +117,37 @@ private val LightColors = lightColorScheme(
 )
 
 /**
- * 深色：近黑的深靛底 + 长春花高亮。
+ * 深色「暖炭」：炭黑底 + 暖纸字 + 长春花高亮。
  *
- * 底色不是中性灰而是带靛味的深空蓝，这样深色下容器层级与浅色一样是「同一色相的明度阶梯」，
- * 切主题时观感连续。
+ * 底色不是带蓝味的深空蓝，而是带一点暖棕的炭黑；容器层级仍是同一暖色相的明度阶梯，
+ * 与浅色的暖纸一脉相承，切主题不跳戏。
  */
 private val DarkColors = darkColorScheme(
-    primary = Brand.Periwinkle,
-    onPrimary = Color(0xFF141A5C),
-    primaryContainer = Brand.IndigoDeep,
-    onPrimaryContainer = Color(0xFFE2E6FF),
-    secondary = Color(0xFFA7B1FF),
-    onSecondary = Color(0xFF1B1F6B),
-    secondaryContainer = Color(0xFF30367F),
-    onSecondaryContainer = Color(0xFFDDE1FF),
-    tertiary = Color(0xFF7DB0FF),
-    onTertiary = Color(0xFF082A66),
-    tertiaryContainer = Color(0xFF173D80),
-    onTertiaryContainer = Color(0xFFD8E7FF),
-    // 深色阶按 docs/branding §五：深空蓝 #090C18 起，容器 #0D1120 → #252C52（带靛味，不是中性灰）。
-    background = Color(0xFF090C18),
-    onBackground = Color(0xFFE6E9F8),
-    surface = Color(0xFF0D1120),
-    onSurface = Color(0xFFE6E9F8),
-    surfaceVariant = Color(0xFF1B2140),
-    onSurfaceVariant = Color(0xFFA9B2D3),
-    surfaceContainerLowest = Color(0xFF05070E),
-    surfaceContainerLow = Color(0xFF0D1120),
-    surfaceContainer = Color(0xFF141930),
-    surfaceContainerHigh = Color(0xFF1B2140),
-    surfaceContainerHighest = Color(0xFF252C52),
-    outline = Color(0xFF6C7599),
-    outlineVariant = Color(0xFF2A3352),
+    primary = Color(0xFF9AA3FF),
+    onPrimary = Color(0xFF12184F),
+    primaryContainer = Color(0xFF2A2F8C),
+    onPrimaryContainer = Color(0xFFE1E3FF),
+    secondary = Color(0xFFC9BFA9),
+    onSecondary = Color(0xFF2C2618),
+    secondaryContainer = Color(0xFF2D2A24),
+    onSecondaryContainer = Color(0xFFE9E1D2),
+    tertiary = Color(0xFFB5C48C),
+    onTertiary = Color(0xFF26320C),
+    tertiaryContainer = Color(0xFF38441F),
+    onTertiaryContainer = Color(0xFFE3EBCB),
+    background = Color(0xFF121110),
+    onBackground = Color(0xFFEEE9DF),
+    surface = Color(0xFF1D1B18),
+    onSurface = Color(0xFFEEE9DF),
+    surfaceVariant = Color(0xFF26231E),
+    onSurfaceVariant = Color(0xFFA9A193),
+    surfaceContainerLowest = Color(0xFF0E0D0C),
+    surfaceContainerLow = Color(0xFF161513),
+    surfaceContainer = Color(0xFF211F1B),
+    surfaceContainerHigh = Color(0xFF282520),
+    surfaceContainerHighest = Color(0xFF322E27),
+    outline = Color(0xFF7E776A),
+    outlineVariant = Color(0xFF38342D),
     error = Color(0xFFF2B8B5),
     onError = Color(0xFF601410),
     errorContainer = Color(0xFF8C1D18),
@@ -171,23 +165,23 @@ private val AppTypography = Typography().let { base ->
     Typography(
         displaySmall = TextStyle(
             fontSize = 32.sp,
-            lineHeight = 38.sp,
+            lineHeight = 40.sp,
             fontWeight = FontWeight.Bold,
-            letterSpacing = (-0.6).sp
+            letterSpacing = (-0.4).sp
         ),
         headlineLarge = base.headlineLarge.copy(
             fontSize = 30.sp,
-            lineHeight = 38.sp,
+            lineHeight = 40.sp,
             fontWeight = FontWeight.SemiBold,
-            letterSpacing = (-0.3).sp
+            letterSpacing = (-0.2).sp
         ),
         headlineMedium = base.headlineMedium.copy(
-            fontSize = 26.sp,
+            fontSize = 24.sp,
             lineHeight = 32.sp,
             fontWeight = FontWeight.SemiBold
         ),
         headlineSmall = base.headlineSmall.copy(
-            fontSize = 22.sp,
+            fontSize = 21.sp,
             lineHeight = 28.sp,
             fontWeight = FontWeight.SemiBold
         ),
@@ -197,16 +191,16 @@ private val AppTypography = Typography().let { base ->
             fontWeight = FontWeight.SemiBold
         ),
         titleMedium = base.titleMedium.copy(
-            fontSize = 16.sp,
+            fontSize = 15.sp,
             lineHeight = 22.sp,
             fontWeight = FontWeight.SemiBold
         ),
         titleSmall = base.titleSmall.copy(
-            fontSize = 14.sp,
+            fontSize = 13.5.sp,
             lineHeight = 20.sp,
             fontWeight = FontWeight.Medium
         ),
-        bodyLarge = base.bodyLarge.copy(fontSize = 15.sp, lineHeight = 24.sp),
+        bodyLarge = base.bodyLarge.copy(fontSize = 15.sp, lineHeight = 25.sp),
         bodyMedium = base.bodyMedium.copy(fontSize = 14.sp, lineHeight = 22.sp),
         bodySmall = base.bodySmall.copy(fontSize = 12.sp, lineHeight = 19.sp),
         labelLarge = base.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium),

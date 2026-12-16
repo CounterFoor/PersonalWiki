@@ -52,8 +52,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -317,7 +319,6 @@ fun DesktopWorkspace(
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         // 窗口变窄时先压信息栏、再压列表栏，保证正文至少 440dp：
         // 否则标题会被挤成竖排、表格只剩一个字宽，还不如把侧栏收起来。
-        val inset = DesktopMetrics.sheetInset
         val sidebarWidth = if (sidebarOpen) paneWidths.sidebar else 0.dp
         val inspectorVisible = inspectorOpen && section != DesktopSectionView.Settings
         val maxInspector = (maxWidth - sidebarWidth - paneWidths.list - 440.dp)
@@ -326,9 +327,13 @@ fun DesktopWorkspace(
         val maxList = (maxWidth - sidebarWidth -
             (if (inspectorVisible) inspectorWidth else 0.dp) - 440.dp).coerceAtLeast(280.dp)
         val listWidth = paneWidths.list.coerceAtMost(maxList)
+        val dark = scheme.background.luminance() < 0.25f
+        // 列表是「索引纸」：比详情稿纸深一档、带一点沙色；深色主题下比详情更暗。
+        val listPaper = if (dark) scheme.surfaceContainerLow else Color(0xFFF7F3EB)
+        val railInk = if (dark) InkRail.backgroundDark else InkRail.background
 
-        // 画布 + 纸面：侧栏直接画在画布上；列表 / 详情 / 信息栏各自是一张浮起的纸。
-        Row(modifier = Modifier.fillMaxSize().background(scheme.background)) {
+        // 墨栏 + 索引纸 + 稿纸：三块平铺相接，1dp 发丝线就是唯一的分栏线，不再有浮起的卡片。
+        Row(modifier = Modifier.fillMaxSize().background(scheme.surface)) {
             if (sidebarOpen) {
                 DesktopSidebar(
                     section = section,
@@ -349,7 +354,7 @@ fun DesktopWorkspace(
                     onCollapse = { sidebarOpen = false },
                     width = sidebarWidth
                 )
-                ResizeHandle(onDelta = { delta ->
+                ResizeHandle(backdrop = railInk, line = InkRail.divider, onDelta = { delta ->
                     paneWidths = paneWidths.copy(sidebar = paneWidths.sidebar + delta).clamped()
                 }, onDragEnd = { saveDesktopPaneWidths(paneWidths) })
             }
@@ -359,13 +364,9 @@ fun DesktopWorkspace(
                     modifier = Modifier
                         .width(listWidth)
                         .fillMaxHeight()
-                        .padding(
-                            start = if (sidebarOpen) 0.dp else inset,
-                            top = inset,
-                            bottom = inset
-                        )
+                        .background(listPaper)
                 ) {
-                    PaperSheet(modifier = Modifier.fillMaxSize()) {
+                    Box(modifier = Modifier.fillMaxSize()) {
                         DesktopListPane(
                             section = section,
                             notes = notes,
@@ -387,46 +388,29 @@ fun DesktopWorkspace(
                         )
                     }
                 }
-                ResizeHandle(onDelta = { delta ->
+                ResizeHandle(backdrop = listPaper, onDelta = { delta ->
                     paneWidths = paneWidths.copy(list = paneWidths.list + delta).clamped()
                 }, onDragEnd = { saveDesktopPaneWidths(paneWidths) })
             }
 
             if (section == DesktopSectionView.Settings) {
-                // 设置是独立一页：居中一张 800dp 的纸，不参与三栏的挤压计算。
+                // 设置是独立一页：整张稿纸铺满，不参与三栏的挤压计算。
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .padding(
-                            start = if (sidebarOpen) 0.dp else inset,
-                            top = inset,
-                            bottom = inset,
-                            end = inset
-                        ),
-                    contentAlignment = Alignment.TopCenter
+                        .background(scheme.surface)
                 ) {
-                    PaperSheet(
-                        modifier = Modifier
-                            .widthIn(max = 800.dp)
-                            .fillMaxWidth()
-                            .fillMaxHeight()
-                    ) {
-                        DesktopSettingsPane(container)
-                    }
+                    DesktopSettingsPane(container)
                 }
             } else {
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .padding(
-                            top = inset,
-                            bottom = inset,
-                            end = if (inspectorVisible) 0.dp else inset
-                        )
+                        .background(scheme.surface)
                 ) {
-                    PaperSheet(modifier = Modifier.fillMaxSize()) {
+                    Box(modifier = Modifier.fillMaxSize()) {
                         Column(modifier = Modifier.fillMaxSize()) {
                             // 页签贴在纸面顶上；没有打开的页签时不占位置。
                             DesktopTabStrip(
@@ -501,16 +485,16 @@ fun DesktopWorkspace(
                 }
 
                 if (inspectorVisible) {
-                    ResizeHandle(onDelta = { delta ->
+                    ResizeHandle(backdrop = listPaper, onDelta = { delta ->
                         paneWidths = paneWidths.copy(inspector = paneWidths.inspector - delta).clamped()
                     }, onDragEnd = { saveDesktopPaneWidths(paneWidths) })
                     Box(
                         modifier = Modifier
                             .width(inspectorWidth)
                             .fillMaxHeight()
-                            .padding(top = inset, bottom = inset, end = inset)
+                            .background(listPaper)
                     ) {
-                        PaperSheet(modifier = Modifier.fillMaxSize()) {
+                        Box(modifier = Modifier.fillMaxSize()) {
                             DesktopInspector(
                                 section = section,
                                 note = notes.firstOrNull { it.id == selectedNoteId },
@@ -539,13 +523,19 @@ fun DesktopWorkspace(
 }
 
 /**
- * 可拖拽的分栏手柄：纸与纸之间的缝隙就是命中区，静止时完全透明（没有贯穿全高的分隔线）。
+ * 可拖拽的分栏手柄：静止时是两块台面之间的一条 1dp 发丝线（[line]），
+ * 底色跟随左侧台面（[backdrop]），所以缝隙看起来就是纸与纸的接缝而不是一条透明沟。
  *
- * - 悬停 / 拖动时缝隙中央浮出一枚 3×56dp 的主色圆角竖条，提示「这里能拖」。
+ * - 悬停 / 拖动时接缝中央浮出一枚 3×56dp 的圆角竖条（浅色台面用主色，墨栏用浅靛）。
  * - 每个拖动结束才写偏好，避免拖动过程里频繁 flush。
  */
 @Composable
-private fun ResizeHandle(onDelta: (Dp) -> Unit, onDragEnd: () -> Unit) {
+private fun ResizeHandle(
+    backdrop: Color,
+    line: Color? = null,
+    onDelta: (Dp) -> Unit,
+    onDragEnd: () -> Unit
+) {
     val scheme = MaterialTheme.colorScheme
     val density = LocalDensity.current
     val interaction = remember { MutableInteractionSource() }
@@ -554,8 +544,9 @@ private fun ResizeHandle(onDelta: (Dp) -> Unit, onDragEnd: () -> Unit) {
     // 所以回调必须经过 rememberUpdatedState，否则读到的是首次组合时旧宽度。
     val latestDelta by rememberUpdatedState(onDelta)
     val latestEnd by rememberUpdatedState(onDragEnd)
+    val accent = if (backdrop.luminance() < 0.3f) InkRail.accent else scheme.primary
     val bar by animateColorAsState(
-        targetValue = if (hovered) scheme.primary.copy(alpha = 0.55f) else Color.Transparent,
+        targetValue = if (hovered) accent.copy(alpha = 0.7f) else Color.Transparent,
         animationSpec = tween(140),
         label = "resizeHandleBar"
     )
@@ -563,6 +554,7 @@ private fun ResizeHandle(onDelta: (Dp) -> Unit, onDragEnd: () -> Unit) {
         modifier = Modifier
             .fillMaxHeight()
             .width(DesktopMetrics.handleWidth)
+            .background(backdrop)
             .hoverable(interaction)
             .pointerInput(density) {
                 detectHorizontalDragGestures(
@@ -575,6 +567,13 @@ private fun ResizeHandle(onDelta: (Dp) -> Unit, onDragEnd: () -> Unit) {
             },
         contentAlignment = Alignment.Center
     ) {
+        // 静止的发丝接缝：贯穿全高。
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .width(1.dp)
+                .background(line ?: scheme.outlineVariant.copy(alpha = 0.9f))
+        )
         Box(
             modifier = Modifier
                 .height(56.dp)
@@ -602,48 +601,52 @@ private fun DesktopSidebar(
     onCollapse: () -> Unit,
     width: Dp
 ) {
-    val scheme = MaterialTheme.colorScheme
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.25f
+    val railBg = if (dark) InkRail.backgroundDark else InkRail.background
     Column(
         modifier = Modifier
             .width(width)
             .fillMaxHeight()
-            .padding(vertical = DesktopMetrics.sheetInset)
+            .background(railBg)
     ) {
-        // 品牌区：和列表头同高（52dp）；副标用一行微型大写字，让侧栏有「刊头」的质感。
+        // 品牌区：左侧一枚 30dp 印章，右侧「羽记」+ 微型副标。
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(DesktopMetrics.headerHeight)
-                .padding(start = Spacing.sm + 2.dp, end = Spacing.xs),
+                .height(64.dp)
+                .padding(start = 16.dp, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            BrandMark(size = 28.dp, iconSize = 15.dp)
+            BrandMark(size = 30.dp, iconSize = 16.dp)
             Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "羽记",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = scheme.onSurface
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 1.6.sp
+                    ),
+                    color = InkRail.text
                 )
                 Text(
                     text = "PLUME · 本地知识库",
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontSize = 9.sp,
                         lineHeight = 12.sp,
-                        letterSpacing = 0.9.sp
+                        letterSpacing = 1.1.sp
                     ),
-                    color = scheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    color = InkRail.faint.copy(alpha = 0.85f),
                     maxLines = 1
                 )
             }
-            DesktopIconButton(
+            RailIconButton(
                 kind = AppIconKind.Back,
                 onClick = onCollapse,
-                modifier = Modifier.size(30.dp)
             )
         }
 
-        Spacer(modifier = Modifier.height(Spacing.xs))
+        Spacer(modifier = Modifier.height(4.dp))
 
         SidebarItem(
             icon = AppIconKind.Notes,
@@ -669,7 +672,7 @@ private fun DesktopSidebar(
 
         // 标签与知识网络共用一段滚动区：标签少时不会把知识网络顶到窗口中部留下空洞。
         Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-            DesktopSectionLabel("标签")
+            RailLabel("标签")
             noteTags.forEach { tag ->
                 SidebarItem(
                     icon = null,
@@ -684,12 +687,12 @@ private fun DesktopSidebar(
                 Text(
                     text = "还没有标签",
                     style = MaterialTheme.typography.labelSmall,
-                    color = scheme.onSurfaceVariant.copy(alpha = 0.6f),
-                    modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm)
+                    color = InkRail.dim,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp)
                 )
             }
 
-            DesktopSectionLabel("知识网络")
+            RailLabel("知识网络")
             SidebarItem(
                 icon = null,
                 label = "全部网络",
@@ -710,15 +713,33 @@ private fun DesktopSidebar(
             }
         }
 
-        HorizontalDivider(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-            color = scheme.outlineVariant.copy(alpha = 0.55f)
+        Box(
+            modifier = Modifier
+                .padding(horizontal = 14.dp, vertical = 6.dp)
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(InkRail.divider)
         )
         SidebarAction(icon = AppIconKind.Graph, label = "引用图谱", onClick = onOpenGraph)
         SidebarAction(icon = AppIconKind.Lint, label = "结构体检", onClick = onOpenLint)
         SidebarAction(icon = AppIconKind.Sparkle, label = "3D 知识网络", onClick = onOpenOrbit)
-        Spacer(modifier = Modifier.height(2.dp))
+        Spacer(modifier = Modifier.height(6.dp))
     }
+}
+
+/** 墨栏里的小节标题：微型大写字，颜色压到最暗的一档。 */
+@Composable
+private fun RailLabel(text: String) {
+    Text(
+        text = text,
+        modifier = Modifier.padding(start = 18.dp, end = 12.dp, top = 18.dp, bottom = 6.dp),
+        style = MaterialTheme.typography.labelSmall.copy(
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = 1.2.sp
+        ),
+        color = InkRail.dim
+    )
 }
 
 @Composable
@@ -730,33 +751,27 @@ private fun SidebarItem(
     onClick: () -> Unit,
     dense: Boolean = false
 ) {
-    val scheme = MaterialTheme.colorScheme
     val hasHash = label.startsWith("#")
     val labelStyle = MaterialTheme.typography.bodyMedium.copy(
         fontSize = if (dense) 12.5.sp else 13.sp,
         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
     )
     val labelColor = when {
-        selected -> scheme.primary
-        dense -> scheme.onSurface.copy(alpha = 0.74f)
-        else -> scheme.onSurface.copy(alpha = 0.86f)
+        selected -> InkRail.text
+        dense -> InkRail.secondary
+        else -> InkRail.secondary.copy(alpha = 0.95f)
     }
-    DesktopRow(
+    RailRow(
         onClick = onClick,
         selected = selected,
-        selectedContainer = scheme.surface,
-        showIndicator = false,
-        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
-        contentPadding = PaddingValues(
-            horizontal = if (dense) 10.dp else 10.dp,
-            vertical = if (dense) 5.dp else 6.dp
-        )
+        dense = dense,
+        modifier = Modifier.padding(horizontal = 8.dp, vertical = 1.dp)
     ) {
         if (icon != null) {
             AppIcon(
                 kind = icon,
                 size = 16.dp,
-                tint = if (selected) scheme.primary else scheme.onSurfaceVariant.copy(alpha = 0.82f)
+                tint = if (selected) InkRail.accent else InkRail.faint
             )
             Spacer(modifier = Modifier.width(10.dp))
         }
@@ -768,7 +783,7 @@ private fun SidebarItem(
                 Text(
                     text = "#",
                     style = MaterialTheme.typography.labelMedium,
-                    color = scheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    color = InkRail.dim
                 )
                 Text(
                     text = label.removePrefix("#"),
@@ -792,9 +807,9 @@ private fun SidebarItem(
                 text = trailing,
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
                 color = if (selected) {
-                    scheme.primary.copy(alpha = 0.72f)
+                    InkRail.accent.copy(alpha = 0.85f)
                 } else {
-                    scheme.onSurfaceVariant.copy(alpha = 0.65f)
+                    InkRail.dim
                 }
             )
         }
@@ -803,18 +818,17 @@ private fun SidebarItem(
 
 @Composable
 private fun SidebarAction(icon: AppIconKind, label: String, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    DesktopRow(
+    RailRow(
         onClick = onClick,
-        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+        dense = true,
+        modifier = Modifier.padding(horizontal = 8.dp, vertical = 1.dp)
     ) {
-        AppIcon(kind = icon, size = 15.dp, tint = scheme.onSurfaceVariant.copy(alpha = 0.8f))
+        AppIcon(kind = icon, size = 15.dp, tint = InkRail.faint)
         Spacer(modifier = Modifier.width(10.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.5.sp),
-            color = scheme.onSurface.copy(alpha = 0.82f)
+            color = InkRail.secondary.copy(alpha = 0.92f)
         )
     }
 }
@@ -822,8 +836,8 @@ private fun SidebarAction(icon: AppIconKind, label: String, onClick: () -> Unit)
 /**
  * 详情纸面顶部的页签条：打开过的笔记/文档留在条上，点一下切回，× 关闭。
  *
- * v2 里它不再是「窗口顶部的一条灰带」，而是纸面内部的一排小书签：
- * 激活项是 surfaceContainerHigh 的 8dp 圆角小片，下沿一道发丝线把书签和正文分开。
+ * v3 把它收成编辑式的「下划线页签」：只有字和一条胶印似的靛蓝短线，
+ * 不再给每个页签套一块浅色小板，纸面因此更干净。
  */
 @Composable
 private fun DesktopTabStrip(
@@ -841,9 +855,9 @@ private fun DesktopTabStrip(
                 .fillMaxWidth()
                 .height(DesktopMetrics.tabStripHeight)
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(0.dp)
         ) {
             tabs.forEach { tab ->
                 DesktopTabItem(
@@ -854,7 +868,7 @@ private fun DesktopTabStrip(
                 )
             }
         }
-        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
+        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.85f))
     }
 }
 
@@ -868,54 +882,67 @@ private fun DesktopTabItem(
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    val container by animateColorAsState(
+    val contentColor by animateColorAsState(
         targetValue = when {
-            active -> scheme.surfaceContainerHigh
-            hovered -> scheme.onSurface.copy(alpha = 0.045f)
-            else -> Color.Transparent
+            active -> scheme.onSurface
+            hovered -> scheme.onSurface.copy(alpha = 0.82f)
+            else -> scheme.onSurfaceVariant.copy(alpha = 0.78f)
         },
         animationSpec = tween(120),
-        label = "desktopTab"
+        label = "desktopTabText"
     )
-    Row(
+    Box(
         modifier = Modifier
-            .height(28.dp)
-            .clip(RoundedCornerShape(Radius.xs))
-            .background(container)
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(topStart = Radius.xs, topEnd = Radius.xs))
+            .background(if (hovered && !active) scheme.onSurface.copy(alpha = 0.035f) else Color.Transparent)
+            // 激活页签的靛蓝下划线：直接画在页签底边，宽度随标题走、不依赖子布局的对齐。
+            .drawBehind {
+                if (active) {
+                    drawRect(
+                        color = scheme.primary,
+                        topLeft = Offset(0f, size.height - 2.dp.toPx()),
+                        size = Size(size.width, 2.dp.toPx())
+                    )
+                }
+            }
             .hoverable(interaction)
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(interactionSource = interaction, indication = null, onClick = onActivate)
-            .padding(start = 10.dp, end = 3.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(start = 12.dp, end = 4.dp),
+        contentAlignment = Alignment.CenterStart
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontSize = 12.sp,
-                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal
-            ),
-            color = if (active) scheme.onSurface else scheme.onSurfaceVariant.copy(alpha = 0.88f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 168.dp)
-        )
-        Spacer(modifier = Modifier.width(3.dp))
-        // 关闭键只在当前标签或悬停时出现；固定占位，悬停时页签不会左右抖动。
-        Box(
-            modifier = Modifier
-                .size(22.dp)
-                .clip(RoundedCornerShape(5.dp))
-                .then(
-                    if (active || hovered) Modifier.clickable(onClick = onClose) else Modifier
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = 12.5.sp,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                    letterSpacing = 0.1.sp
                 ),
-            contentAlignment = Alignment.Center
-        ) {
-            if (active || hovered) {
-                AppIcon(
-                    kind = AppIconKind.Close,
-                    size = 11.dp,
-                    tint = scheme.onSurfaceVariant.copy(alpha = 0.8f)
-                )
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 176.dp)
+            )
+            Spacer(modifier = Modifier.width(2.dp))
+            // 关闭键只在当前标签或悬停时出现；固定占位，悬停时页签不会左右抖动。
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .clip(RoundedCornerShape(5.dp))
+                    .then(
+                        if (active || hovered) Modifier.clickable(onClick = onClose) else Modifier
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                if (active || hovered) {
+                    AppIcon(
+                        kind = AppIconKind.Close,
+                        size = 10.dp,
+                        tint = scheme.onSurfaceVariant.copy(alpha = 0.72f)
+                    )
+                }
             }
         }
     }

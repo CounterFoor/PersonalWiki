@@ -1,6 +1,7 @@
 package com.asd.plume
 
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
@@ -8,10 +9,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.KeyShortcut
 import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isShiftPressed
@@ -20,7 +26,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.MenuBar
+import androidx.compose.ui.window.WindowDecoration
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
@@ -34,6 +40,10 @@ import com.asd.plume.navigation.DraftRequests
 import com.asd.plume.navigation.NoteDraft
 import com.asd.plume.navigation.Notices
 import com.asd.plume.navigation.Screen
+import com.asd.plume.ui.ChromeMenu
+import com.asd.plume.ui.ChromeMenuItem
+import com.asd.plume.ui.PlumeTitleBar
+import com.asd.plume.settings.ThemeMode
 import com.asd.plume.platform.DesktopPaths
 import com.asd.plume.shell.AcquireResult
 import com.asd.plume.shell.BlockedReason
@@ -176,15 +186,25 @@ fun main(args: Array<String>) {
                     }
                 )
 
+                val themeMode by container.app.settings.themeMode.collectAsState()
+                val chromeDark = when (themeMode) {
+                    ThemeMode.System -> isSystemInDarkTheme()
+                    ThemeMode.Light -> false
+                    ThemeMode.Dark -> true
+                }
+                val requestClose: () -> Unit = {
+                    // 主窗口交给外壳判断「问 / 最小化 / 退出」；附加窗口关掉就销毁。
+                    if (session.primary) shell.onCloseRequest() else sessionsState.value = sessionsState.value.filterNot { it.id == session.id }
+                }
+                val chromeMenus = buildChromeMenus(session.bus, openNewWindow, shell)
+
                 Window(
-                    onCloseRequest = {
-                        // 主窗口交给外壳判断「问 / 最小化 / 退出」；附加窗口关掉就销毁。
-                        if (session.primary) shell.onCloseRequest() else sessionsState.value = sessionsState.value.filterNot { it.id == session.id }
-                    },
+                    onCloseRequest = requestClose,
                     title = APP_TITLE,
                     icon = painterResource("icon.png"),
                     state = windowState,
-                    onKeyEvent = { event -> handleWindowKeyEvent(event, session.bus) }
+                    onKeyEvent = { event -> handleWindowKeyEvent(event, session.bus, if (session.primary) shell else null) },
+                    decoration = WindowDecoration.Undecorated()
                 ) {
                     if (session.primary) {
                         LaunchedEffect(Unit) {
@@ -228,77 +248,34 @@ fun main(args: Array<String>) {
                         }
                     }
 
-                    // 原生菜单栏只挂在主窗口：附加窗口是「再开一张嘴」，共用主窗口的菜单
-                    // 会让同一条命令发给多个窗口，反而要额外做「只发给焦点窗口」的分发。
-                    if (session.primary) {
-                        MenuBar {
-                            Menu("文件", mnemonic = 'F') {
-                                Item("新建笔记", shortcut = KeyShortcut(Key.N, ctrl = true)) {
-                                    session.bus.send(AppCommand.NewNote)
-                                }
-                                Item("保存", shortcut = KeyShortcut(Key.S, ctrl = true)) {
-                                    session.bus.send(AppCommand.Save)
-                                }
-                                Item("关闭标签页", shortcut = KeyShortcut(Key.W, ctrl = true)) {
-                                    session.bus.send(AppCommand.CloseTab)
-                                }
-                                Item("新窗口", shortcut = KeyShortcut(Key.N, ctrl = true, shift = true)) {
-                                    openNewWindow()
-                                }
-                                Separator()
-                                Item("设置", shortcut = KeyShortcut(Key.Comma, ctrl = true)) {
-                                    session.bus.send(AppCommand.OpenSettings)
-                                }
-                                Item("打开数据目录", shortcut = KeyShortcut(Key.D, ctrl = true, shift = true)) {
-                                    shell.openDataFolder()
-                                }
-                                Separator()
-                                Item("退出", shortcut = KeyShortcut(Key.Q, ctrl = true)) { shell.quitApp() }
-                            }
-                            Menu("编辑", mnemonic = 'E') {
-                                Item("搜索", shortcut = KeyShortcut(Key.F, ctrl = true)) {
-                                    session.bus.send(AppCommand.Search)
-                                }
-                                Item("返回到上一页", shortcut = KeyShortcut(Key.DirectionLeft, alt = true)) {
-                                    session.bus.send(AppCommand.Back)
-                                }
-                            }
-                            Menu("视图", mnemonic = 'V') {
-                                Item("笔记", shortcut = KeyShortcut(Key.One, ctrl = true)) {
-                                    session.bus.send(AppCommand.OpenNotes)
-                                }
-                                Item("百科", shortcut = KeyShortcut(Key.Two, ctrl = true)) {
-                                    session.bus.send(AppCommand.OpenWiki)
-                                }
-                                Separator()
-                                Item("信息栏", shortcut = KeyShortcut(Key.I, ctrl = true)) {
-                                    session.bus.send(AppCommand.ToggleInspector)
-                                }
-                            }
-                            Menu("帮助", mnemonic = 'H') {
-                                Item("数据存放在哪里", shortcut = KeyShortcut(Key.D, ctrl = true, shift = true)) {
-                                    shell.openDataFolder()
-                                }
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        // 自绘顶栏（品牌 + 菜单 + 窗口按钮）：无边框窗口下替代系统标题栏与菜单条。
+                        PlumeTitleBar(
+                            windowState = windowState,
+                            window = window,
+                            darkTheme = chromeDark,
+                            menus = chromeMenus,
+                            onClose = requestClose
+                        )
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                            App(
+                                container = container.app,
+                                startScreen = if (session.primary) startScreen else Screen.Notes,
+                                commands = session.bus.commands,
+                                handleExternalDrafts = session.primary
+                            )
+
+                            if (session.primary) {
+                                CloseRequestDialog(
+                                    visible = shell.showCloseDialog,
+                                    rememberChoice = shell.rememberCloseChoice,
+                                    onRememberChange = { shell.rememberCloseChoice = it },
+                                    onMinimize = { shell.chooseMinimize() },
+                                    onQuit = { shell.chooseQuit() },
+                                    onDismiss = { shell.dismissCloseDialog() }
+                                )
                             }
                         }
-                    }
-
-                    App(
-                        container = container.app,
-                        startScreen = if (session.primary) startScreen else Screen.Notes,
-                        commands = session.bus.commands,
-                        handleExternalDrafts = session.primary
-                    )
-
-                    if (session.primary) {
-                        CloseRequestDialog(
-                            visible = shell.showCloseDialog,
-                            rememberChoice = shell.rememberCloseChoice,
-                            onRememberChange = { shell.rememberCloseChoice = it },
-                            onMinimize = { shell.chooseMinimize() },
-                            onQuit = { shell.chooseQuit() },
-                            onDismiss = { shell.dismissCloseDialog() }
-                        )
                     }
                 }
             }
@@ -319,10 +296,59 @@ internal class DesktopWindowSession(
 )
 
 /**
- * 窗口级快捷键兜底：焦点在输入框里时，AWT 菜单加速键可能被 Compose 吃掉，
- * 这里保证导航/保存/标签键始终可用（菜单只挂在主窗口，附加窗口全靠这里）。
+ * 自绘顶栏的四个下拉菜单（文件 / 编辑 / 视图 / 帮助）。
+ *
+ * 与旧原生 MenuBar 的命令一一对应；[shortcut] 只负责展示，真正的按键仍由
+ * [handleWindowKeyEvent] 与 Compose 的 TextField 快捷键兜底。
  */
-private fun handleWindowKeyEvent(event: KeyEvent, bus: AppCommandBus): Boolean {
+private fun buildChromeMenus(
+    bus: AppCommandBus,
+    openNewWindow: () -> Unit,
+    shell: DesktopShell
+): List<ChromeMenu> = listOf(
+    ChromeMenu(
+        "文件",
+        listOf(
+            ChromeMenuItem("新建笔记", "Ctrl+N") { bus.send(AppCommand.NewNote) },
+            ChromeMenuItem("保存", "Ctrl+S") { bus.send(AppCommand.Save) },
+            ChromeMenuItem("关闭标签页", "Ctrl+W") { bus.send(AppCommand.CloseTab) },
+            ChromeMenuItem("新窗口", "Ctrl+Shift+N") { openNewWindow() },
+            null,
+            ChromeMenuItem("设置", "Ctrl+,") { bus.send(AppCommand.OpenSettings) },
+            ChromeMenuItem("打开数据目录", "Ctrl+Shift+D") { shell.openDataFolder() },
+            null,
+            ChromeMenuItem("退出", "Ctrl+Q", danger = true) { shell.quitApp() }
+        )
+    ),
+    ChromeMenu(
+        "编辑",
+        listOf(
+            ChromeMenuItem("搜索", "Ctrl+F") { bus.send(AppCommand.Search) },
+            ChromeMenuItem("返回到上一页", "Alt+←") { bus.send(AppCommand.Back) }
+        )
+    ),
+    ChromeMenu(
+        "视图",
+        listOf(
+            ChromeMenuItem("笔记", "Ctrl+1") { bus.send(AppCommand.OpenNotes) },
+            ChromeMenuItem("百科", "Ctrl+2") { bus.send(AppCommand.OpenWiki) },
+            null,
+            ChromeMenuItem("信息栏", "Ctrl+I") { bus.send(AppCommand.ToggleInspector) }
+        )
+    ),
+    ChromeMenu(
+        "帮助",
+        listOf(
+            ChromeMenuItem("数据存放在哪里", "Ctrl+Shift+D") { shell.openDataFolder() }
+        )
+    )
+)
+
+/**
+ * 窗口级快捷键兜底：焦点在输入框里时，Compose 的 TextField 快捷键会先吃掉按键，
+ * 这里保证导航/保存/标签键在焦点位于编辑框时也始终可用。
+ */
+private fun handleWindowKeyEvent(event: KeyEvent, bus: AppCommandBus, shell: DesktopShell? = null): Boolean {
     if (event.type != KeyEventType.KeyDown) return false
     return when {
         event.key == Key.Escape || (event.isAltPressed && event.key == Key.DirectionLeft) -> {
@@ -343,6 +369,14 @@ private fun handleWindowKeyEvent(event: KeyEvent, bus: AppCommandBus): Boolean {
 
         event.isCtrlPressed && event.key == Key.N -> { bus.send(AppCommand.NewNote); true }
         event.isCtrlPressed && event.key == Key.F -> { bus.send(AppCommand.Search); true }
+        event.isCtrlPressed && event.isShiftPressed && event.key == Key.D -> {
+            shell?.openDataFolder()
+            shell != null
+        }
+        event.isCtrlPressed && event.key == Key.Q -> {
+            shell?.quitApp()
+            shell != null
+        }
         else -> false
     }
 }
