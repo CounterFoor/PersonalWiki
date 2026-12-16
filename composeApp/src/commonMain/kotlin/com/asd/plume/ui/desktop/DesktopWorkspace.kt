@@ -435,6 +435,7 @@ fun DesktopWorkspace(
                                         selectedNoteId = selectedNoteId,
                                         draft = draft,
                                         composerKey = composerKey,
+                                        creatingDraft = activeTab is DesktopTab.Draft && draft == null,
                                         onSaved = { id ->
                                             selectedNoteId = id
                                             draft = null

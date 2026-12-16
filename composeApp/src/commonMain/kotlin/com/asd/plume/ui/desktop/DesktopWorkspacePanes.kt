@@ -369,6 +369,7 @@ internal fun DesktopNotesDetail(
     selectedNoteId: String?,
     draft: NoteDraft?,
     composerKey: Int,
+    creatingDraft: Boolean,
     onSaved: (String) -> Unit,
     onDeleted: () -> Unit,
     onDraftConsumed: () -> Unit,
@@ -392,6 +393,16 @@ internal fun DesktopNotesDetail(
                 draftBody = draft.body,
                 draftSource = draft.sourcePath,
                 onSaved = { id -> onDraftConsumed(); onSaved(id) },
+                onDeleted = onDeleted
+            )
+        }
+
+        // 「新建」= 空白草稿：draft 为 null，但活动页签是 Draft，直接进空白编辑器。
+        creatingDraft -> key("new-$composerKey") {
+            DesktopNoteEditorPane(
+                repository = container.noteRepository,
+                noteId = null,
+                onSaved = onSaved,
                 onDeleted = onDeleted
             )
         }
