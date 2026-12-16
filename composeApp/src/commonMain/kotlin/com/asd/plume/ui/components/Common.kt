@@ -1,10 +1,17 @@
 package com.asd.plume.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,7 +66,10 @@ import androidx.compose.ui.unit.sp
 import com.asd.plume.ui.theme.Border
 import com.asd.plume.ui.theme.IconSize
 import com.asd.plume.ui.theme.LocalPlumePalette
+import com.asd.plume.ui.theme.LocalReducedMotion
+import com.asd.plume.ui.theme.Motion
 import com.asd.plume.ui.theme.PlumePalette
+import com.asd.plume.ui.theme.pressScale
 import com.asd.plume.ui.theme.Radius
 import com.asd.plume.ui.theme.Spacing
 
@@ -133,6 +144,7 @@ fun BrandSurface(
     content: @Composable () -> Unit
 ) {
     val palette = LocalPlumePalette.current
+    val drift = rememberMotifDrift(enabled = !LocalReducedMotion.current)
     Box(
         modifier = modifier
             .clip(shape)
@@ -145,7 +157,8 @@ fun BrandSurface(
                     )
                 )
             )
-            .drawBehind { drawHeroMotif(palette) }
+            // drift.value 只在绘制阶段读取：动画每帧只触发重绘
+            .drawBehind { drawHeroMotif(palette, drift.value) }
     ) {
         content()
     }
@@ -154,17 +167,23 @@ fun BrandSurface(
 /**
  * 头图纹样：三样东西都来自应用图标——背景那条斜向柔光带、纸飞机身后的速度虚线、
  * 以及左上浅、右下深的底纸渐变。透明度压得很低，只做质感，不与文字抢视线。
+ *
+ * [drift] 是 0~1 的呼吸相位（[rememberMotifDrift] 提供）：让柔光缓慢明灭、速度虚线轻轻后掠，
+ * 幅度只有几个百分点——品牌底板因此是「活」的，但不会在余光里抢注意力。
  */
-private fun DrawScope.drawHeroMotif(palette: PlumePalette) {
+private fun DrawScope.drawHeroMotif(palette: PlumePalette, drift: Float = 0f) {
     val w = size.width
     val h = size.height
+    // 三角波再过一次 smoothstep：峰谷处放慢，读起来是「呼吸」而不是来回扫描
+    val tri = if (drift < 0.5f) drift * 2f else (1f - drift) * 2f
+    val breath = tri * tri * (3f - 2f * tri)
 
     // 右上角柔光：让渐变有「光从一侧打过来」的方向感
     val glowCenter = Offset(w * 0.94f, h * 0.04f)
     val glowRadius = w * 0.55f
     drawCircle(
         brush = Brush.radialGradient(
-            colors = listOf(palette.brandSoft.copy(alpha = 0.30f), Color.Transparent),
+            colors = listOf(palette.brandSoft.copy(alpha = 0.22f + 0.10f * breath), Color.Transparent),
             center = glowCenter,
             radius = glowRadius
         ),
@@ -190,19 +209,45 @@ private fun DrawScope.drawHeroMotif(palette: PlumePalette) {
     }
     drawPath(narrow, Color.White.copy(alpha = 0.05f))
 
-    // 右下角三道速度虚线：长短递减，对应图标里纸飞机尾迹
+    // 右下角三道速度虚线：长短递减，对应图标里纸飞机尾迹。
+    // 长度随 breath 一起后掠 3dp：像纸飞机在飞，而不是三条静止的刻度。
     val right = w - 18.dp.toPx()
     val stroke = 2.5.dp.toPx()
+    val sweep = 3.dp.toPx() * breath
     listOf(34.dp, 22.dp, 12.dp).forEachIndexed { index, length ->
         val y = h - (36.dp.toPx() - index * 10.dp.toPx())
         drawLine(
             color = Color.White.copy(alpha = 0.26f - index * 0.07f),
-            start = Offset(right - length.toPx(), y),
+            start = Offset(right - length.toPx() + sweep * (index + 1) / 3f, y),
             end = Offset(right, y),
             strokeWidth = stroke,
             cap = StrokeCap.Round
         )
     }
+}
+
+/**
+ * 无限循环的呼吸相位（0→1→0）。头图与品牌卡共用。
+ *
+ * 周期 9 秒：慢到像是环境光，而不是需要解码的动画。
+ *
+ * 返回 [State] 而不是 Float：调用方只在 `drawBehind` 里读它，这样每一帧只重绘纹样，
+ * 不会让整个头图（含文字与统计胶囊）跟着重组。[enabled] 为 false 时是常量 0，纹样静止。
+ * commonMain 里取不到各平台的「减少动态效果」系统开关，所以这里只提供显式开关。
+ */
+@Composable
+fun rememberMotifDrift(enabled: Boolean = true): State<Float> {
+    if (!enabled) return remember { mutableStateOf(0f) }
+    val transition = rememberInfiniteTransition(label = "motifDrift")
+    return transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 9000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "motifDriftPhase"
+    )
 }
 
 /** 品牌小标：靛蓝渐变圆角块 + 纸飞机线稿。桌面侧栏头与设置品牌卡共用。 */
@@ -296,6 +341,7 @@ fun PillSearchField(
     var focused by remember { mutableStateOf(false) }
     val borderColor by animateColorAsState(
         targetValue = if (focused) scheme.primary.copy(alpha = 0.7f) else scheme.outlineVariant,
+        animationSpec = tween(Motion.Fast, easing = Motion.Ease),
         label = "searchBorder"
     )
     Surface(
@@ -637,18 +683,22 @@ fun TopicChip(
     val scheme = MaterialTheme.colorScheme
     val container by animateColorAsState(
         targetValue = if (selected) scheme.primary else scheme.surfaceContainerHigh,
+        animationSpec = tween(Motion.Fast, easing = Motion.Ease),
         label = "topicChipContainer"
     )
     val content by animateColorAsState(
         targetValue = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
+        animationSpec = tween(Motion.Fast, easing = Motion.Ease),
         label = "topicChipContent"
     )
+    val interaction = remember { MutableInteractionSource() }
     Surface(
         onClick = onClick,
+        interactionSource = interaction,
         shape = RoundedCornerShape(50),
         color = container,
         contentColor = content,
-        modifier = modifier
+        modifier = modifier.pressScale(interaction)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = Spacing.md, vertical = 6.dp),

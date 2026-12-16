@@ -1,10 +1,13 @@
 package com.asd.plume
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -37,17 +40,21 @@ import com.asd.plume.navigation.AppCommand
 import com.asd.plume.navigation.AppCommands
 import com.asd.plume.navigation.BackDispatcher
 import com.asd.plume.navigation.DraftRequests
+import com.asd.plume.navigation.NavAction
 import com.asd.plume.navigation.Navigator
 import kotlinx.coroutines.flow.SharedFlow
 import com.asd.plume.navigation.Notices
 import com.asd.plume.navigation.Screen
 import com.asd.plume.platform.SystemBarsEffect
 import com.asd.plume.platform.isDesktopPlatform
+import com.asd.plume.platform.systemReducedMotion
+import com.asd.plume.settings.MotionPreference
 import com.asd.plume.settings.ThemeMode
 import com.asd.plume.ui.desktop.DesktopWorkspace
 import com.asd.plume.ui.note.NoteEditorScreen
 import com.asd.plume.ui.notes.NotesListScreen
 import com.asd.plume.ui.settings.SettingsScreen
+import com.asd.plume.ui.theme.Motion
 import com.asd.plume.ui.theme.PlumeTheme
 import com.asd.plume.ui.wiki.WikiGraphScreen
 import com.asd.plume.ui.wiki.WikiLintScreen
@@ -82,7 +89,15 @@ fun App(
 
     val topics by container.topicRepository.observeTopics().collectAsState(initial = emptyList())
 
-    PlumeTheme(darkTheme = darkTheme) {
+    val motionPreference by container.settings.motion.collectAsState()
+    val systemReduced = systemReducedMotion()
+    val reducedMotion = when (motionPreference) {
+        MotionPreference.System -> systemReduced
+        MotionPreference.On -> true
+        MotionPreference.Off -> false
+    }
+
+    PlumeTheme(darkTheme = darkTheme, reducedMotion = reducedMotion) {
         // 系统栏（状态栏 / 底部手势条）那条带子由这里铺底：
         // 窗口设为透明，Compose 的根背景一直画到屏幕边缘，浅深主题都不会出现「白边 / 黑边」。
         SystemBarsEffect(darkTheme = darkTheme)
@@ -153,10 +168,30 @@ fun App(
             AnimatedContent(
                 targetState = navigator.current,
                 transitionSpec = {
-                    // 进入：淡入 + 从右侧轻推；退出：淡出。时长很短，避免「拖沓」。
-                    (fadeIn(tween(durationMillis = 200)) +
-                        slideInHorizontally(tween(durationMillis = 260)) { full -> full / 14 })
-                        .togetherWith(fadeOut(tween(durationMillis = 120)))
+                    if (reducedMotion) {
+                        // 减少动态效果：不位移、不淡入淡出，直接切换
+                        return@AnimatedContent EnterTransition.None togetherWith ExitTransition.None
+                    }
+                    // 方向跟着手势走：前进从右侧落定，返回从左侧回来，切 tab 只做淡入淡出
+                    // （平级页面之间没有空间上的前后关系，横向位移会让人误以为进了下一层）。
+                    // 位移只有宽度的 1/8，是「轻推」而不是整屏滑动；进入用减速曲线，退出用加速曲线。
+                    val enterFade = fadeIn(tween(Motion.Standard, delayMillis = 50, easing = Motion.Decelerate))
+                    val exitFade = fadeOut(tween(Motion.Fast, easing = Motion.Accelerate))
+                    when (navigator.lastAction) {
+                        NavAction.Push ->
+                            (enterFade + slideInHorizontally(tween(Motion.Emphasized, easing = Motion.Decelerate)) { it / 8 })
+                                .togetherWith(
+                                    exitFade + slideOutHorizontally(tween(Motion.Emphasized, easing = Motion.Accelerate)) { -it / 16 }
+                                )
+
+                        NavAction.Pop ->
+                            (enterFade + slideInHorizontally(tween(Motion.Emphasized, easing = Motion.Decelerate)) { -it / 16 })
+                                .togetherWith(
+                                    exitFade + slideOutHorizontally(tween(Motion.Emphasized, easing = Motion.Accelerate)) { it / 8 }
+                                )
+
+                        NavAction.Switch -> enterFade.togetherWith(exitFade)
+                    }
                 },
                 label = "screenTransition"
             ) { screen ->

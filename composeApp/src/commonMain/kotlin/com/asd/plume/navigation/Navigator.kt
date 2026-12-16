@@ -40,11 +40,19 @@ fun Screen.tab(): Screen = when (this) {
 class Navigator(initial: Screen = Screen.Notes) {
     private val backStack = mutableStateListOf(initial)
 
+    /**
+     * 最近一次导航的方向，只用来挑转场动画（前进 / 返回 / 切 tab 三种手势各有各的运动方向）。
+     * 不是 Compose 状态：它总是在 [backStack] 变化之前写入，转场读取时已是最新值。
+     */
+    var lastAction: NavAction = NavAction.Switch
+        private set
+
     val current: Screen get() = backStack.last()
 
     val canGoBack: Boolean get() = backStack.size > 1
 
     fun push(screen: Screen) {
+        lastAction = NavAction.Push
         backStack.add(screen)
     }
 
@@ -52,12 +60,17 @@ class Navigator(initial: Screen = Screen.Notes) {
     fun pop(): Boolean {
         if (backStack.size <= 1) return false
         backStack.removeAt(backStack.lastIndex)
+        lastAction = NavAction.Pop
         return true
     }
 
     /** 切换 tab：清空栈，只保留目标页面。 */
     fun switchTab(screen: Screen) {
+        lastAction = NavAction.Switch
         backStack.clear()
         backStack.add(screen)
     }
 }
+
+/** 导航手势：进入下一层、返回上一层、平级切换 tab。 */
+enum class NavAction { Push, Pop, Switch }

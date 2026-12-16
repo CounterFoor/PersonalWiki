@@ -1,5 +1,6 @@
 package com.asd.plume.ui.desktop
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -69,6 +70,7 @@ import com.asd.plume.ui.components.AppIcon
 import com.asd.plume.ui.components.AppIconKind
 import com.asd.plume.ui.components.BrandMark
 import com.asd.plume.ui.theme.DesktopMetrics
+import com.asd.plume.ui.theme.Motion
 import com.asd.plume.ui.theme.Radius
 import com.asd.plume.ui.theme.Spacing
 import kotlinx.coroutines.flow.SharedFlow
@@ -467,8 +469,13 @@ fun DesktopWorkspace(
                                         onNewNote = { startNewNote() }
                                     )
 
-                                    DesktopSectionView.Wiki -> {
-                                        val path = selectedPage
+                                    // 百科详情是只读的，切换文档时淡入淡出即可；
+                                    // 笔记详情持有编辑状态（草稿 / 光标 / 未保存内容），不能被动画拆掉重建，所以不包。
+                                    DesktopSectionView.Wiki -> Crossfade(
+                                        targetState = selectedPage,
+                                        animationSpec = tween(Motion.Fast, easing = Motion.Ease),
+                                        label = "wikiDetail"
+                                    ) { path ->
                                         if (path == null) {
                                             DesktopEmptyDetail(
                                                 icon = AppIconKind.Wiki,

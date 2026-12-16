@@ -1,17 +1,26 @@
 package com.asd.plume.ui.settings
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +45,7 @@ import com.asd.plume.navigation.Screen
 import com.asd.plume.platform.AccountService
 import com.asd.plume.platform.AccountState
 import com.asd.plume.settings.AppSettings
+import com.asd.plume.settings.MotionPreference
 import com.asd.plume.settings.ThemeMode
 import com.asd.plume.ui.components.AppBadge
 import com.asd.plume.ui.components.AppBottomBar
@@ -46,6 +56,8 @@ import com.asd.plume.ui.components.BrandSurface
 import com.asd.plume.ui.components.Hairline
 import com.asd.plume.ui.components.InfoRow
 import com.asd.plume.ui.components.TagPill
+import com.asd.plume.ui.theme.LocalReducedMotion
+import com.asd.plume.ui.theme.Motion
 import com.asd.plume.ui.theme.Radius
 import com.asd.plume.ui.theme.Spacing
 
@@ -63,6 +75,7 @@ fun SettingsScreen(
     onSelectTab: (Screen) -> Unit
 ) {
     val themeMode by settings.themeMode.collectAsState()
+    val motionPreference by settings.motion.collectAsState()
     val accountState by accountService.state.collectAsState()
     val scheme = MaterialTheme.colorScheme
 
@@ -100,12 +113,29 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = scheme.onSurfaceVariant
                 )
-                ThemeSegmentedControl(
-                    selected = themeMode,
-                    onSelect = settings::setThemeMode
+                SlidingSegmented(
+                    options = ThemeMode.entries.map { it.label() },
+                    selectedIndex = ThemeMode.entries.indexOf(themeMode).coerceAtLeast(0),
+                    onSelect = { settings.setThemeMode(ThemeMode.entries[it]) }
                 )
                 Text(
                     text = "深色模式跟随系统时，会随系统外观自动切换。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant
+                )
+                Hairline()
+                Text(
+                    text = "减少动态效果",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant
+                )
+                SlidingSegmented(
+                    options = MotionPreference.entries.map { it.label() },
+                    selectedIndex = MotionPreference.entries.indexOf(motionPreference).coerceAtLeast(0),
+                    onSelect = { settings.setMotion(MotionPreference.entries[it]) }
+                )
+                Text(
+                    text = "开启后，页面直接切换、头图静止、卡片按下不再缩放；颜色渐变保留。",
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.onSurfaceVariant
                 )
@@ -208,60 +238,88 @@ private fun SettingsGroup(
     }
 }
 
-/** 三段式主题选择：选中项用主色容器填充并带过渡动画。 */
+/**
+ * 滑块式分段控件：一枚主色滑块在 N 段之间滑动，文字颜色随之渐变。
+ *
+ * 比「每段各自变色」更能让人看出这是同一个控件的 N 个取值。
+ * 主题与「减少动态效果」共用这一个组件。
+ */
 @Composable
-private fun ThemeSegmentedControl(
-    selected: ThemeMode,
-    onSelect: (ThemeMode) -> Unit
+private fun SlidingSegmented(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = CircleShape,
-        color = scheme.surfaceContainerHigh
+    // 减少动态效果时滑块直接落位，不做弹簧滑动
+    val reducedMotion = LocalReducedMotion.current
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(CircleShape)
+            .background(scheme.surfaceContainerHigh)
+            .padding(4.dp)
     ) {
-        Row(
-            modifier = Modifier.padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            ThemeMode.entries.forEach { mode ->
-                val active = mode == selected
-                val container by animateColorAsState(
-                    targetValue = if (active) scheme.primary else scheme.surfaceContainerHigh,
-                    label = "themeSegment"
-                )
+        val segmentWidth = maxWidth / options.size
+        val thumbX by animateDpAsState(
+            targetValue = segmentWidth * selectedIndex.coerceIn(0, options.lastIndex),
+            animationSpec = if (reducedMotion) {
+                snap()
+            } else {
+                spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
+            },
+            label = "segmentThumb"
+        )
+        Box(
+            modifier = Modifier
+                .offset(x = thumbX)
+                .width(segmentWidth)
+                .height(SegmentHeight)
+                .clip(CircleShape)
+                .background(scheme.primary)
+        )
+        Row(modifier = Modifier.fillMaxWidth()) {
+            options.forEachIndexed { index, label ->
+                val active = index == selectedIndex
                 val content by animateColorAsState(
                     targetValue = if (active) scheme.onPrimary else scheme.onSurfaceVariant,
-                    label = "themeSegmentContent"
+                    animationSpec = tween(Motion.Standard, easing = Motion.Ease),
+                    label = "segmentContent"
                 )
-                Row(
+                Box(
                     modifier = Modifier
                         .weight(1f)
+                        .height(SegmentHeight)
                         .clip(CircleShape)
-                        .clickable { onSelect(mode) }
-                        .padding(vertical = 9.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
+                        .clickable { onSelect(index) },
+                    contentAlignment = Alignment.Center
                 ) {
-                    Surface(shape = CircleShape, color = container) {
-                        Text(
-                            text = mode.label(),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                            color = content,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 0.dp)
-                        )
-                    }
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                        color = content,
+                        maxLines = 1
+                    )
                 }
             }
         }
     }
 }
 
+/** 分段控件每一段的高度：36dp，整行点击区为 36×(宽/N)。 */
+private val SegmentHeight = 36.dp
+
 private fun ThemeMode.label(): String = when (this) {
     ThemeMode.System -> "跟随系统"
     ThemeMode.Light -> "浅色"
     ThemeMode.Dark -> "深色"
+}
+
+private fun MotionPreference.label(): String = when (this) {
+    MotionPreference.System -> "跟随系统"
+    MotionPreference.On -> "开启"
+    MotionPreference.Off -> "关闭"
 }
 
 @Composable

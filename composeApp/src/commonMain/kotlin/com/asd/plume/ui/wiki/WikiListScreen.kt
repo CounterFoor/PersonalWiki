@@ -71,6 +71,7 @@ import com.asd.plume.ui.theme.Border
 import com.asd.plume.ui.theme.IconSize
 import com.asd.plume.ui.theme.Radius
 import com.asd.plume.ui.theme.Spacing
+import com.asd.plume.ui.theme.pressableClick
 import com.asd.plume.wiki.PageKind
 import com.asd.plume.wiki.SearchHit
 import com.asd.plume.wiki.SourceKind
@@ -223,7 +224,9 @@ fun WikiListScreen(
                         )
                     }
                 } else {
-                    items(hits, key = { it.id }) { hit -> SearchHitCard(hit, onOpenPage) }
+                    items(hits, key = { it.id }) { hit ->
+                        SearchHitCard(hit, onOpenPage, modifier = Modifier.animateItem())
+                    }
                 }
                 return@LazyColumn
             }
@@ -296,7 +299,9 @@ fun WikiListScreen(
                     )
                 }
             } else {
-                items(body, key = { it.path }) { page -> PageCard(page, onOpenPage) }
+                items(body, key = { it.path }) { page ->
+                    PageCard(page, onOpenPage, modifier = Modifier.animateItem())
+                }
             }
 
             item(key = "sources") {
@@ -689,8 +694,7 @@ private fun HubCard(page: WikiPage, onOpenPage: (String) -> Unit) {
     AppCard(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(Radius.card))
-            .clickable { onOpenPage(page.path) },
+            .pressableClick(RoundedCornerShape(Radius.card)) { onOpenPage(page.path) },
         color = scheme.primaryContainer
     ) {
         Column(
@@ -734,13 +738,12 @@ private fun HubCard(page: WikiPage, onOpenPage: (String) -> Unit) {
 }
 
 @Composable
-private fun PageCard(page: WikiPage, onOpenPage: (String) -> Unit) {
+private fun PageCard(page: WikiPage, onOpenPage: (String) -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     AppCard(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(Radius.card))
-            .clickable { onOpenPage(page.path) }
+            .pressableClick(RoundedCornerShape(Radius.card)) { onOpenPage(page.path) }
     ) {
         Row(
             modifier = Modifier.padding(Spacing.lg),
@@ -820,13 +823,12 @@ private fun PageCard(page: WikiPage, onOpenPage: (String) -> Unit) {
 }
 
 @Composable
-private fun SearchHitCard(hit: SearchHit, onOpenPage: (String) -> Unit) {
+private fun SearchHitCard(hit: SearchHit, onOpenPage: (String) -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     AppCard(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(Radius.card))
-            .clickable { onOpenPage(hit.path) }
+            .pressableClick(RoundedCornerShape(Radius.card)) { onOpenPage(hit.path) }
     ) {
         Column(
             modifier = Modifier.padding(Spacing.lg),

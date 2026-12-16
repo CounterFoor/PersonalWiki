@@ -40,6 +40,7 @@ import com.asd.plume.ui.components.TopicChip
 import com.asd.plume.image.rememberImageStore
 import com.asd.plume.ui.theme.Radius
 import com.asd.plume.ui.theme.Spacing
+import com.asd.plume.ui.theme.pressableClick
 import com.asd.plume.wiki.ReferenceType
 import com.asd.plume.wiki.SourceKind
 import com.asd.plume.domain.TopicRepository
@@ -362,8 +363,7 @@ private fun LinkRow(
     AppCard(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(Radius.md))
-            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
+            .pressableClick(RoundedCornerShape(Radius.md), enabled = onClick != null) { onClick?.invoke() },
         shape = RoundedCornerShape(Radius.md)
     ) {
         Row(

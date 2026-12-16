@@ -100,19 +100,21 @@ private val LightColors = lightColorScheme(
     onTertiary = Color.White,
     tertiaryContainer = Color(0xFFDDE9FF),
     onTertiaryContainer = Color(0xFF0C2C6E),
-    background = Color(0xFFE8ECF7),
+    // 浅色阶按 docs/branding §五「派生规则」取自图标底纸：底纸 #F4F7FF，#F8FAFF → #DDE5FF 四档容器。
+    // 底纸比旧值 #E8ECF7 更亮、更偏靛；卡片（白面 + 描边）与纸面之间的层次靠描边表达，不靠压暗背景。
+    background = Color(0xFFF4F7FF),
     onBackground = Color(0xFF141829),
     surface = Color(0xFFFFFFFF),
     onSurface = Color(0xFF141829),
-    surfaceVariant = Color(0xFFE2E7F4),
+    surfaceVariant = Color(0xFFE9EEFF),
     onSurfaceVariant = Color(0xFF56607F),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF6F8FD),
-    surfaceContainer = Color(0xFFEFF2FA),
-    surfaceContainerHigh = Color(0xFFE7ECF8),
-    surfaceContainerHighest = Color(0xFFDBE2F0),
+    surfaceContainerLow = Color(0xFFF8FAFF),
+    surfaceContainer = Color(0xFFF1F5FF),
+    surfaceContainerHigh = Color(0xFFE9F0FF),
+    surfaceContainerHighest = Color(0xFFDDE5FF),
     outline = Color(0xFF98A1BC),
-    outlineVariant = Color(0xFFD6DDEE),
+    outlineVariant = Color(0xFFD6DEF6),
     error = Color(0xFFB3261E),
     onError = Color.White,
     errorContainer = Color(0xFFF9DEDC),
@@ -138,17 +140,18 @@ private val DarkColors = darkColorScheme(
     onTertiary = Color(0xFF082A66),
     tertiaryContainer = Color(0xFF173D80),
     onTertiaryContainer = Color(0xFFD8E7FF),
-    background = Color(0xFF070A14),
-    onBackground = Color(0xFFE8EBF8),
-    surface = Color(0xFF101425),
-    onSurface = Color(0xFFE8EBF8),
-    surfaceVariant = Color(0xFF232B46),
-    onSurfaceVariant = Color(0xFFA6AFCB),
+    // 深色阶按 docs/branding §五：深空蓝 #090C18 起，容器 #0D1120 → #252C52（带靛味，不是中性灰）。
+    background = Color(0xFF090C18),
+    onBackground = Color(0xFFE6E9F8),
+    surface = Color(0xFF0D1120),
+    onSurface = Color(0xFFE6E9F8),
+    surfaceVariant = Color(0xFF1B2140),
+    onSurfaceVariant = Color(0xFFA9B2D3),
     surfaceContainerLowest = Color(0xFF05070E),
-    surfaceContainerLow = Color(0xFF0C1020),
-    surfaceContainer = Color(0xFF141929),
-    surfaceContainerHigh = Color(0xFF1B2238),
-    surfaceContainerHighest = Color(0xFF242C47),
+    surfaceContainerLow = Color(0xFF0D1120),
+    surfaceContainer = Color(0xFF141930),
+    surfaceContainerHigh = Color(0xFF1B2140),
+    surfaceContainerHighest = Color(0xFF252C52),
     outline = Color(0xFF6C7599),
     outlineVariant = Color(0xFF2A3352),
     error = Color(0xFFF2B8B5),
@@ -223,10 +226,13 @@ private val AppShapes = Shapes(
 @Composable
 fun PlumeTheme(
     darkTheme: Boolean = false,
+    /** 减少动态效果：随主题一起下发，见 [LocalReducedMotion]。 */
+    reducedMotion: Boolean = false,
     content: @Composable () -> Unit
 ) {
     CompositionLocalProvider(
-        LocalPlumePalette provides if (darkTheme) DarkPalette else LightPalette
+        LocalPlumePalette provides if (darkTheme) DarkPalette else LightPalette,
+        LocalReducedMotion provides reducedMotion
     ) {
         MaterialTheme(
             colorScheme = if (darkTheme) DarkColors else LightColors,

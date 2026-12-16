@@ -1,6 +1,7 @@
 package com.asd.plume.ui.desktop
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -59,6 +60,7 @@ import com.asd.plume.ui.components.AppIcon
 import com.asd.plume.ui.components.AppIconKind
 import com.asd.plume.ui.theme.Border
 import com.asd.plume.ui.theme.DesktopMetrics
+import com.asd.plume.ui.theme.Motion
 import com.asd.plume.ui.theme.Radius
 import com.asd.plume.ui.theme.Spacing
 
@@ -133,7 +135,11 @@ internal fun DesktopRow(
         hovered && enabled -> scheme.onSurface.copy(alpha = 0.05f)
         else -> Color.Transparent
     }
-    val background by animateColorAsState(targetValue = target, animationSpec = tween(120), label = "desktopRow")
+    val background by animateColorAsState(
+        targetValue = target,
+        animationSpec = tween(Motion.Fast, easing = Motion.Ease),
+        label = "desktopRow"
+    )
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -284,7 +290,7 @@ internal fun DesktopPrimaryButton(
             hovered -> hoverTarget
             else -> rest
         },
-        animationSpec = tween(110),
+        animationSpec = tween(Motion.Fast, easing = Motion.Ease),
         label = "desktopButton"
     )
     val content = when {
@@ -341,8 +347,14 @@ internal fun DesktopSearchField(
     val ring = 3.dp
     val fill by animateColorAsState(
         targetValue = if (focused) scheme.surface else scheme.surfaceContainer,
-        animationSpec = tween(120),
+        animationSpec = tween(Motion.Fast, easing = Motion.Ease),
         label = "searchFill"
+    )
+    // 光环淡入淡出：聚焦时不是「啪」地多出一圈，而是随底色一起浮现
+    val ringAlpha by animateFloatAsState(
+        targetValue = if (focused) 1f else 0f,
+        animationSpec = tween(Motion.Fast, easing = Motion.Ease),
+        label = "searchRing"
     )
     Row(
         modifier = modifier
@@ -350,9 +362,9 @@ internal fun DesktopSearchField(
             .height(36.dp)
             // 光环画在 clip 之前：它要落在输入框外面，而不是被圆角裁掉。
             .drawBehind {
-                if (!focused) return@drawBehind
+                if (ringAlpha <= 0.01f) return@drawBehind
                 drawRoundRect(
-                    color = scheme.primary.copy(alpha = 0.16f),
+                    color = scheme.primary.copy(alpha = 0.16f * ringAlpha),
                     topLeft = Offset(-ring.toPx(), -ring.toPx()),
                     size = Size(size.width + ring.toPx() * 2, size.height + ring.toPx() * 2),
                     cornerRadius = CornerRadius((Radius.sm + ring).toPx())

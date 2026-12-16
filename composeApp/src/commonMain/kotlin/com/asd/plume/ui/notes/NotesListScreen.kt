@@ -1,7 +1,9 @@
 package com.asd.plume.ui.notes
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -73,6 +75,7 @@ import com.asd.plume.ui.theme.Border
 import com.asd.plume.ui.theme.LocalPlumePalette
 import com.asd.plume.ui.theme.Radius
 import com.asd.plume.ui.theme.Spacing
+import com.asd.plume.ui.theme.pressScale
 import com.asd.plume.util.relativeTimeLabel
 import kotlinx.coroutines.launch
 
@@ -213,7 +216,9 @@ fun NotesListScreen(
                         note = note,
                         now = now,
                         onOpen = { onOpenNote(note.id) },
-                        onRequestDelete = { pendingDelete = note }
+                        onRequestDelete = { pendingDelete = note },
+                        // 搜索 / 标签筛选时，剩下的卡片滑到新位置，而不是整列瞬间跳变
+                        modifier = Modifier.animateItem()
                     )
                 }
             }
@@ -272,19 +277,23 @@ private fun NoteCard(
     note: Note,
     now: Long,
     onOpen: () -> Unit,
-    onRequestDelete: () -> Unit
+    onRequestDelete: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
     val palette = LocalPlumePalette.current
     val clipboard = LocalClipboardManager.current
     var menuExpanded by remember { mutableStateOf(false) }
-    Box {
+    val interaction = remember { MutableInteractionSource() }
+    Box(modifier = modifier) {
         AppCard(
             modifier = Modifier
                 .fillMaxWidth()
+                // 缩放在 clip 之前：整张卡片连描边一起「按下去」
+                .pressScale(interaction)
                 .clip(RoundedCornerShape(Radius.card))
                 .onSecondaryClick { menuExpanded = true }
-                .clickable(onClick = onOpen)
+                .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onOpen)
         ) {
             Row(modifier = Modifier.height(intrinsicSize = androidx.compose.foundation.layout.IntrinsicSize.Min)) {
                 // 左侧色条：靛蓝到长春花的竖向渐变，像夹在书里的一枚书签

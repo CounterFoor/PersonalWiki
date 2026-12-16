@@ -41,6 +41,7 @@ import com.asd.plume.domain.Note
 import com.asd.plume.domain.Topic
 import com.asd.plume.navigation.NoteDraft
 import com.asd.plume.platform.nowMillis
+import com.asd.plume.settings.MotionPreference
 import com.asd.plume.settings.ThemeMode
 import com.asd.plume.ui.components.AppBadge
 import com.asd.plume.ui.components.AppIcon
@@ -581,6 +582,7 @@ private fun InspectorHint(text: String) {
 internal fun DesktopSettingsPane(container: AppContainer) {
     val scheme = MaterialTheme.colorScheme
     val themeMode by container.settings.themeMode.collectAsState()
+    val motionPreference by container.settings.motion.collectAsState()
     Box(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         contentAlignment = Alignment.TopCenter
@@ -623,6 +625,26 @@ internal fun DesktopSettingsPane(container: AppContainer) {
                                 0 -> ThemeMode.System
                                 1 -> ThemeMode.Light
                                 else -> ThemeMode.Dark
+                            }
+                        )
+                    }
+                )
+            }
+
+            SettingsRow(title = "减少动态效果", description = "开启后页面直接切换、头图静止、卡片按下不再缩放；颜色渐变保留。") {
+                DesktopSegmented(
+                    options = listOf("跟随系统", "开启", "关闭"),
+                    selectedIndex = when (motionPreference) {
+                        MotionPreference.System -> 0
+                        MotionPreference.On -> 1
+                        MotionPreference.Off -> 2
+                    },
+                    onSelect = { index ->
+                        container.settings.setMotion(
+                            when (index) {
+                                0 -> MotionPreference.System
+                                1 -> MotionPreference.On
+                                else -> MotionPreference.Off
                             }
                         )
                     }

@@ -1,5 +1,13 @@
 package com.asd.plume.ui.note
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,6 +67,8 @@ import com.asd.plume.ui.components.AppIcon
 import com.asd.plume.ui.components.AppIconKind
 import com.asd.plume.ui.components.IconAction
 import com.asd.plume.ui.theme.IconSize
+import com.asd.plume.ui.theme.LocalReducedMotion
+import com.asd.plume.ui.theme.Motion
 import com.asd.plume.ui.theme.Spacing
 import com.asd.plume.ui.wiki.MarkdownBody
 import kotlinx.coroutines.launch
@@ -90,6 +100,7 @@ fun NoteEditorScreen(
 ) {
     val scope = rememberCoroutineScope()
     val scheme = MaterialTheme.colorScheme
+    val reducedMotion = LocalReducedMotion.current
     val snackbarHostState = remember { SnackbarHostState() }
     val imageStore = rememberImageStore()
     val imageService = remember(imageStore) { MarkdownImageService(imageStore) }
@@ -254,27 +265,43 @@ fun NoteEditorScreen(
         ) {
             // 模式条独立成行：窄屏（鸿蒙手机）上「预览」也不会被顶栏的删除/保存挤没。
             EditorModeBar(mode = mode, onChange = { mode = it })
-            when (mode) {
-                EditorMode.Edit -> EditorBody(
-                    innerPadding = PaddingValues(0.dp),
-                    title = title,
-                    onTitleChange = { title = it },
-                    tagsText = tagsText,
-                    onTagsTextChange = { tagsText = it },
-                    content = content,
-                    onContentChange = { content = it },
-                    importing = importing,
-                    imageSupported = imageStore.isSupported,
-                    onInsertImage = { picker.launch() }
-                )
+            // 编辑 ⇄ 预览是一次「换镜」：淡入并极轻微放大，而不是内容瞬切。
+            // 两个模式的滚动位置各自保留（PreviewBody 有自己的 ScrollState），不会互相干扰。
+            AnimatedContent(
+                targetState = mode,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                transitionSpec = {
+                    if (reducedMotion) {
+                        return@AnimatedContent EnterTransition.None togetherWith ExitTransition.None
+                    }
+                    (fadeIn(tween(Motion.Standard, delayMillis = 60, easing = Motion.Decelerate)) +
+                        scaleIn(tween(Motion.Standard, easing = Motion.Decelerate), initialScale = 0.985f))
+                        .togetherWith(fadeOut(tween(Motion.Fast, easing = Motion.Accelerate)))
+                },
+                label = "editorMode"
+            ) { current ->
+                when (current) {
+                    EditorMode.Edit -> EditorBody(
+                        innerPadding = PaddingValues(0.dp),
+                        title = title,
+                        onTitleChange = { title = it },
+                        tagsText = tagsText,
+                        onTagsTextChange = { tagsText = it },
+                        content = content,
+                        onContentChange = { content = it },
+                        importing = importing,
+                        imageSupported = imageStore.isSupported,
+                        onInsertImage = { picker.launch() }
+                    )
 
-                EditorMode.Preview -> PreviewBody(
-                    innerPadding = PaddingValues(0.dp),
-                    title = title,
-                    tags = parseTags(tagsText),
-                    body = content.text,
-                    imageStore = imageStore
-                )
+                    EditorMode.Preview -> PreviewBody(
+                        innerPadding = PaddingValues(0.dp),
+                        title = title,
+                        tags = parseTags(tagsText),
+                        body = content.text,
+                        imageStore = imageStore
+                    )
+                }
             }
         }
     }

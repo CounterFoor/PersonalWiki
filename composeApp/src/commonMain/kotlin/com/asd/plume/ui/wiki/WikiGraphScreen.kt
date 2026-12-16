@@ -49,6 +49,7 @@ import com.asd.plume.ui.components.IconAction
 import com.asd.plume.ui.components.SectionHeader
 import com.asd.plume.ui.theme.Radius
 import com.asd.plume.ui.theme.Spacing
+import com.asd.plume.ui.theme.pressableClick
 import com.asd.plume.wiki.ReferenceType
 import com.asd.plume.wiki.SourceKind
 import com.asd.plume.wiki.WikiGraph
@@ -284,8 +285,8 @@ private fun GraphNodeRow(node: WikiNode, onOpenPage: (String) -> Unit) {
     AppCard(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(Radius.md))
-            .clickable(enabled = isWiki) { onOpenPage(node.path) },
+            // 源文件节点不可点（enabled = false）：不响应、也不下沉，避免「看起来能点」的假反馈
+            .pressableClick(RoundedCornerShape(Radius.md), enabled = isWiki) { onOpenPage(node.path) },
         shape = RoundedCornerShape(Radius.md)
     ) {
         Row(
