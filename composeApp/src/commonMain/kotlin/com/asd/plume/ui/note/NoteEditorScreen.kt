@@ -59,6 +59,7 @@ import com.asd.plume.image.MarkdownImageService
 import com.asd.plume.image.rememberImagePicker
 import com.asd.plume.image.rememberImageStore
 import com.asd.plume.markdown.MarkdownEditing
+import com.asd.plume.markdown.MarkdownFormat
 import com.asd.plume.navigation.AppCommand
 import com.asd.plume.navigation.AppCommands
 import com.asd.plume.platform.isDesktopPlatform
@@ -398,25 +399,28 @@ private fun EditorBody(
             )
         }
 
+        // 格式栏：手机没有 Ctrl+B，这里是同样的操作。写正文时它就在下方一行，随手可点。
+        MarkdownFormatBar(
+            enabled = true,
+            onFormat = { format ->
+                val edit = format.apply(content.text, content.selection.start, content.selection.end)
+                onContentChange(TextFieldValue(edit.text, TextRange(edit.selStart, edit.selEnd)))
+            },
+            modifier = Modifier.padding(top = 2.dp)
+        )
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
         ) {
-            BasicTextField(
+            // 所见即所得：语法符号只在光标所在行显示，其余行给出真实排版效果。
+            MarkdownLiveField(
                 value = content,
                 onValueChange = onContentChange,
                 modifier = Modifier.fillMaxSize(),
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
-                cursorBrush = SolidColor(scheme.primary)
+                placeholder = "从这里开始写…\n用 # 开标题、- 开列表，回车会自动续写；「插入图片」可添加本地图片。"
             )
-            if (content.text.isBlank()) {
-                Text(
-                    text = "从这里开始写…\n支持 Markdown，「插入图片」可添加本地图片。",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = scheme.onSurfaceVariant.copy(alpha = 0.5f)
-                )
-            }
         }
     }
 }

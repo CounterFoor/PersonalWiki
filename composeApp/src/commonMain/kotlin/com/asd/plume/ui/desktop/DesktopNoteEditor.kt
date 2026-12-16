@@ -53,12 +53,14 @@ import com.asd.plume.image.MarkdownImageService
 import com.asd.plume.image.rememberImagePicker
 import com.asd.plume.image.rememberImageStore
 import com.asd.plume.markdown.MarkdownEditing
+import com.asd.plume.markdown.MarkdownFormat
 import com.asd.plume.navigation.AppCommand
 import com.asd.plume.navigation.AppCommands
 import com.asd.plume.platform.nowMillis
 import com.asd.plume.ui.components.AppIcon
 import com.asd.plume.ui.components.AppIconKind
 import com.asd.plume.ui.components.TagPill
+import com.asd.plume.ui.note.MarkdownLiveField
 import com.asd.plume.ui.note.PreviewBody
 import com.asd.plume.ui.note.codePointLength
 import com.asd.plume.ui.theme.DesktopMetrics
@@ -210,7 +212,11 @@ internal fun DesktopNoteEditorPane(
                     onContentChange = { content = it },
                     importing = importing,
                     imageSupported = imageStore.isSupported,
-                    onInsertImage = { picker.launch() }
+                    onInsertImage = { picker.launch() },
+                    onFormat = { format ->
+                        val edit = format.apply(content.text, content.selection.start, content.selection.end)
+                        content = TextFieldValue(edit.text, TextRange(edit.selStart, edit.selEnd))
+                    }
                 )
 
                 DesktopEditorMode.Preview -> PreviewBody(
@@ -295,7 +301,8 @@ private fun DesktopEditorBody(
     onContentChange: (TextFieldValue) -> Unit,
     importing: Boolean,
     imageSupported: Boolean,
-    onInsertImage: () -> Unit
+    onInsertImage: () -> Unit,
+    onFormat: (MarkdownFormat) -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
     Box(
@@ -398,17 +405,18 @@ private fun DesktopEditorBody(
                     )
                 }
 
-                BasicTextField(
+                // 所见即所得 + 桌面快捷键（Ctrl+B / I / E / K、Alt+1~3）。
+                // 段落之间留出比手机更大的间距，长文读起来才像「文档」而不是「表单」。
+                MarkdownLiveField(
                     value = content,
                     onValueChange = onContentChange,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 320.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 420.dp),
                     textStyle = MaterialTheme.typography.bodyLarge.copy(
-                        color = scheme.onSurface,
                         fontSize = 16.sp,
-                        lineHeight = 29.sp,
+                        lineHeight = 30.sp,
                         letterSpacing = 0.15.sp
                     ),
-                    cursorBrush = SolidColor(scheme.primary)
+                    onFormat = onFormat
                 )
             }
         }

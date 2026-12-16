@@ -187,6 +187,6 @@ internal fun renderCitations(text: String): String =
  * 顺序很重要：图片在链接前，粗体在斜体前，否则 `![a](b)` 会被当成链接、
  * `**x**` 会被当成两段斜体。
  */
-private val INLINE_PATTERN = Regex(
+internal val INLINE_PATTERN = Regex(
     """\*\*(.+?)\*\*|`([^`]+)`|!\[([^\]]*)]\(([^)]*)\)|\[([^\]]*)]\(([^)]*)\)|\*([^*\n]+)\*|_([^_\n]+)_"""
 )
