@@ -8,6 +8,7 @@
 > **托盘 / 关闭语义 / 单实例 / 文件关联 / 窗口几何 / 拖拽 / 状态栏**一律以本文为准，那边只放一句交叉引用。
 > **实现约束**：只用 JDK 21 与 Compose Multiplatform 1.12.2 的**公开 API**；桌面专有代码全部在 `desktopMain`，
 > `commonMain` 只增加了草稿通道（`ShellBridge.kt`）、编辑器可选参数与状态栏、卡片右键菜单、`isDesktopPlatform` 这几个「界面参数」，保证 Android / iOS / 鸿蒙构建不受影响。
+> **2026-12-15 更新**：窗口改为 `WindowDecoration.Undecorated()` + 自绘顶栏 `PlumeTitleBar`，AWT `MenuBar` 已删除；菜单、窗口三钮、拖拽移窗、双击最大化都由应用接管（见 D34）。下文凡写「菜单栏 / 原生菜单」处，菜单项与动作仍成立，只是承载从 AWT 换成了自绘顶栏；托盘、单实例、关联、几何等结论不变。
 > **与文档约定的对应**：目标见 §2，用户可见行为见 §3，代码设计（文件与类型）见 §4.1 与 §6，数据流见 §4.2–4.5 的四张图，
 > 边界与未实现见 §10（含「已知限制」），验证方式见 §9；§5（决策）、§7（阶段状态）、§8（风险）是本篇额外要求的内容。
 
@@ -63,7 +64,7 @@
 - 自动更新、Windows 通知（Toast / 气泡，托盘「已隐藏到托盘」提示是一次性气泡，属系统托盘 API，不是 Toast）、任务栏徽标（badge）。
 - 多窗口 / 标签页式窗口。
 - `.md` 文件**双向同步**（改文件回写磁盘、改笔记写文件）；本期只做「导入为草稿」。
-- 深色标题栏、Mica / Acrylic、窗口圆角等需要 JNA / 未公开 API 的视觉增强。
+- Mica / Acrylic、窗口圆角等需要 JNA / 未公开 API 的视觉增强（标题栏外观 2026-12-15 起改由 Compose 自绘，见 D34）。
 - 账号、云同步、遥测。
 
 ---
@@ -93,7 +94,7 @@
 
 ### 3.3 菜单与快捷键总表
 
-菜单栏四组，每一项都显示加速键；菜单、快捷键、托盘三处走同一条路径。
+顶栏菜单四组（2026-12-15 前是 AWT `MenuBar`，之后是自绘 `PlumeTitleBar` 的下拉面板），每一项都显示加速键；菜单、快捷键、托盘三处走同一条路径。
 
 | 组 | 菜单项 | 快捷键 | 动作 |
 | --- | --- | --- | --- |
@@ -108,7 +109,7 @@
 | 视图 | 百科 | `Ctrl+2` | `AppCommand.OpenWiki` |
 | 帮助 | 数据存放在哪里 | `Ctrl+Shift+D` | 同「打开数据目录」（帮助里给同一入口，方便找不到数据的人） |
 
-窗口级兜底（`Window(onKeyEvent)`，在子组件之后收到事件，防文本框吃掉按键）：`Esc`、`Alt+←`、`Ctrl+1`、`Ctrl+2`、`Ctrl+,`。
+窗口级 `handleWindowKeyEvent`（`Window(onKeyEvent)`，在子组件之后收到事件，防文本框吃掉按键；自绘顶栏后它同时承担 `Ctrl+N/S/F/Q/1/2/,/Shift+D` 的主入口）：`Esc`、`Alt+←`、`Ctrl+1`、`Ctrl+2`、`Ctrl+,`。
 **没有** `Ctrl+O`（打开文件对话框）与 `F1`：设计阶段列入候选，实现时未做，见 §10。
 
 托盘菜单五项没有快捷键；「新建笔记 / 打开百科」在显示窗口后投递对应的 `AppCommand`。
@@ -150,7 +151,7 @@
 | 编码回退 | `native.encoding` → `defaultCharset`（非 UTF-8 时）→ `GB18030`；JEP 400 使 JDK 18+ 的 `defaultCharset` 恒为 UTF-8，不能直接当 ANSI 代码页 | D20 |
 | 注册表 | `reg.exe add/delete/query/export`（`ProcessBuilder`），不写 `UserChoice` | D15/D16 |
 | **明确不用** | Mica / Acrylic、`DwmSetWindowAttribute`、任务栏 badge、Toast 通知、AppUserModelID 注册 | D21（`desktopMain` 与 `commonMain` 中 grep 为空） |
-| 深色标题栏 | 不做（系统决定） | 非目标 |
+| 标题栏外观 | 2026-12-15 前不做（系统决定）；之后由自绘 `PlumeTitleBar` 接管，深浅主题共用墨色顶栏 | D34 |
 
 **AWT `FileDialog` 的已知行为**（现有「插入图片」走原生对话框时适用；本期**没有新增**文件打开对话框，`Ctrl+O` 未实现）：
 
@@ -191,7 +192,8 @@
 | `DesktopShellContainer` | `data/DesktopAppContainer.kt` | 把 `AppContainer` 包成可 `close()` 的容器，供 `quitApp()` 关库 | `createDesktopShellContainer()` |
 
 `main.kt` 现在只做装配：`main(args)` → `DesktopArgs.parse` → `startupDrafts` → `acquireSingleInstance` → `createDesktopShellContainer()` →
-`application { DesktopShell(...) ; Window(...) ; MenuBar(...) ; CloseRequestDialog(...) ; App(...) }` + shutdown hook。
+`application { DesktopShell(...) ; Window(decoration = WindowDecoration.Undecorated(), ...) { Column { PlumeTitleBar(...) ; Box(weight 1f) { App(...) ; CloseRequestDialog(...) } } } }` + shutdown hook。
+顶栏的菜单定义在 `buildChromeMenus(bus, openNewWindow, shell)`，下拉面板由 `PlumeTitleBar.kt` 绘制。
 
 ### 4.2 启动流程
 
@@ -209,7 +211,7 @@ flowchart TD
     C -- "Primary" --> G["绑定 127.0.0.1:0，写 instance.json（v/port/token/pid/startedAt/session/appVersion）"]
     G --> H["createDesktopShellContainer()：打开 plume.db"]
     H --> I["DesktopShell.installTray()：成功则托盘可用，失败降级"]
-    I --> J["Window：restoreGeometry → Compose App + MenuBar"]
+    I --> J["Window（Undecorated）：restoreGeometry → PlumeTitleBar + Compose App"]
     J --> K["attachWindow：监听移动/缩放记 lastNormalBounds；挂 DropTarget；处理积压请求"]
     J --> M["shutdown hook → cleanupForShutdown()（幂等兜底）"]
 ```
@@ -517,7 +519,7 @@ fileAssociation(
 **D23 最小尺寸与菜单字号：选「最小尺寸按当前屏 scale 换算成像素并随 DPI 变化重设」，否「写死 380×560 px」。**
 因为 150% 下 380 px 只有 253 dp，窗口内容会挤爆。*实现*：`WindowGeometry.minSizeFor(scale)` = `380×560 × max(scale, 0.5)`，
 启动时按 `graphicsConfiguration.defaultTransform.scaleX` 设置 `window.minimumSize`，并监听 `componentMoved/Resized` 在跨屏时重算（100% → 380×560，125% → 475×700，150% → 570×840 像素）。
-菜单字号**不手动设置**：AWT 菜单栏跟随系统 DPI。
+顶栏与下拉菜单字号固定 12.5sp、行高 32dp、顶栏 40dp，随 Compose 密度自动缩放。
 
 **D24 Win10 22H2 走查清单**
 
@@ -530,7 +532,7 @@ fileAssociation(
 | Compose 渲染 | D3D11，必要时软件回退 | 本机默认路径可用 |
 | `isSystemInDarkTheme()` | 读 `AppsUseLightTheme` | 既有行为不变 |
 | jpackage MSI | per-user 安装到 `%LOCALAPPDATA%`，免 UAC；卸载**不删** `%APPDATA%\ASD\Plume` | 本机无 WiX，未构建 |
-| 标题栏深色 | 不支持 | 非目标 |
+| 标题栏 | 自绘 `PlumeTitleBar`（墨色 `#171614`，深浅主题同一条）；不做 Mica / Acrylic | D34 |
 
 **DPI 实测覆盖度**：本机显示为 100% 与 125%，**150% 未实测**；缩放（125%）下窗口与最小尺寸的表现见截图 `docs/screenshots/windows-shell-dpi-125.png`。
 
@@ -552,7 +554,7 @@ fileAssociation(
 **D28 状态栏：选「所有平台统一加一条单行状态栏」，否「只在桌面端显示」。**
 因为多一个 `expect/actual` 就多一处构建风险。*实现*：`NoteEditorScreen` 底部 `EditorFooter(charCount, updatedLabel, sourceLabel)`：字数（按 Unicode code point，代理对算 1）· 保存状态 ·「来自 <文件名>」（长路径中间省略）。
 
-面板宽度可拖拽：三栏之间的分隔线是 7dp 命中区，悬停变主色，拖完立即记住（`pane.sidebar/list/inspector`，见 D31 与 §6.1）；`Ctrl+I` 开关右侧信息栏。
+面板宽度可拖拽：三栏之间是 1dp 发丝线 + 两侧各 5dp 命中区（共 10dp），悬停 / 拖动浮出 3×56dp 圆角竖条，拖完立即记住（`pane.sidebar/list/inspector`，见 D31 与 §6.1）；`Ctrl+I` 开关右侧信息栏。
 
 **D29 空状态：选「在现有空状态副文案里补一句引导」，否「新建一套桌面专属引导页」。** 复用 `EmptyState`，成本最低，移动端看到也无害。
 
@@ -561,7 +563,7 @@ fileAssociation(
 
 **D31 面板宽度可拖拽且记忆：选「三个手柄 + `java.util.prefs` 存 dp」，否「固定宽度」或「存像素」。**
 理由：桌面用户会在 27" 与 13" 之间切换，固定 228/344/272 总有一边不顺手；存 dp 才能在不同 DPI 下保持视觉比例。区间 `sidebar 180–320`、`list 280–560`、`inspector 220–420`，`clamped()` 兜住越界与 `NaN`。
-*实现*：`DesktopPaneWidths.kt`（expect + 四个 actual：桌面读写 prefs，Android/iOS/鸿蒙空实现）、`DesktopWorkspace.kt` 的 `ResizeHandle`（视觉 1dp 线、命中区 7dp、悬停变主色、只在 `onDragEnd` flush 一次）。
+*实现*：`DesktopPaneWidths.kt`（expect + 四个 actual：桌面读写 prefs，Android/iOS/鸿蒙空实现）、`DesktopWorkspace.kt` 的 `ResizeHandle(backdrop, line?, ...)`（视觉 1dp 发丝线、命中区 10dp、悬停 / 拖出 3×56dp 圆角竖条、只在 `onDragEnd` flush 一次；2026-12-15 v4 前是浮纸之间的透明 9dp 纸缝）。
 *教训*：`pointerInput(density)` 的手势块在重组时**不会重建**，块里直接捕获 `onDelta`/`onDragEnd` 会一直读到首次组合时的宽度，表现为「拖不动、不累积」；回调必须经 `rememberUpdatedState` 转发。
 
 **D32 多标签页：选「详情区顶部一条可滚动标签条」，否「每个笔记一个窗口」或「列表直接切换不留痕」。**
@@ -571,9 +573,15 @@ fileAssociation(
 
 **D33 多窗口：选「主窗口 + 若干附加窗口，每个窗口一条命令总线」，否「进程级单总线」或「每窗口一条菜单栏」。**
 
-*实现*：`main.kt` 的 `DesktopWindowSession(id, bus, primary)` 列表用 `remember { mutableStateOf(listOf(primary)) }` 持有（**必须用稳定的状态持有对象**：早期写成 `var sessions by remember { mutableStateOf(...) }`，菜单/effect 里捕获的是旧 delegate，写进去的窗口会在下一次组合被丢掉）；每个窗口 `Window(onKeyEvent = { handleWindowKeyEvent(it, session.bus) })`，`App(commands = session.bus.commands, handleExternalDrafts = session.primary)`；原生 `MenuBar` 只挂主窗口，附加窗口关闭即销毁。
-*取舍*：进程级单总线会让一次 `Ctrl+N` 在每个窗口各开一份草稿；每窗口一条菜单栏又要额外做「只发给焦点窗口」的分发，而附加窗口的键盘已由 `onKeyEvent` 覆盖，菜单只在主窗口反而更简单。
+*实现*：`main.kt` 的 `DesktopWindowSession(id, bus, primary)` 列表用 `remember { mutableStateOf(listOf(primary)) }` 持有（**必须用稳定的状态持有对象**：早期写成 `var sessions by remember { mutableStateOf(...) }`，菜单/effect 里捕获的是旧 delegate，写进去的窗口会在下一次组合被丢掉）；每个窗口 `Window(decoration = WindowDecoration.Undecorated(), onKeyEvent = { handleWindowKeyEvent(it, session.bus) })`，`Column { PlumeTitleBar(...) ; Box(weight 1f) { App(commands = session.bus.commands, handleExternalDrafts = session.primary) ; CloseRequestDialog(...) } }`；附加窗口关闭即销毁。
+*取舍*：进程级单总线会让一次 `Ctrl+N` 在每个窗口各开一份草稿；每窗口各渲染一条自己的自绘顶栏后，菜单命令天然按窗口分发（2026-12-15 前原生 `MenuBar` 只挂主窗口，附加窗口靠键盘兜底）。
 *代价*：多窗口共享同一个 `AppContainer`（同一条 SQLite 连接），`DesktopShell` 只跟踪主窗口的几何与关闭三态；附加窗口的位置不持久化。
+
+**D34 自绘窗口顶栏（2026-12-15，v4）：选「`WindowDecoration.Undecorated()` + Compose 顶栏 `PlumeTitleBar`」，否「继续用 AWT 标题栏 / `MenuBar`」。**
+理由：系统浅蓝标题栏与 AWT 菜单条既不能换色，也与新视觉（墨栏 + 暖纸）割裂；自绘后应用三块台面从窗口顶部开始就是自己的。顶栏 40dp、墨色 `ChromeColors.background = #171614`，与侧栏墨色 `InkRail` 成一套。
+*实现*：`desktopMain/ui/PlumeTitleBar.kt`（`PlumeTitleBar` / `ChromeMenu` / `ChromeMenuItem` / `ChromeColors` / `TitleBarHeight` / `Modifier.chromeDrag`）；`main.kt` 的 `buildChromeMenus` 定义 文件 / 编辑 / 视图 / 帮助 四组（文件：新建笔记、保存、新窗口、设置、打开数据目录、退出；编辑：搜索、返回；视图：笔记、信息栏、百科；帮助：数据存放在哪里），下拉用 Material3 `DropdownMenu` + `scheme.surface`。
+*代价（已知边界，未做交互验证）*：系统右键菜单（还原 / 移动 / 大小 / 关闭）、Aero Snap 与 Win+方向键、任务栏跳转列表 / 缩略图按钮不再可用；移窗靠 `chromeDrag` 手动改窗口位置（最大化时起拖先还原为浮动再跟随鼠标）；双击标题栏切换最大化 / 还原；四边缩放不再有系统命中区（本轮未补自绘缩放边）；窗口级快捷键改由 `handleWindowKeyEvent` 主责。`PlumeTitleBar` 最外层必须先 `Box(height(40.dp))` 再包 `PlumeTheme`，否则 `PlumeTheme` 内 `fillMaxSize` 的 Surface 会吃掉整个窗口高度。
+*为什么没保留原生标题栏*：用户明确反馈「文件、菜单、视图、帮助那一栏以及抬头的标题栏那里感觉有点丑，重新画一下」。
 
 
 ---
@@ -749,7 +757,7 @@ WIX_PATH="<任一已存在目录>" ./gradlew :composeApp:createDistributable -Pc
    应用**不会也不能**写它（D16）。若该值已指向 Typora、VS Code 等第三方（本机实测 `UserChoiceLatest` 指向 `Typora.md`），双击会沿用用户已有的选择；
    本功能的「双击 → 草稿」需用 `Plume.exe --open "C:\a.md"`、命令行传参，或在**尚无 UserChoice** 的 Win10 场景验证。
    羽记只保证出现在「打开方式」列表里（#4 / #6 键）；用户要设为默认，需在「打开方式」里勾选「始终使用……」（等于系统自己写 UserChoice）。
-2. **两处「点退出」无法自动化验证**：① 托盘右键菜单 →「退出」；② 关闭对话框 →「退出」。AWT 原生托盘菜单与窗口菜单栏不吃合成事件（`TrackPopupMenuEx` / `PostMessage` 驱动不了），
+2. **两处「点退出」无法自动化验证**：① 托盘右键菜单 →「退出」；② 关闭对话框 →「退出」。AWT 原生托盘菜单不吃合成事件（`TrackPopupMenuEx` / `PostMessage` 驱动不了；顶栏菜单 2026-12-15 起改为 Compose `DropdownMenu`，不再是 AWT 菜单），
    托盘图标也不在 UI Automation 树里，自动化只能拍到图标本身。这两条请人工点一次；替代证据分三层：
    ① `TrayController.kt` 里「退出」菜单项的 `ActionListener` 直接调 `Actions.quit()` → `DesktopShell.quitApp()`，与菜单「退出」/`Ctrl+Q` 是同一入口；
    ② `quitApp()` 的清理顺序与幂等性由 `DesktopShellTest` 覆盖；
@@ -774,8 +782,8 @@ WIX_PATH="<任一已存在目录>" ./gradlew :composeApp:createDistributable -Pc
 
 - **`.md` 不是文档本体**：编辑的是导入副本，原文件不会被回写；双向绑定留待后续特性。
 - **百科页始终只读**：`.md` 不会路由到 `WikiPageScreen`。
-- **不做**：macOS / Linux 托盘、自动更新、Windows 通知、多窗口、深色标题栏、文件系统监视。
-- **已知不完美**：Explorer 重启后托盘图标可能需要重新打开应用才恢复；AWT 菜单栏字体不随 Compose 主题变化；`assoc-backup\` 目录不会自动清理。
+- **不做**：macOS / Linux 托盘、自动更新、Windows 通知、文件系统监视（多窗口已于 2026-12-15 实现；标题栏改为自绘，见 D34）。
+- **已知不完美**：Explorer 重启后托盘图标可能需要重新打开应用才恢复；`assoc-backup\` 目录不会自动清理；自绘顶栏后失去系统右键菜单 / Aero Snap / 四边缩放命中区（D34）。
 
 ---
 
@@ -813,6 +821,10 @@ WIX_PATH="<任一已存在目录>" ./gradlew :composeApp:createDistributable -Pc
 | D28 | 状态栏 | 全平台统一 | 仅桌面 | ✅ |
 | D29 | 空状态 | 补一句文案 | 桌面专属引导页 | ⚠️ 未做 |
 | D30 | 设置注入 | 可空 `DesktopShellSettings` | 往 `AppSettings` 堆字段 | ⚠️ 未做 |
+| D31 | 面板宽度 | 拖拽 + prefs 存 dp | 固定宽 / 存像素 | ✅ |
+| D32 | 多标签页 | 详情区顶部可滚动页签 | 每笔记一窗口 / 不留痕 | ✅ |
+| D33 | 多窗口 | 主窗口 + 附加窗口，各一条命令总线 | 进程级单总线 | ✅ |
+| D34 | 窗口顶栏 | Compose 自绘 `PlumeTitleBar`（Undecorated） | AWT 标题栏 + `MenuBar` | ✅ 截图验证；菜单下拉 / 拖拽 / 缩放未交互验证 |
 
 ## 附录 B · 参考资料
 

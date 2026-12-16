@@ -117,19 +117,20 @@
 | `planeDark` | `#2B309E` | 头图 / 品牌卡渐变起点；深色主题的 `primaryContainer` |
 | `planeMain` | `#434CD6` | 浅色主题主色（按钮、选中、链接、图标）；iOS 强调色 |
 | `planeLight` | `#7C89FF` | 高亮与渐变收尾；深色主题主色 |
-| `bgTop` | `#E9F0FF` | 浅色主题 `surfaceContainerHigh`（胶囊、徽章底） |
-| `bgBottom` | `#CEE0FF` | 浅色主题 `surfaceContainerHighest` 的来源（取亮一档 `#DDE5FF`） |
-| `paper` | `#FFFFFF` | 卡片与输入框的面 |
+| `bgTop` | `#E9F0FF` | 图标底纸色；用于头图柔光 / 品牌渐变（2026-12-16 前也曾是浅色主题容器色，v4 起不再用于界面台面） |
+| `bgBottom` | `#CEE0FF` | 图标底纸色渐变收尾；头图同源（不再用于界面容器） |
+| `paper` | `#FFFFFF` | 图标页纸；界面 v4 纸面为暖白 `#FFFEFB` |
 
 派生规则：
 
-- **浅色**：底纸 `#F4F7FF`（bgTop 再提亮一档），`surfaceVariant` `#E9EEFF`，容器色阶 `#F8FAFF / #F1F5FF / #E9F0FF / #DDE5FF`（High = bgTop），描边 `#D6DEF6`，文字 `#141829` / `#56607F`。
-- **深色**：带靛味的深空蓝 `#090C18` 起，容器 `#0D1120 / #141930 / #1B2140 / #252C52`，主色换成 `planeLight`。
+- **浅色（2026-12-16 v4 起：暖纸）**：台面不再用图标底纸的浅蓝做整屏底色，改为暖纸中性色阶：画布 `#EFEAE1`、纸面 `#FFFEFB`、容器 `#F7F3EB / #F2EEE6 / #EAE4D8 / #E3DCD0`、描边 `#E3DCCF`，文字 `#1D1B17` / `#6B6457`；桌面侧栏与自绘顶栏是独立的墨色（`#1E1C19` / `#171614`）。图标蓝 `#434CD6` 只留给主按钮、链接、焦点、选中指示与品牌标。
+- **深色（墨棕）**：底 `#121110`，纸面 `#1D1B18`，容器 `#161513 / #211F1B / #282520 / #322E27`，主色 `#A9B1FF`，文字 `#EEE9DF` / `#A9A193`。
+- 图标与外链配图仍用原浅蓝系统；界面内不再以「底纸浅蓝」作为大面积底色。
 - **辅色与强调色不再用青绿 / 赭**：secondary 取长春花加深（`#5A64DD`）、tertiary 取底纸色相的饱和蓝（`#2563EB`），都仍在图标的蓝色家族里。
 - **唯一例外**：体检「提醒」的琥珀（浅 `#B4611E` / 深 `#F3B27A`），作为状态色放在 `PlumePalette.warn`，不占 colorScheme 的 tertiary。
 - **头图纹样**：右上柔光、两道斜向柔光带、右下三道速度虚线，对应图标背景光带与纸飞机尾迹。
 
-改图标配色时同步改 `Theme.kt` 的 `Brand`；两处不一致时以图标为准。完整令牌与组件说明见 [ui-design-system.md](../features/ui-design-system.md)。
+改图标配色时同步改 `Theme.kt` 的 `Brand`；两处不一致时以图标为准。界面色阶的演变（蓝染 → 暖纸）见 [ui-polish.md](../features/ui-polish.md)。完整令牌与组件说明见 [ui-design-system.md](../features/ui-design-system.md)。
 
 ## 六、待办
 
