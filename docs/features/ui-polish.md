@@ -17,7 +17,7 @@
 | 单一来源 | 品牌五色只在 `Theme.kt` 的 `Brand` 定义；组件里禁止再写十六进制蓝色，只能取 `MaterialTheme.colorScheme` 或 `LocalPlumePalette` |
 | 浅色色阶 | 桌面 v4 起改为**暖纸**（全局生效）：画布 `#EFEAE1`，纸面 `#FFFEFB`，容器 `#F7F3EB → #F2EEE6 → #EAE4D8 → #E3DCD0`，描边 `#E3DCCF`，文字 `#1D1B17` / `#6B6457`；品牌靛蓝 `#434CD6` 只用于主按钮、链接、焦点、选中指示 |
 | 深色色阶 | **墨棕**：底 `#121110`，纸面 `#1D1B18`，容器 `#161513 → #211F1B → #282520 → #322E27`，文字 `#EEE9DF` / `#A9A193`，主色 `#A9B1FF` |
-| 容器色阶与图标 | 头图、品牌标仍用图标五色与靛蓝渐变；`surfaceContainer*` 不再等于图标底纸蓝，改由暖纸 / 墨棕中性色阶承担（胶囊、徽章、未选中 chip 的底色随容器阶）。桌面另有独立配色：墨栏 `InkRail #1E1C19`（深色 `#141311`）、顶栏 `ChromeColors #171614`、索引纸 `#F7F3EB`（深色 `surfaceContainerLow`） |
+| 容器色阶与图标 | 头图、品牌标仍用图标五色与靛蓝渐变；`surfaceContainer*` 不再等于图标底纸蓝，改由暖纸 / 墨棕中性色阶承担（胶囊、徽章、未选中 chip 的底色随容器阶）。桌面侧栏与自绘顶栏自 v5 起取画布同色（`SideRail` / `ChromePalette`，浅色 `#EFEAE1`；深色主题 `#141311` / `#171614`），索引纸 `#F7F3EB`（深色 `surfaceContainerLow`） |
 | 状态色 | 琥珀只用于体检的「提醒」，错误红只用于错误；二者不参与按钮、选中与导航 |
 | 品牌时刻 | 头图、品牌卡固定用靛蓝渐变，浅深主题下相同，文字固定白色 |
 | 对比度 | 正文对底 ≥ 4.5:1，主色白字约 6.5:1；新增颜色必须自查对比度 |
@@ -26,6 +26,7 @@
 
 - 2026-12-16 初（图标色阶）：浅色画布 `#F4F7FF`、容器 `#F8FAFF → #F1F5FF → #E9F0FF → #DDE5FF`、描边 `#D6DEF6`、文字 `#141829` / `#56607F`；深色画布 `#090C18`、纸面 `#0D1120`、容器 `#141930 → #1B2140 → #252C52`、文字 `#E6E9F8` / `#A9B2D3`——用户反馈「颜色不太好看、整屏发蓝」，当天下午即被 v4 取代。
 - 2026-12-16 v4「墨栏纸面」：整屏由蓝染改为暖纸 / 墨棕中性色阶（数值见上表），靛蓝收回到交互与品牌时刻；桌面加墨色侧栏与自绘墨色顶栏。`Theme.kt` 的浅 / 深色 `ColorScheme` 已按此更新。
+- 2026-12-17 v5「统一暖色」：按用户「界面上统一色」的反馈，桌面侧栏与自绘顶栏也并入暖纸色阶——浅色侧栏 / 顶栏 = 画布 `#EFEAE1`，白卡选中 + 主色短竖线代替墨底浅靛字；深色主题保留暗色阶（侧栏 `#141311`、顶栏 `#171614`）。`InkRail` 改为 `SideRail`（`@Composable` getter）、`ChromeColors` 改为 `ChromePalette` + `chromePalette()` 随主题取值。
 
 ## 二、动效令牌
 
@@ -129,7 +130,7 @@
 - **不持久化**：`AppSettings` 整体仍是内存态（主题与动态偏好都是），重启回到默认；持久化属于既有计划（见 [settings-theme.md](settings-theme.md)）。
 - **百科详情阅读页的子组件**：`WikiPageScreen` 内的相关页面 / 被引用列表沿用 `LinkRow`，已获得按压缩放；但 `WikiPageScreen`、`WikiLintScreen` 的卡片本身未包 `animateItem()`（它们是静态内容，没有筛选重排）。
 - **`WikiOrbitScreen` 的 3D 画布**没有动效改动。
-- **截图**：桌面四张（`desktop-workspace-notes.png` / `desktop-workspace-wiki.png` / `desktop-workspace-wiki-page.png` / `desktop-workspace-settings.png`）+ 一张深色（`desktop-workspace-dark.png`，深色笔记编辑态）于 2026-12-16 v4 完成后按最终样式重拍（1440×900，含墨栏、暖纸台面、自绘顶栏与设置页「减少动态效果」分段）；手机 / 鸿蒙截图与 README 画廊仍是旧配色，待重拍。
+- **截图**：桌面四张（`desktop-workspace-notes.png` / `desktop-workspace-wiki.png` / `desktop-workspace-wiki-page.png` / `desktop-workspace-settings.png`）+ 一张深色（`desktop-workspace-dark.png`，深色笔记编辑态）于 2026-12-17 v5 完成后按最终样式重拍（1440×900，含暖沙侧栏 / 顶栏、暖纸台面、白卡选中与设置页「减少动态效果」分段）；手机 / 鸿蒙截图与 README 画廊仍是旧配色，待重拍。
 - **验证状态（2026-12-16 v4）**：`:composeApp:compileKotlinDesktop` / `:composeApp:compileAndroidMain` BUILD SUCCESSFUL；`:composeApp:desktopTest` **31 suites / 216 tests / 0 failures**；`:composeApp:createDistributable -x downloadWix` BUILD SUCCESSFUL。解锁桌面后对打包产物做了真实点击走查：设置 → 深色 → 笔记（深色）→ 设置 → 浅色 → 笔记，浅 / 深色各屏截图正常；`onCloseRequest` 重定向与自绘顶栏的鼠标移窗 / 下拉菜单未做自动化点击验证。HarmonyOS 与 iOS 本轮未重编译。
 - **验证状态（2026-12-17 修正）**：自绘顶栏拖动移窗抖动已修（`chromeDrag` 改用屏幕绝对指针锚点，不再累加 `dragAmount`）。`:composeApp:compileKotlinDesktop`、`:composeApp:createDistributable -x downloadWix` BUILD SUCCESSFUL；打包产物用 Win32 合成鼠标事件回归：水平 200px / 20 步窗口左缘每步 +10px、无回退；斜拖线性；双击顶栏最大化 / 还原、还原后续拖 1:1 正常。顶栏下拉菜单、窗口三钮、边缘缩放仍未验。
 
@@ -161,6 +162,6 @@ cd harmony && ./gradlew.bat :shared:compileKotlinOhosArm64
 4. 笔记 → 编辑页向右推入，返回从左侧回来。
 5. 设置 → 主题：滑块滑动；「减少动态效果」设为「开启」后：转场直接切换、头图静止、卡片按下不再缩放、主题滑块直接落位。
 6. 编辑 ⇄ 预览：淡入 + 轻微放大，无闪白。
-7. 浅色 / 深色切换：浅色是暖纸（画布 `#EFEAE1`、纸面 `#FFFEFB`），深色是墨棕（底 `#121110`、纸面 `#1D1B18`、主色 `#A9B1FF`），卡片与画布层级仍清晰；桌面墨栏 / 顶栏在两种主题下保持同一墨色（`#1E1C19` / `#171614`），深色时墨栏再沉一档。
+7. 浅色 / 深色切换：浅色是暖纸（画布 `#EFEAE1`、纸面 `#FFFEFB`），深色是墨棕（底 `#121110`、纸面 `#1D1B18`、主色 `#A9B1FF`），卡片与画布层级仍清晰；桌面侧栏 / 顶栏随主题：浅色 = 画布 `#EFEAE1`，深色 = `#141311` / `#171614`。
 8. 桌面：百科切文档淡入淡出；笔记编辑器切文档无闪动、未保存内容不丢。
 9. Android：系统「移除动画」后默认即进入减少动态状态。

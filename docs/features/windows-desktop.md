@@ -16,7 +16,7 @@
 
 | 场景 | 行为 |
 | --- | --- |
-| 启动 | 自绘顶栏 `PlumeTitleBar`（40dp 墨色：`羽记` 品牌 + 文件 / 编辑 / 视图 / 帮助 + 最小化 / 最大化 / 关闭，2026-12-15 起替换原生标题栏与 `MenuBar`）；系统窗口标题仍为 `羽记 · 本地优先的个人知识库`，供任务栏 / Alt+Tab 使用；首次 480×820 居中，之后恢复上次位置 / 尺寸 / 最大化（几何细节见 shell 文档 §6） |
+| 启动 | 自绘顶栏 `PlumeTitleBar`（40dp，`ChromePalette` 跟随主题：浅色暖沙 `#EFEAE1`、深色 `#171614`；`羽记` 品牌 + 文件 / 编辑 / 视图 / 帮助 + 最小化 / 最大化 / 关闭，2026-12-15 起替换原生标题栏与 `MenuBar`）；系统窗口标题仍为 `羽记 · 本地优先的个人知识库`，供任务栏 / Alt+Tab 使用；首次 480×820 居中，之后恢复上次位置 / 尺寸 / 最大化（几何细节见 shell 文档 §6） |
 | 顶栏菜单 | 与顶栏同源（`buildChromeMenus`）：文件（新建笔记 / 保存 / 新窗口 / 设置 / 打开数据目录 / 退出）、编辑（搜索 / 返回上一页）、视图（笔记 / 信息栏 / 百科）、帮助（数据存放在哪里）；快捷键总表见 shell 文档 §3.3 |
 | 快捷键 | `Ctrl+N` 新建、`Ctrl+S` 保存（桌面端保存后停留）、`Ctrl+F` 聚焦搜索、`Ctrl+1/2` 切笔记 / 百科、`Ctrl+,` 设置、`Ctrl+Q` 退出、`Ctrl+Shift+D` 打开数据目录、`Alt+←` / `Esc` 返回 |
 | 数据位置 | `%APPDATA%\ASD\Plume\plume.db`（图片在同目录 `images\`）；老版本 `~/.plume` 首次启动自动搬过去 |
@@ -34,7 +34,7 @@
 | `composeApp/src/commonMain/kotlin/com/asd/plume/ui/note/NoteEditorScreen.kt` | 收到 `Save` 时走与右上角「保存」**同一个** `save()`；标题为空（`canSave=false`）不保存；可选参数 `draftTitle/draftBody/draftSource` 用于导入草稿；底部单行状态栏（字数 · 保存状态 · 来源）；桌面端保存后停留（移动端仍返回列表） |
 | `composeApp/src/commonMain/kotlin/com/asd/plume/ui/notes/NotesListScreen.kt` | 持有 `FocusRequester`，收到 `Search` 时把焦点送进搜索框；卡片右键菜单（打开 / 复制标题 / 删除…）与删除二次确认 |
 | `composeApp/src/desktopMain/kotlin/com/asd/plume/main.kt` | 入口：解析命令行（`DesktopArgs`）→ 单实例（`SingleInstance`）→ 建容器与 `DesktopShell` → `WindowDecoration.Undecorated()` + `Column { PlumeTitleBar; Box(weight 1f) { App; CloseRequestDialog } }` / `handleWindowKeyEvent` 兜底快捷键 / 最小尺寸随 DPI / `DropTarget`；`runCliCommand` 处理 `--status` 等 |
-| `composeApp/src/desktopMain/kotlin/com/asd/plume/ui/PlumeTitleBar.kt` | 自绘顶栏与下拉菜单：`PlumeTitleBar`、`ChromeMenu` / `ChromeMenuItem`、`ChromeColors`、`TitleBarHeight = 40.dp`、`Modifier.chromeDrag`（拖拽移窗 / 双击最大化） |
+| `composeApp/src/desktopMain/kotlin/com/asd/plume/ui/PlumeTitleBar.kt` | 自绘顶栏与下拉菜单：`PlumeTitleBar`、`ChromeMenu` / `ChromeMenuItem`、`ChromePalette` / `chromePalette()` / `LocalChromePalette`、`TitleBarHeight = 40.dp`、`Modifier.chromeDrag`（拖拽移窗 / 双击最大化） |
 | `composeApp/src/desktopMain/kotlin/com/asd/plume/platform/DesktopPaths.kt` | 三平台数据目录推导（纯函数 `dataDirPath`）+ 老目录迁移 `migrateLegacy` |
 | `composeApp/src/desktopMain/kotlin/com/asd/plume/platform/DesktopShareService.kt` | 分享 = 写系统剪贴板 |
 | `composeApp/src/desktopMain/kotlin/com/asd/plume/data/DesktopAppContainer.kt` | 用 `DesktopPaths.databaseFile()` 建 JDBC 驱动，先迁移后建表 |

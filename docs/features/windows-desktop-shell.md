@@ -151,7 +151,7 @@
 | 编码回退 | `native.encoding` → `defaultCharset`（非 UTF-8 时）→ `GB18030`；JEP 400 使 JDK 18+ 的 `defaultCharset` 恒为 UTF-8，不能直接当 ANSI 代码页 | D20 |
 | 注册表 | `reg.exe add/delete/query/export`（`ProcessBuilder`），不写 `UserChoice` | D15/D16 |
 | **明确不用** | Mica / Acrylic、`DwmSetWindowAttribute`、任务栏 badge、Toast 通知、AppUserModelID 注册 | D21（`desktopMain` 与 `commonMain` 中 grep 为空） |
-| 标题栏外观 | 2026-12-15 前不做（系统决定）；之后由自绘 `PlumeTitleBar` 接管，深浅主题共用墨色顶栏 | D34 |
+| 标题栏外观 | 2026-12-15 前不做（系统决定）；之后由自绘 `PlumeTitleBar` 接管；v5 起 `ChromePalette` 跟随主题（浅色暖沙 `#EFEAE1`、深色 `#171614`） | D34 |
 
 **AWT `FileDialog` 的已知行为**（现有「插入图片」走原生对话框时适用；本期**没有新增**文件打开对话框，`Ctrl+O` 未实现）：
 
@@ -532,7 +532,7 @@ fileAssociation(
 | Compose 渲染 | D3D11，必要时软件回退 | 本机默认路径可用 |
 | `isSystemInDarkTheme()` | 读 `AppsUseLightTheme` | 既有行为不变 |
 | jpackage MSI | per-user 安装到 `%LOCALAPPDATA%`，免 UAC；卸载**不删** `%APPDATA%\ASD\Plume` | 本机无 WiX，未构建 |
-| 标题栏 | 自绘 `PlumeTitleBar`（墨色 `#171614`，深浅主题同一条）；不做 Mica / Acrylic | D34 |
+| 标题栏 | 自绘 `PlumeTitleBar`（`ChromePalette` 跟随主题：浅色 `#EFEAE1`、深色 `#171614`）；不做 Mica / Acrylic | D34 |
 
 **DPI 实测覆盖度**：本机显示为 100% 与 125%，**150% 未实测**；缩放（125%）下窗口与最小尺寸的表现见截图 `docs/screenshots/windows-shell-dpi-125.png`。
 
@@ -577,9 +577,9 @@ fileAssociation(
 *取舍*：进程级单总线会让一次 `Ctrl+N` 在每个窗口各开一份草稿；每窗口各渲染一条自己的自绘顶栏后，菜单命令天然按窗口分发（2026-12-15 前原生 `MenuBar` 只挂主窗口，附加窗口靠键盘兜底）。
 *代价*：多窗口共享同一个 `AppContainer`（同一条 SQLite 连接），`DesktopShell` 只跟踪主窗口的几何与关闭三态；附加窗口的位置不持久化。
 
-**D34 自绘窗口顶栏（2026-12-15，v4）：选「`WindowDecoration.Undecorated()` + Compose 顶栏 `PlumeTitleBar`」，否「继续用 AWT 标题栏 / `MenuBar`」。**
-理由：系统浅蓝标题栏与 AWT 菜单条既不能换色，也与新视觉（墨栏 + 暖纸）割裂；自绘后应用三块台面从窗口顶部开始就是自己的。顶栏 40dp、墨色 `ChromeColors.background = #171614`，与侧栏墨色 `InkRail` 成一套。
-*实现*：`desktopMain/ui/PlumeTitleBar.kt`（`PlumeTitleBar` / `ChromeMenu` / `ChromeMenuItem` / `ChromeColors` / `TitleBarHeight` / `Modifier.chromeDrag`）；`main.kt` 的 `buildChromeMenus` 定义 文件 / 编辑 / 视图 / 帮助 四组（文件：新建笔记、保存、新窗口、设置、打开数据目录、退出；编辑：搜索、返回；视图：笔记、信息栏、百科；帮助：数据存放在哪里），下拉用 Material3 `DropdownMenu` + `scheme.surface`。
+**D34 自绘窗口顶栏（2026-12-15，v4；2026-12-17 v5 统一配色）：选「`WindowDecoration.Undecorated()` + Compose 顶栏 `PlumeTitleBar`」，否「继续用 AWT 标题栏 / `MenuBar`」。**
+理由：系统浅蓝标题栏与 AWT 菜单条既不能换色，也与新视觉割裂；自绘后应用台面从窗口顶部开始就是自己的。顶栏 40dp；v4 时是独立墨色 `#171614`，v5 起 `chromePalette()` 让浅色顶栏 = 画布 `#EFEAE1`（`onSurface` 字、`outlineVariant` 发丝线），与浅色侧栏 `SideRail.background` 连成同一块暖色顶边；深色主题仍是 `#171614` 暗色顶边 + `#F0EBE1` 字。
+*实现*：`desktopMain/ui/PlumeTitleBar.kt`（`PlumeTitleBar` / `ChromeMenu` / `ChromeMenuItem` / `ChromePalette` / `chromePalette()` / `LocalChromePalette` / `TitleBarHeight` / `Modifier.chromeDrag`）；`main.kt` 的 `buildChromeMenus` 定义 文件 / 编辑 / 视图 / 帮助 四组（文件：新建笔记、保存、新窗口、设置、打开数据目录、退出；编辑：搜索、返回；视图：笔记、信息栏、百科；帮助：数据存放在哪里），下拉用 Material3 `DropdownMenu` + `scheme.surface`。
 *代价（已知边界，未做交互验证）*：系统右键菜单（还原 / 移动 / 大小 / 关闭）、Aero Snap 与 Win+方向键、任务栏跳转列表 / 缩略图按钮不再可用；移窗靠 `chromeDrag` 手动改窗口位置（最大化时起拖先还原为浮动再跟随鼠标）；双击标题栏切换最大化 / 还原；四边缩放不再有系统命中区（本轮未补自绘缩放边）；窗口级快捷键改由 `handleWindowKeyEvent` 主责。`PlumeTitleBar` 最外层必须先 `Box(height(40.dp))` 再包 `PlumeTheme`，否则 `PlumeTheme` 内 `fillMaxSize` 的 Surface 会吃掉整个窗口高度。
 *为什么没保留原生标题栏*：用户明确反馈「文件、菜单、视图、帮助那一栏以及抬头的标题栏那里感觉有点丑，重新画一下」。
 
