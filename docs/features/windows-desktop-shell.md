@@ -583,6 +583,8 @@ fileAssociation(
 *代价（已知边界，未做交互验证）*：系统右键菜单（还原 / 移动 / 大小 / 关闭）、Aero Snap 与 Win+方向键、任务栏跳转列表 / 缩略图按钮不再可用；移窗靠 `chromeDrag` 手动改窗口位置（最大化时起拖先还原为浮动再跟随鼠标）；双击标题栏切换最大化 / 还原；四边缩放不再有系统命中区（本轮未补自绘缩放边）；窗口级快捷键改由 `handleWindowKeyEvent` 主责。`PlumeTitleBar` 最外层必须先 `Box(height(40.dp))` 再包 `PlumeTheme`，否则 `PlumeTheme` 内 `fillMaxSize` 的 Surface 会吃掉整个窗口高度。
 *为什么没保留原生标题栏*：用户明确反馈「文件、菜单、视图、帮助那一栏以及抬头的标题栏那里感觉有点丑，重新画一下」。
 
+**2026-12-17 修正：拖动顶栏移窗抖动。** 根因：旧 `chromeDrag` 把每帧 `detectDragGestures` 的 `dragAmount` 累加到 `window.location`；窗口跟着指针移动后，指针在窗口内的相对坐标被反向改写，下一帧的增量随之反向，形成「追—超—退」的反馈回路。改法：`onDragStart` 用 `java.awt.MouseInfo.getPointerInfo().location` 记下屏幕绝对指针位置，首帧拖动时记下 `window.location` 作为锚点，此后 `window.location = Point(base.x + pointer.x - from.x, base.y + pointer.y - from.y)` —— 位置只由「按下时窗口位置 + 指针屏幕总位移」决定，与窗口自身位移解耦，不再累加增量；最大化起拖仍先还原为浮动并清空锚点，下一帧再重新取锚点。2026-12-17 用 Win32 鼠标事件合成拖动做回归：从 1360×840 窗口顶栏空白处水平拖 200px（20 步、每步 10px），`GetWindowRect` 逐步读到的窗口左缘为 100→110→…→290（1:1 单调、无回退）；反向斜拖 15 步（-150,+60）窗口左缘 / 顶缘同步线性变化；双击顶栏最大化到 2560×1440、再双击还原回 1360×840，还原后继续拖动仍 1:1 跟手。仍未验证：顶栏下拉菜单、三个窗口钮、四边缩放、分栏手柄。
+
 
 ---
 

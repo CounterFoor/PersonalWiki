@@ -131,6 +131,7 @@
 - **`WikiOrbitScreen` 的 3D 画布**没有动效改动。
 - **截图**：桌面四张（`desktop-workspace-notes.png` / `desktop-workspace-wiki.png` / `desktop-workspace-wiki-page.png` / `desktop-workspace-settings.png`）+ 一张深色（`desktop-workspace-dark.png`，深色笔记编辑态）于 2026-12-16 v4 完成后按最终样式重拍（1440×900，含墨栏、暖纸台面、自绘顶栏与设置页「减少动态效果」分段）；手机 / 鸿蒙截图与 README 画廊仍是旧配色，待重拍。
 - **验证状态（2026-12-16 v4）**：`:composeApp:compileKotlinDesktop` / `:composeApp:compileAndroidMain` BUILD SUCCESSFUL；`:composeApp:desktopTest` **31 suites / 216 tests / 0 failures**；`:composeApp:createDistributable -x downloadWix` BUILD SUCCESSFUL。解锁桌面后对打包产物做了真实点击走查：设置 → 深色 → 笔记（深色）→ 设置 → 浅色 → 笔记，浅 / 深色各屏截图正常；`onCloseRequest` 重定向与自绘顶栏的鼠标移窗 / 下拉菜单未做自动化点击验证。HarmonyOS 与 iOS 本轮未重编译。
+- **验证状态（2026-12-17 修正）**：自绘顶栏拖动移窗抖动已修（`chromeDrag` 改用屏幕绝对指针锚点，不再累加 `dragAmount`）。`:composeApp:compileKotlinDesktop`、`:composeApp:createDistributable -x downloadWix` BUILD SUCCESSFUL；打包产物用 Win32 合成鼠标事件回归：水平 200px / 20 步窗口左缘每步 +10px、无回退；斜拖线性；双击顶栏最大化 / 还原、还原后续拖 1:1 正常。顶栏下拉菜单、窗口三钮、边缘缩放仍未验。
 
 ## 六、验证方式
 
@@ -150,6 +151,7 @@ cd harmony && ./gradlew.bat :shared:compileKotlinOhosArm64
 | `harmony/:shared:compileKotlinOhosArm64` | BUILD SUCCESSFUL（无 `e:` 错误） |
 | `:composeApp:createDistributable -x downloadWix` | BUILD SUCCESSFUL；用 `.tools/final-shot.ps1`（`PLUME_START=notes/wiki/page/settings` + `PrintWindow`）重拍四张 1440×900 截图 |
 | 交互级走查（下方 1–9） | ⏸ 未做：桌面被锁屏，预览屏只能静态抓帧 |
+| 2026-12-17 移窗回归 | ✅ 合成鼠标拖动 1:1 跟手无抖动；双击最大化 / 还原通过（详见「验证状态（2026-12-17 修正）」） |
 
 走查清单（真机或桌面预览）：
 

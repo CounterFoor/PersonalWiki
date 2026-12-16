@@ -138,12 +138,13 @@ Ctrl+N / 菜单「新建笔记」 ──▶ AppCommand.NewNote ──▶ App 忽
 | `:composeApp:createDistributable -x downloadWix` | BUILD SUCCESSFUL（产物 `composeApp/build/compose/binaries/main/app/Plume/Plume.exe`；本机 WiX 下载失败，需 `-x downloadWix` 跳过，安装包未生成；2026-12-16 改版后已重新打包） |
 | 四屏验收（1440×900，打包产物） | 用 `PLUME_START=notes/wiki/page/settings` 启动打包应用、`PrintWindow(flags=2)` 抓帧：墨色顶栏、墨栏侧栏、暖沙列表、暖白稿纸、白卡选中 + 左靛蓝条、激活页签 2dp 主色下划线、沙色标签胶囊、设置整页稿纸 + 两枚分段均正常；截图 `docs/screenshots/desktop-workspace-notes.png`、`desktop-workspace-wiki.png`、`desktop-workspace-wiki-page.png`、`desktop-workspace-settings.png`、深色 `desktop-workspace-dark.png`（2026-12-16 v4 已重拍） |
 | 真实点击走查（2026-12-16 晚，解锁桌面） | 在浅色设置页点「深色」→ 截设置页；点「笔记」→ 空态；点第一条笔记 → 读取到深色编辑器截图；再点「设置 → 浅色 → 笔记」恢复浅色并截图。浅 / 深色换肤、墨栏 / 稿纸层级、白卡选中、主按钮、页签下划线、分段白滑块、状态栏均正常 |
-| 未做交互验证 | 自绘顶栏的下拉菜单、拖拽移窗、双击最大化、窗口三钮、边缘缩放；分栏手柄悬停 / 拖拽；`Ctrl+I` 信息栏打开态与多页签截图；悬停 / 按压缩放 / 转场手感——沿用旧结论与单测，需在桌面前手动补看 |
+| 移窗实测（2026-12-17） | 修复 `chromeDrag` 抖动后（绝对指针锚点，不再累加 `dragAmount`），用 Win32 鼠标事件合成拖动：水平 200px（20 步）窗口左缘 100→110→…→290 每步 +10px、单调无回退；反向斜拖（-150,+60）15 步线性；双击顶栏最大化 2560×1440、再双击还原 1360×840；还原后继续拖动仍 1:1。`:composeApp:compileKotlinDesktop` 与 `:composeApp:createDistributable -x downloadWix` BUILD SUCCESSFUL |
+| 未做交互验证 | 自绘顶栏的下拉菜单、窗口三钮、边缘缩放；分栏手柄悬停 / 拖拽；`Ctrl+I` 信息栏打开态与多页签截图；悬停 / 按压缩放 / 转场手感——沿用旧结论与单测，需在桌面前手动补看（拖拽移窗与双击最大化已于 2026-12-17 实测） |
 | 历史截图（v1，2026-12-05） | `desktop-workspace-inspector.png`、`desktop-workspace-resize.png`、`desktop-workspace-tabs.png` 为旧视觉存档，不代表 v2；v2 的信息栏打开态 / 拖拽 / 多页签未重拍 |
 | 2026-12-08 配色改版 | 见 [ui-design-system.md](ui-design-system.md)，本轮 v2 沿用该色板并统一到 `MaterialTheme` 令牌 |
 
 ## 7. 后续
 
-1. 补交互级走查：自绘顶栏菜单展开 / 拖拽移窗 / 双击最大化、四边缩放命中区、分栏拖拽、信息栏打开态与多页签截图。
+1. 补交互级走查：自绘顶栏菜单展开 / 窗口三钮、四边缩放命中区、分栏拖拽、信息栏打开态与多页签截图（拖拽移窗与双击最大化 2026-12-17 已实测）。
 2. 补安装包打包（本机 `downloadWix` 访问 github 失败，`build/wix311` 目前只是占位；`createDistributable -x downloadWix` 可出 app-image）。
 3. 列表虚拟化在万级笔记下的表现（当前 `LazyColumn` 已够用，待压测）。
