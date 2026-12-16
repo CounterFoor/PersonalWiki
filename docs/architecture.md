@@ -117,8 +117,8 @@ TopicRepository（interface，commonMain/domain）
 - `AppContainer`：`noteRepository` + `wikiRepository` + `topicRepository` + `settings`（+ 平台能力 `shareService` / `accountService`）等长生命周期对象；`DefaultAppContainer(...)` 允许注入，
   平台入口（`MainActivity` / `MainViewController` / `main.kt`）传入带持久化的容器；`rememberAppContainer()` 默认给内存实现，供预览与鸿蒙使用。
 - `Navigator`：`sealed interface Screen { Notes / Settings / NoteEditor(noteId?) / Wiki / WikiPage(path) / WikiGraph / WikiLint / WikiOrbit(topicId?) }` +
-  `mutableStateListOf` 返回栈，提供 `current / canGoBack / push / pop / switchTab`；`Screen.tab()` 把嵌套页归到所属 Tab，`App` 里用 `BackHandler` 接系统返回。
-- 主题：`AppSettings.themeMode`（`System / Light / Dark`）→ `PlumeTheme(darkTheme)`，切换即时生效；色板取自应用图标（`Brand` 五色 + `PlumePalette` 语义色）；系统栏配色由 `SystemBarsEffect(darkTheme)`（expect/actual）同步到宿主窗口。
+  `mutableStateListOf` 返回栈，提供 `current / canGoBack / push / pop / switchTab`；`Screen.tab()` 把嵌套页归到所属 Tab，`App` 里用 `BackHandler` 接系统返回。`Navigator.lastAction`（`Push / Pop / Switch`）记录最近一次动作，供 `App` 的 `AnimatedContent` 选转场方向；失败 pop / 空栈返回不改写方向。
+- 主题与动效：`AppSettings.themeMode`（`System / Light / Dark`）与 `AppSettings.motion`（`MotionPreference`：`System / On / Off`）→ `PlumeTheme(darkTheme, reducedMotion)`，切换即时生效；色板取自应用图标（`Brand` 五色 + `PlumePalette` 语义色）；系统栏配色由 `SystemBarsEffect(darkTheme)`（expect/actual）同步到宿主窗口。转场方向按 `lastAction`（Push 右入 / Pop 左回 / Switch 仅淡入），令牌集中在 `ui/theme/Motion.kt`（Fast 140 / Standard 220 / Emphasized 320），`LocalReducedMotion` 为真时全部退化为瞬时；详见 [features/ui-polish.md](features/ui-polish.md)。
 - **知识网络 vs 标签**：`Topic` 是「一个知识网络」（一个图谱空间），`WikiPage.topicId` 表示所属网络；文档的多重归类用 `tags`（百科页来自 frontmatter，笔记来自编辑页输入）。笔记不再持有 `topicId`。
 - **3D 视图**：`WikiOrbitScreen` 用 Compose Canvas 手写旋转/透视管线（`Vec3` + `rotate` + `perspective`），节点布在立方体 26 个壳点上，纯表现层、不依赖 3D 引擎。
 - **桌面外壳（Windows，`desktopMain/kotlin/com/asd/plume/shell/`）**：入口 `main.kt` 先解析命令行（`DesktopArgs`）、再抢单实例（`SingleInstance`：数据目录 `instance.lock` 的 `FileLock` + `127.0.0.1` 随机端口的 TCP 控制通道 + `instance.json`），
@@ -137,7 +137,7 @@ TopicRepository（interface，commonMain/domain）
 | 任务 | 作用 | 备注 |
 | --- | --- | --- |
 | `:androidApp:assembleDebug` | Android APK | 依赖 `:composeApp` 的 AAR |
-| `:composeApp:desktopTest` | 共享单测与桌面外壳单测（JVM） | 共享部分：内存笔记 4 / SQLDelight 笔记 5 / 维基 32 / 时间格式 5 / Markdown 解析 10 / 图片引用 11 / 编辑插入 7 / ImageStore 契约 7 / 桌面图片仓库 7 / 桌面全链路 1；外壳部分：`desktopTest/kotlin/com/asd/plume/shell/` 下 10 个测试类（几何、单实例协议、参数、关联、导入、拖拽、关闭策略），总数与最近一次 `--rerun` 结果见 [features/windows-desktop-shell.md](features/windows-desktop-shell.md) 第 9.1 节 |
+| `:composeApp:desktopTest` | 共享单测与桌面外壳单测（JVM） | 共享部分：导航方向 3 / 内存笔记 4 / SQLDelight 笔记 5 / 维基 32 / 时间格式 5 / Markdown 解析 10 / 图片引用 11 / 编辑插入 7 / ImageStore 契约 7 / 桌面图片仓库 7 / 桌面全链路 1；外壳部分：`desktopTest/kotlin/com/asd/plume/shell/` 下 10 个测试类（几何、单实例协议、参数、关联、导入、拖拽、关闭策略）；各测试类清单见 [features/windows-desktop-shell.md](features/windows-desktop-shell.md) 第 9.1 节。2026-12-16 `--rerun` 全量 **31 个测试类 / 216 tests / 0 failures**（新增 `NavigatorTest` 3 例） |
 | `:composeApp:run` | 桌面窗口 | 480x820 |
 | `harmony/:shared:compileKotlinOhosArm64` | 鸿蒙源码编译 | fork 工具链，无需额外 NDK |
 | `harmony/:shared:linkDebugSharedOhosArm64` | 链接 `libkn.so` | 首次会下载 `kotlin-native-prebuilt` |

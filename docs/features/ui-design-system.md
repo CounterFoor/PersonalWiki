@@ -9,7 +9,7 @@
 - **跨端一致**：所有样式与组件都在 `commonMain`，Android / iOS / Desktop / HarmonyOS 共用同一份代码。
 - **零图标依赖**：CMP 1.12.2 没有 `material-icons-extended`（坐标 404），图标全部用 `Canvas` 手绘，避免版本耦合。
 - **有设计令牌**：颜色、字号、间距、圆角、描边集中定义，屏幕里不再出现散落的魔法值。
-- **动效克制**：只保留转场、选中态、按压态三处动画，时长 120–260ms。
+- **动效克制**：只保留转场、选中态、按压态三处动画；时长、缓动与按压缩放统一取自 `Motion` 令牌，规范见 [ui-polish.md](ui-polish.md)。
 - **桌面与移动共用一套词汇**：同一批组件在桌面上换成「56dp 工具栏 / 34dp 行高 / 悬停浅底 + 左侧指示条 / 阅读限宽 736dp」的密度，而不是另起一套控件。
 - **纸面工作台（2026-12-15，桌面 v2）**：桌面只留三样东西——画布上的纸面、墨色的字、一线靛蓝。侧栏直接画在画布 `background` 上，列表 / 详情 / 信息栏是浮起的白色 `PaperSheet`（14dp 靛蓝柔影 + 发丝描边，窗口四边与纸缝留 10dp）；原来贯穿全高的 1dp 竖分隔线改成「纸缝」命中区——静止时完全透明，悬停/拖动才在缝中浮出一枚 3×56dp 主色圆角竖条；交互原语（行、按钮、搜索框、页签、分段）统一 8–10dp 圆角 + 轻悬停。
 
@@ -40,8 +40,9 @@
 
 | 文件 | 内容 |
 | --- | --- |
+| `composeApp/src/commonMain/kotlin/com/asd/plume/ui/theme/Motion.kt` | `Motion`（Fast 140 / Standard 220 / Emphasized 320；Ease / Decelerate / Accelerate；PressedScale 0.975）、`LocalReducedMotion`、`Modifier.pressScale`、`Modifier.pressableClick`；详见 [ui-polish.md](ui-polish.md) |
 | `composeApp/src/commonMain/kotlin/com/asd/plume/ui/theme/Dimens.kt` | `Spacing`（xs 4 / sm 8 / md 12 / lg 16 / xl 24 / xxl 32 / listBottom 112 / screenHorizontal 16）、`Radius`（xs 8 / sm 10 / md 14 / card 18 / hero 26）、**`Border`（hairline 1 / accent 3）**、`IconSize`（sm 16 / md 20 / lg 24 / hero 40）、`DesktopMetrics`（headerHeight 56 / tabStripHeight 38 / railPadding 12 / rowHeight 34 / readingMaxWidth 720 / readingPadding 44 / iconButton 28 / sheetInset 10 / handleWidth 9） |
-| `.../ui/theme/Theme.kt` | `Brand`（图标五色：IndigoDeep `#2B309E` / Indigo `#434CD6` / Periwinkle `#7C89FF` / PaperTop `#E9F0FF` / PaperBottom `#CEE0FF`，与 `.tools/make-icon.js` 的 `C` 一一对应）、`PlumePalette` + `LocalPlumePalette`（品牌五色固定；`warn` / `warnContainer` / `onWarnContainer` 随主题，浅 `#B4611E / #FFE6CF / #4A2400`、深 `#F3B27A / #5A3714 / #FFDCBF`）、`LightColors`（primary `#434CD6`、primaryContainer `#E1E6FF`、secondary `#5A64DD`、tertiary `#2563EB`、background `#F4F7FF`、surface `#FFFFFF`、容器阶 `#F8FAFF / #F1F5FF / #E9EEFF / #DDE5FF`、outlineVariant `#D6DEF6`、文字 `#161A2E` / `#555E7C`）、`DarkColors`（primary `#7C89FF`、primaryContainer `#2B309E`、background `#090C18`、容器阶 `#0D1120 / #141930 / #1B2140 / #252C52`、文字 `#E6E9F8` / `#A9B2D3`）、`AppTypography`（displaySmall 32sp Bold … labelSmall 11sp；bodyLarge 15/24、bodyMedium 14/22、bodySmall 12/19）、`AppShapes`（6/8/10/14/18/26dp）、`PlumeTheme(darkTheme, content)`——先 `CompositionLocalProvider(LocalPlumePalette)`，再 `MaterialTheme`，**内部包一层 `Surface(background/onBackground)` 提供 `LocalContentColor`**，否则深色下未显式写 `color` 的文字会落回黑色 |
+| `.../ui/theme/Theme.kt` | `Brand`（图标五色：IndigoDeep `#2B309E` / Indigo `#434CD6` / Periwinkle `#7C89FF` / PaperTop `#E9F0FF` / PaperBottom `#CEE0FF`，与 `.tools/make-icon.js` 的 `C` 一一对应）、`PlumePalette` + `LocalPlumePalette`（品牌五色固定；`warn` / `warnContainer` / `onWarnContainer` 随主题，浅 `#B4611E / #FFE6CF / #4A2400`、深 `#F3B27A / #5A3714 / #FFDCBF`）、`LightColors`（primary `#434CD6`、primaryContainer `#E1E6FF`、secondary `#5A64DD`、tertiary `#2563EB`、background `#F4F7FF`、surface `#FFFFFF`、surfaceVariant `#E9EEFF`、容器阶 `#F8FAFF / #F1F5FF / #E9F0FF / #DDE5FF`、outlineVariant `#D6DEF6`、文字 `#141829` / `#56607F`）、`DarkColors`（primary `#7C89FF`、primaryContainer `#2B309E`、background `#090C18`、surfaceVariant `#1B2140`、容器阶 `#0D1120 / #141930 / #1B2140 / #252C52`、文字 `#E6E9F8` / `#A9B2D3`）、`AppTypography`（displaySmall 32sp Bold … labelSmall 11sp；bodyLarge 15/24、bodyMedium 14/22、bodySmall 12/19）、`AppShapes`（6/8/10/14/18/26dp）、`PlumeTheme(darkTheme, reducedMotion, content)`——先 `CompositionLocalProvider(LocalPlumePalette, LocalReducedMotion)`，再 `MaterialTheme`，**内部包一层 `Surface(background/onBackground)` 提供 `LocalContentColor`**，否则深色下未显式写 `color` 的文字会落回黑色；`reducedMotion` 默认 `false`，见 [ui-polish.md](ui-polish.md) |
 | `.../ui/components/AppIcons.kt` | `enum class AppIconKind { Notes, Wiki, Settings, Search, Plus, Graph, Lint, Back, Forward, Tag, Trash, Close, Sparkle, Source, Clock, Share, Account, Info, Plume }` + `AppIcon(kind, modifier, size, tint)`；全部用 `Canvas` + `Stroke` 绘制，线宽按 `minDimension * 0.085f` 自适应；`Plume` 是与图标同向的纸飞机线稿 |
 | `.../ui/components/Common.kt` | `BrandSurface`（靛蓝渐变 + `drawHeroMotif`：右上柔光、两道斜向柔光带、右下三道速度虚线）、`HeroHeader(title, subtitle, stats, header)`、`BrandMark`（渐变圆角块 + 纸飞机）、`StatPill`（玻璃胶囊：半透明底 + 细描边）、**`AppCard`（白面 + 1dp 描边）**、`PillSearchField`（描边，聚焦转主色）、`TagPill`、`AppBadge`、`SectionHeader`（左侧 3dp 主色短竖条 + 计数胶囊）、`EmptyState(icon, title, message, modifier, hint)`（圆底 + 细环 + 可选浅底提示胶囊）、`IconAction`、`RoundIconAction`、`InfoRow`、`Hairline`、`MetricText`、`TopicChip`、`ChipRow` |
 | `.../ui/components/AppBottomBar.kt` | `AppBottomBar(selected, onSelect)`；`BottomBarItem` 用 `animateColorAsState` 把选中项背景渐变到实心 `primary`、内容到 `onPrimary`，选中时展开文字 |
@@ -52,7 +53,7 @@
 
 | 文件 | 关键实现 |
 | --- | --- |
-| `ui/notes/NotesListScreen.kt` | `HeroHeader`（`header` 里放 `BrandMark` + `PLUME`）+ `PillSearchField` + `SectionHeader`；`NoteCard` 用 `AppCard`，左侧 `Border.accent` 渐变条靠 `Row(Modifier.height(IntrinsicSize.Min))` 撑满；私有 `CreateNoteFab` 用 56dp `Surface(onClick)` + 品牌渐变底 |
+| `ui/notes/NotesListScreen.kt` | `HeroHeader`（`header` 里放 `BrandMark` + `PLUME`）+ `PillSearchField` + `SectionHeader`；`NoteCard` 用 `AppCard` + `pressScale`，左侧 `Border.accent` 渐变条靠 `Row(Modifier.height(IntrinsicSize.Min))` 撑满，列表项挂 `Modifier.animateItem()`；私有 `CreateNoteFab` 用 56dp `Surface(onClick)` + 品牌渐变底 |
 | `ui/note/NoteEditorScreen.kt` | 两个 `BasicTextField`（标题 headlineMedium、正文 bodyLarge）+ `SaveButton`（胶囊，禁用态 `surfaceContainerHigh`）+ `EditorFooter` |
 | `ui/settings/SettingsScreen.kt` | `BrandCard`（`BrandSurface` + 白色纸飞机）、`SettingsGroup(title, icon)` 用 `AppCard`、私有 `ThemeSegmentedControl`（每段 `animateColorAsState`） |
 | `ui/wiki/WikiListScreen.kt` | `WikiHero` 改用共享 `HeroHeader`（`header` 里是「百科」+ 图谱 / 体检入口）；`HubCard` / `PageCard` / `SearchHitCard` / `SourcesSummaryCard` 全部走 `AppCard`；类型配色走 `pageKindContainer` |
@@ -65,7 +66,7 @@
 | `ui/desktop/DesktopWorkspacePanes.kt` | `DesktopListPane`（56dp 栏头标题 15sp + `DesktopCount` + `DesktopSearchField` + 主色浅底筛选标签 + `NoteRow` / `PageRow`）、`DesktopInspector`（三列统计 + 键值行）、`DesktopSettingsPane`（760dp 列 + 浅底 mono 值胶囊）、`DesktopEmptyDetail` / `EmptyState`（380dp，可带 `hint`） |
 | `ui/desktop/DesktopNoteEditor.kt` | 工具栏 56dp + `DesktopSegmented`（8dp 圆角浅槽白滑块）+ `ReadingColumn` 编辑区 + 30dp 状态栏（主色小圆点 + 已保存 / 字数·Ctrl+S） |
 | `ui/desktop/DesktopWikiPane.kt` | `DesktopWikiPagePane(..., onOpenPage)`：56dp 头（Kind 徽标 + 缩略路径 + 分享）、`ReadingColumn` 正文（`bodyLarge`）、引用来源页码 `maxLines = 1 / softWrap = false`、被引用行可点击跳转 |
-| `App.kt` | 用 `AnimatedContent(targetState = navigator.current, ...)` 包住 `when (screen)`；新增可选参数 `startScreen: Screen = Screen.Notes` |
+| `App.kt` | 用 `AnimatedContent(targetState = navigator.current, ...)` 包住 `when (screen)`，`transitionSpec` 按 `navigator.lastAction`（Push / Pop / Switch）选方向并在 `reducedMotion` 为真时退化为 `EnterTransition.None togetherWith ExitTransition.None`；把 `themeMode` 与 `motion` 映射为 `PlumeTheme(darkTheme, reducedMotion)`；新增可选参数 `startScreen: Screen = Screen.Notes` |
 | `composeApp/src/desktopMain/kotlin/com/asd/plume/main.kt` | 读环境变量 `PLUME_START`（`wiki` / `graph` / `lint` / `settings` / `page`）直接打开对应屏幕，用于截图与视觉走查 |
 | `iosApp/iosApp/Assets.xcassets/AccentColor.colorset/Contents.json` | iOS 强调色补成图标主色 `#434CD6`（原来留空，系统默认蓝） |
 
@@ -88,7 +89,7 @@
 - **加载态**：仓库是同步内存/本地查询，没有骨架屏；未来接远端同步时需要 `Shimmer` 组件。
 - **无障碍**：图标按钮都有 `contentDescription`，但自定义 Canvas 图标没有语义描述细节；对比度按令牌取值（主色白字约 6.5:1、正文对底 ≥ 6:1），尚未做自动化对比度检测。
 - **平台差异**：iOS 使用同一套 Compose 渲染；鸿蒙走 CPF-KMP-CMP fork，字体回退由系统决定（已验证渲染一致）。
-- **截图**：桌面四张 `desktop-workspace-*.png` 已于 2026-12-15 按 v2 重拍（1440×900）；手机 / 鸿蒙截图仍是改版前配色，待重拍。
+- **截图**：桌面四张 `desktop-workspace-*.png`（`notes` / `wiki` / `wiki-page` / `settings`）已于 2026-12-16 按「配色对齐 + 动效/交互规范」改版后的最终样式重拍（1440×900，截图里设置页可见「减少动态效果」分段）；手机 / 鸿蒙截图仍是改版前配色，待重拍。
 
 ## 验证方式
 
@@ -107,4 +108,5 @@ PLUME_START=wiki ./gradlew.bat :composeApp:run
 - 2026-12-05：桌面三栏与共用组件按「简洁精美」重排；`:composeApp:compileKotlinDesktop` BUILD SUCCESSFUL，1280×860 与 1264×861 实机走查（浅色 + 深色）通过。
 - 2026-12-08：配色改版为图标色板（本文档当前版本）。`:composeApp:compileKotlinDesktop` BUILD SUCCESSFUL（仅原有弃用告警）；`:composeApp:desktopTest` 30 个测试类 **213 tests / 0 failures**；`:shared:compileKotlinOhosArm64` BUILD SUCCESSFUL（1m 2s，仅原有告警）。**实机走查与截图未做**——本轮只做了编译与单测，`docs/screenshots/` 下的桌面 / 手机 / 鸿蒙截图仍是旧配色，需要按上面的命令重拍。
 - 2026-12-15：桌面 v2「纸面工作台」视觉语言落地（`PaperSheet`、`DesktopKit` 圆角/密度统一、侧栏与页签条重做、空态 `hint`）。`:composeApp:compileKotlinDesktop` BUILD SUCCESSFUL、`:composeApp:desktopTest` 30 个测试类 **213 tests / 0 failures**、`:composeApp:createDistributable -x downloadWix` BUILD SUCCESSFUL。桌面四张 1440×900 截图按 `PLUME_START=notes/wiki/page/settings` 重拍：`desktop-workspace-notes.png`、`desktop-workspace-wiki.png`、`desktop-workspace-wiki-page.png`、`desktop-workspace-settings.png`。本轮桌面被锁屏，**未做交互级实机走查（悬停/拖拽/深色切换）**，只做了四屏静态验收；手机 / 鸿蒙截图仍是旧配色。
-- 踩坑记录：`commonMain` 不能引用 `java.lang.Math`（Kotlin/Native 无此类），数学函数统一用 `kotlin.math`；`PlumeTheme` 若只调 `MaterialTheme`，`LocalContentColor` 是黑色，深色主题会出现「深底黑字」。
+- 2026-12-16：品牌配色对齐 + 动效 / 交互规范落地（见 [ui-polish.md](ui-polish.md)：`Motion` 令牌、方向感知转场、按压缩放、`ReducedMotion` expect/actual、`SlidingSegmented`、浅/深色阶整体提亮）。`:composeApp:compileKotlinDesktop` BUILD SUCCESSFUL；`:composeApp:desktopTest` 31 个测试类 **216 tests / 0 failures**（新增 `NavigatorTest` 3 例）；`:androidApp:assembleDebug`、`harmony/:shared:compileKotlinOhosArm64`、`:composeApp:createDistributable -x downloadWix` 均 BUILD SUCCESSFUL；四张桌面 1440×900 截图按 `PLUME_START=notes/wiki/page/settings` 重拍。桌面仍被锁屏，**未做交互级走查**（动效手感、滑块、深色切换需解锁后补看）；iOS 未编译。
+- 踩坑记录：`commonMain` 不能引用 `java.lang.Math`（Kotlin/Native 无此类），数学函数统一用 `kotlin.math`；`PlumeTheme` 若只调 `MaterialTheme`，`LocalContentColor` 是黑色，深色主题会出现「深底黑字」；`desktopTest` 的结果若用 `gradlew -q` 静默运行则看不到汇总，需读 `composeApp/build/test-results/desktopTest/TEST-*.xml` 统计 tests / failures。

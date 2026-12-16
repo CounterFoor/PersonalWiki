@@ -13,12 +13,13 @@
 | [persistence.md](persistence.md) | SQLDelight schema、三端驱动、首启动种子、重启不丢 | ✅（鸿蒙 ⏳） |
 | [settings-theme.md](settings-theme.md) | 设置页、主题模式、偏好持久化现状 | ✅ |
 | [windows-desktop.md](windows-desktop.md) | Windows 桌面适配的平台入口与打包：原生菜单栏、快捷键、三平台数据目录与迁移、剪贴板分享、jpackage 打包与 jlink 模块（外壳能力见下一行） | ✅ 便携版已验证 |
-| [windows-desktop-shell.md](windows-desktop-shell.md) | Windows 桌面外壳：系统托盘与关闭三态、单实例与 `.md` 转发、文件关联（HKCU 六键 / 便携版 `.cmd` / 回滚）、Win10 兼容与 DPI、PC 交互范式（窗口记忆 / 右键菜单 / 拖拽 / 状态栏 / 可拖拽分栏与宽度记忆 / 多标签页），含 32 条决策与验收走查记录 | ✅ 已实现（t9/t10 复验通过，213 tests） |
-| [desktop-workspace.md](desktop-workspace.md) | 桌面三栏工作区：左导航 / 中列表 / 右详情 + 可开关信息栏、自动选中、草稿与拖拽通道、可拖拽分栏与宽度记忆、多标签页、与手机端 Navigator 的分界（`isDesktopPlatform`） | ✅ 已实现（213 tests） |
+| [windows-desktop-shell.md](windows-desktop-shell.md) | Windows 桌面外壳：系统托盘与关闭三态、单实例与 `.md` 转发、文件关联（HKCU 六键 / 便携版 `.cmd` / 回滚）、Win10 兼容与 DPI、PC 交互范式（窗口记忆 / 右键菜单 / 拖拽 / 状态栏 / 可拖拽分栏与宽度记忆 / 多标签页），含 32 条决策与验收走查记录 | ✅ 已实现（t9/t10 复验通过，216 tests） |
+| [desktop-workspace.md](desktop-workspace.md) | 桌面三栏工作区：左导航 / 中列表 / 右详情 + 可开关信息栏、自动选中、草稿与拖拽通道、可拖拽分栏与宽度记忆、多标签页、与手机端 Navigator 的分界（`isDesktopPlatform`） | ✅ 已实现（216 tests） |
 | [platforms.md](platforms.md) | Android / iOS / Desktop / HarmonyOS 接入与打包 | ✅（iOS 🧪） |
 | [llm-wiki.md](llm-wiki.md) | AI 维护的个人维基（llmwiki 移植）：页面规范、脚注/跨链解析、引用图、lint、搜索 | ✅（鸿蒙内存 ⏳） |
 | [llm-wiki-4plus1.md](llm-wiki-4plus1.md) | 维基特性的 4+1 视图：逻辑 / 进程 / 开发 / 物理 / 场景 | ✅ |
 | [ui-design-system.md](ui-design-system.md) | 设计令牌（配色取自应用图标）、自绘图标、公共组件、各屏幕视觉重构与动效 | ✅ |
+| [ui-polish.md](ui-polish.md) | 界面精修：品牌配色对齐图标、动效令牌（时长 / 缓动 / 按压缩放）、方向感知的页面转场、交互反馈规范、`ReducedMotion`、`SlidingSegmented` | ✅ 已实现（216 tests；桌面四屏截图已重拍，真机交互走查待补） |
 | [topics.md](topics.md) | 知识网络（Topic）与文档标签（Tag）：网络隔离图谱空间、文档多标签归类、两级筛选 | ✅ |
 | [wiki-network-picker.md](wiki-network-picker.md) | 知识网络筛选：最近使用 3 个 + 全量选择抽屉（搜索 / 未归属 / 新建）、`lastUsedAt` 存储与老库迁移 | ✅ |
 | [wiki-orbit-3d.md](wiki-orbit-3d.md) | 知识网络 3D 沉浸视图：可旋转立方体、节点跳转、引用边 | ✅ |
@@ -51,7 +52,7 @@
 | 窗口几何记忆 / DPI / 多显示器 | —（移动端无窗口） | — | ✅ Windows（AWT 像素 bounds + 工作区校验 + 90% 夹取，跨屏重算最小尺寸；越界恢复 t9 复验通过） | — |
 | `.md` 文件关联 + 单实例转发 | — | — | ✅ Windows（HKCU 六键，安装版与便携版共用；`--open` 与裸路径都收；MSI 侧仅 DSL 声明，未构建） | — |
 | 拖拽 `.md` 打开 / 右键菜单 / 编辑器状态栏 | — | — | ✅ Windows（拖拽为 AWT `DropTarget`，右键为 Compose 卡片菜单） | — |
-| 测试 | ✅ 单元测试 | — | 见 [windows-desktop-shell.md](windows-desktop-shell.md) §9.1（`desktopTest --rerun` **213 tests / 0 failures**，含分栏宽度 5 例） | — |
+| 测试 | ✅ 单元测试 | — | 见 [windows-desktop-shell.md](windows-desktop-shell.md) §9.1（`desktopTest --rerun` **216 tests / 0 failures**，含分栏宽度 5 例与 `NavigatorTest` 3 例） | — |
 
 ## 后续路线
 

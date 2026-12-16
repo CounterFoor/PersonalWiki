@@ -1,6 +1,6 @@
 # 桌面三栏工作区（Windows / macOS / Linux）
 
-> 状态：✅ 已实现（`desktopTest` 213 tests / 0 failures）。2026-12-15 起桌面采用 **v2 纸面工作台**视觉语言；本轮完成编译、单测与四屏（笔记 / 百科空态 / 百科正文 / 设置）1440×900 静态截图验收，桌面被锁屏未做交互级走查（详见 §6）。
+> 状态：✅ 已实现（`desktopTest` 31 个测试类 / 216 tests / 0 failures）。2026-12-15 起桌面采用 **v2 纸面工作台**视觉语言；2026-12-16 随全应用「品牌配色对齐 + 动效 / 交互规范」（见 [ui-polish.md](ui-polish.md)）调整了浅/深色阶、百科详情 `Crossfade`、设置新增「减少动态效果」分段，并重拍四屏（笔记 / 百科空态 / 百科正文 / 设置）1440×900 静态截图；桌面被锁屏，未做交互级走查（详见 §6）。
 >
 > 关联文档：[windows-desktop-shell.md](windows-desktop-shell.md)（托盘 / 单实例 / 文件关联）、
 > [windows-desktop.md](windows-desktop.md)（打包与数据目录）、[ui-design-system.md](ui-design-system.md)（设计令牌）。
@@ -25,7 +25,7 @@ Windows 版不再复用手机端的「单页 + 底部 Tab」交互，而是按�
 | 中列表 344dp | 一张浮起的纸。56dp 栏头：15sp 半粗标题 + 圆角计数徽标 `DesktopCount` + 信息栏开关（ⓘ）+「+ 新建」（仅笔记）；36dp 搜索框（`surfaceContainer` 浅底，聚焦回纸白 + 主色描边 + 3dp 光环）；筛选条件收成一枚主色浅底小标签 + 「清除」；笔记行（13sp 标题 / 相对时间 / 两行摘要 / 最多 3 个 `TagPill`）、文档行（26dp 类型色块 / 标题 / 一句话描述）；选中 = 10% 主色浅底圆角块，行不画涟漪 |
 | 右详情 自适应 | 另一张纸，顶上是 38dp 页签条（纸面内的一排小书签）。笔记：工具栏 56dp（`DesktopSegmented` 编辑/预览、删除、保存）+ 阅读列（限宽 720dp、左右 44dp）+ 30dp 状态栏（主色小圆点 + 已保存 / 字数·`Ctrl+S`）；文档：56dp 头（Kind 徽标 + 缩略路径 + 分享）、720dp 阅读列（正文 `bodyLarge`）、引用来源（页码 `p.26` 单行不折行，行可点击跳转）、被引用；未选中时显示 380dp 空态（圆底图标 + 标题 + 一行说明 + 浅底快捷键提示胶囊） |
 | 信息栏 272dp | 第三张纸。56dp 标题「信息」+ 关闭；笔记：三列统计（19sp 数字：字符 / 标签 / 段落）+ 发丝键值行（更新时间、标识）+ 标签胶囊；文档：三列统计（文档 / 引用边 / 网络）+ 当前文档标题/路径/Kind + 引用与被引用条数；设置页不显示 |
-| 设置页 | 一张居中的 800dp 纸（不参与三栏挤压）；内部 760dp 列：30sp 标题「设置」+ 一行小字副标 + 4 个行式设置项 + 发丝线（主题分段、数据位置、文件关联、关于）；值用浅底 mono 小胶囊；本页不显示页签条 |
+| 设置页 | 一张居中的 800dp 纸（不参与三栏挤压）；内部 760dp 列：30sp 标题「设置」+ 一行小字副标 + 5 个行式设置项 + 发丝线（主题分段、减少动态效果分段、数据位置、文件关联、关于）；值用浅底 mono 小胶囊；本页不显示页签条 |
 | 首次进入 | 自动选中最新一篇笔记，避免右栏空白像「没加载完」 |
 | 折叠侧栏 | 侧栏收起后列表头出现「展开」按钮；折叠状态只在本次会话内保留 |
 | 分栏宽度 | 纸与纸之间的 10dp 纸缝就是命中区（`handleWidth = 9dp`）：静止时完全透明，悬停/拖动才在缝中央浮出 3×56dp 主色圆角竖条；拖动即改宽，松手立刻记入 `pane.sidebar/list/inspector`，重启恢复（默认 228 / 344 / 272dp）；窗口变窄时按「先压信息栏、再压列表」收缩，保证正文至少 440dp |
@@ -129,11 +129,11 @@ Ctrl+N / 菜单「新建笔记」 ──▶ AppCommand.NewNote ──▶ App 忽
 
 | 项 | 结果 |
 | --- | --- |
-| `:composeApp:compileKotlinDesktop`（2026-12-15，v2） | BUILD SUCCESSFUL |
-| `:composeApp:desktopTest` | 30 个测试类，**213 tests / 0 failures** |
-| `:composeApp:createDistributable -x downloadWix` | BUILD SUCCESSFUL（产物 `composeApp/build/compose/binaries/main/app/Plume/Plume.exe`；本机 WiX 下载失败，需 `-x downloadWix` 跳过，安装包未生成） |
-| 四屏静态验收（1440×900，打包产物） | 用 `PLUME_START=notes/wiki/page/settings` 启动打包应用、`PrintWindow(flags=2)` 抓帧：纸面三栏、选中胶囊、页签小书签、空态 hint 胶囊、设置 800dp 纸均正常；截图 `docs/screenshots/desktop-workspace-notes.png`、`desktop-workspace-wiki.png`、`desktop-workspace-wiki-page.png`、`desktop-workspace-settings.png` |
-| 交互级走查（悬停 / 纸缝拖拽 / 多页签 / 深色 / 信息栏打开态） | ⏸ **本轮未做**：打包时桌面被锁屏（LogonUI），模拟鼠标/键盘无法送达，只能静态截图；这些路径沿用 2026-12-05 的实机结论与 2026-12-15 的单测，建议解锁后补走查 |
+| `:composeApp:compileKotlinDesktop`（2026-12-15 v2；2026-12-16 动效/配色改版后复验） | BUILD SUCCESSFUL |
+| `:composeApp:desktopTest` | 31 个测试类，**216 tests / 0 failures**（2026-12-16 新增 `NavigatorTest` 3 例） |
+| `:composeApp:createDistributable -x downloadWix` | BUILD SUCCESSFUL（产物 `composeApp/build/compose/binaries/main/app/Plume/Plume.exe`；本机 WiX 下载失败，需 `-x downloadWix` 跳过，安装包未生成；2026-12-16 改版后已重新打包） |
+| 四屏静态验收（1440×900，打包产物） | 用 `PLUME_START=notes/wiki/page/settings` 启动打包应用、`PrintWindow(flags=2)` 抓帧：纸面三栏、选中胶囊、页签小书签、空态 hint 胶囊、设置 800dp 纸、设置页「减少动态效果」分段与新浅蓝色阶均正常；截图 `docs/screenshots/desktop-workspace-notes.png`、`desktop-workspace-wiki.png`、`desktop-workspace-wiki-page.png`、`desktop-workspace-settings.png`（2026-12-16 已重拍） |
+| 交互级走查（悬停 / 纸缝拖拽 / 多页签 / 深色 / 信息栏打开态 / 动效手感） | ⏸ **本轮未做**：打包时桌面被锁屏（LogonUI），模拟鼠标/键盘无法送达，只能静态截图；这些路径沿用 2026-12-05 的实机结论与 2026-12-15 的单测，2026-12-16 改版新增的转场 / 按压缩放 / 主题分段 / 减少动态效果需解锁后补走查 |
 | 历史截图（v1，2026-12-05） | `desktop-workspace-inspector.png`、`desktop-workspace-resize.png`、`desktop-workspace-tabs.png` 为旧视觉存档，不代表 v2；v2 的信息栏打开态 / 拖拽 / 多页签未重拍 |
 | 2026-12-08 配色改版 | 见 [ui-design-system.md](ui-design-system.md)，本轮 v2 沿用该色板并统一到 `MaterialTheme` 令牌 |
 

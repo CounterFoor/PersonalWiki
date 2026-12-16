@@ -123,7 +123,7 @@
 
 派生规则：
 
-- **浅色**：底纸 `#F4F7FF`（bgTop 再提亮一档），容器色阶 `#F8FAFF / #F1F5FF / #E9EEFF / #DDE5FF`，描边 `#D6DEF6`，文字 `#161A2E` / `#555E7C`。
+- **浅色**：底纸 `#F4F7FF`（bgTop 再提亮一档），`surfaceVariant` `#E9EEFF`，容器色阶 `#F8FAFF / #F1F5FF / #E9F0FF / #DDE5FF`（High = bgTop），描边 `#D6DEF6`，文字 `#141829` / `#56607F`。
 - **深色**：带靛味的深空蓝 `#090C18` 起，容器 `#0D1120 / #141930 / #1B2140 / #252C52`，主色换成 `planeLight`。
 - **辅色与强调色不再用青绿 / 赭**：secondary 取长春花加深（`#5A64DD`）、tertiary 取底纸色相的饱和蓝（`#2563EB`），都仍在图标的蓝色家族里。
 - **唯一例外**：体检「提醒」的琥珀（浅 `#B4611E` / 深 `#F3B27A`），作为状态色放在 `PlumePalette.warn`，不占 colorScheme 的 tertiary。

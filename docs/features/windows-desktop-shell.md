@@ -687,7 +687,7 @@ fileAssociation(
 | `DesktopShellTest` | 关闭三态、`quitApp()` 幂等（只执行一次、释放锁、删 `instance.json`）、打开请求、缺文件、未就绪 |
 | `DesktopPaneWidthsTest` | 默认值在区间内、越界夹取、合法值原样保留、连续拖拽停在 320dp、信息栏加宽到 392dp |
 
-**口径**：最终验收用 `./gradlew :composeApp:desktopTest --rerun` 全量执行得到 **213 tests / 0 failures**（含面板宽度 5 例）（JUnit XML 汇总；含共享与外壳用例）。
+**口径**：最终验收用 `./gradlew :composeApp:desktopTest --rerun` 全量执行得到 **213 tests / 0 failures**（含面板宽度 5 例）（JUnit XML 汇总；含共享与外壳用例）。2026-12-16 起新增 `NavigatorTest` 3 例，当前全量 **31 个测试类 / 216 tests / 0 failures**（见 [ui-polish.md](ui-polish.md)）。
 过程中各阶段分别报告过 153 / 161 / 184 / 208 的不同数字（每次修复都新增用例），以**最终 213** 为准，D22 / D20 的修复用例已包含在内。
 
 ### 9.2 手工走查矩阵

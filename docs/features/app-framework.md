@@ -46,7 +46,7 @@ class Navigator(initial: Screen = Screen.Notes) {
 平台入口 (MainActivity / MainViewController / main.kt)
    └─ DefaultAppContainer(repository, AppSettings)
         └─ App(container)
-             ├─ AppSettings.themeMode (StateFlow) → PlumeTheme(darkTheme)
+             ├─ AppSettings.themeMode / motion (StateFlow) → PlumeTheme(darkTheme, reducedMotion)
              └─ Navigator(Screen.Notes) → when(screen)
                    ├─ NotesListScreen(repository, onCreateNote, onOpenNote, onSelectTab)
                    ├─ NoteEditorScreen(repository, noteId, onDone)
