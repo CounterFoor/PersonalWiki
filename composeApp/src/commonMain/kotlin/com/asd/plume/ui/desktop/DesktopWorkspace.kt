@@ -330,9 +330,10 @@ fun DesktopWorkspace(
         val dark = scheme.background.luminance() < 0.25f
         // 列表是「索引纸」：比详情稿纸深一档、带一点沙色；深色主题下比详情更暗。
         val listPaper = if (dark) scheme.surfaceContainerLow else Color(0xFFF7F3EB)
-        val railInk = if (dark) InkRail.backgroundDark else InkRail.background
+        // 侧栏与顶栏都落在 background 这一档，和索引纸、稿纸形成一条连续的暖色明度台阶。
+        val railBg = SideRail.background
 
-        // 墨栏 + 索引纸 + 稿纸：三块平铺相接，1dp 发丝线就是唯一的分栏线，不再有浮起的卡片。
+        // 侧栏 + 索引纸 + 稿纸：三块同族暖色平铺相接，1dp 发丝线就是唯一的分栏线，不再有浮起的卡片。
         Row(modifier = Modifier.fillMaxSize().background(scheme.surface)) {
             if (sidebarOpen) {
                 DesktopSidebar(
@@ -354,7 +355,7 @@ fun DesktopWorkspace(
                     onCollapse = { sidebarOpen = false },
                     width = sidebarWidth
                 )
-                ResizeHandle(backdrop = railInk, line = InkRail.divider, onDelta = { delta ->
+                ResizeHandle(backdrop = railBg, line = SideRail.divider, onDelta = { delta ->
                     paneWidths = paneWidths.copy(sidebar = paneWidths.sidebar + delta).clamped()
                 }, onDragEnd = { saveDesktopPaneWidths(paneWidths) })
             }
@@ -526,7 +527,7 @@ fun DesktopWorkspace(
  * 可拖拽的分栏手柄：静止时是两块台面之间的一条 1dp 发丝线（[line]），
  * 底色跟随左侧台面（[backdrop]），所以缝隙看起来就是纸与纸的接缝而不是一条透明沟。
  *
- * - 悬停 / 拖动时接缝中央浮出一枚 3×56dp 的圆角竖条（浅色台面用主色，墨栏用浅靛）。
+ * - 悬停 / 拖动时接缝中央浮出一枚 3×56dp 的圆角竖条（浅色台面用主色，深色侧栏用浅靛）。
  * - 每个拖动结束才写偏好，避免拖动过程里频繁 flush。
  */
 @Composable
@@ -544,7 +545,7 @@ private fun ResizeHandle(
     // 所以回调必须经过 rememberUpdatedState，否则读到的是首次组合时旧宽度。
     val latestDelta by rememberUpdatedState(onDelta)
     val latestEnd by rememberUpdatedState(onDragEnd)
-    val accent = if (backdrop.luminance() < 0.3f) InkRail.accent else scheme.primary
+    val accent = if (backdrop.luminance() < 0.3f) SideRail.accent else scheme.primary
     val bar by animateColorAsState(
         targetValue = if (hovered) accent.copy(alpha = 0.7f) else Color.Transparent,
         animationSpec = tween(140),
@@ -601,8 +602,7 @@ private fun DesktopSidebar(
     onCollapse: () -> Unit,
     width: Dp
 ) {
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.25f
-    val railBg = if (dark) InkRail.backgroundDark else InkRail.background
+    val railBg = SideRail.background
     Column(
         modifier = Modifier
             .width(width)
@@ -627,7 +627,7 @@ private fun DesktopSidebar(
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 1.6.sp
                     ),
-                    color = InkRail.text
+                    color = SideRail.text
                 )
                 Text(
                     text = "PLUME · 本地知识库",
@@ -636,7 +636,7 @@ private fun DesktopSidebar(
                         lineHeight = 12.sp,
                         letterSpacing = 1.1.sp
                     ),
-                    color = InkRail.faint.copy(alpha = 0.85f),
+                    color = SideRail.faint.copy(alpha = 0.85f),
                     maxLines = 1
                 )
             }
@@ -687,7 +687,7 @@ private fun DesktopSidebar(
                 Text(
                     text = "还没有标签",
                     style = MaterialTheme.typography.labelSmall,
-                    color = InkRail.dim,
+                    color = SideRail.dim,
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp)
                 )
             }
@@ -718,7 +718,7 @@ private fun DesktopSidebar(
                 .padding(horizontal = 14.dp, vertical = 6.dp)
                 .fillMaxWidth()
                 .height(1.dp)
-                .background(InkRail.divider)
+                .background(SideRail.divider)
         )
         SidebarAction(icon = AppIconKind.Graph, label = "引用图谱", onClick = onOpenGraph)
         SidebarAction(icon = AppIconKind.Lint, label = "结构体检", onClick = onOpenLint)
@@ -727,7 +727,7 @@ private fun DesktopSidebar(
     }
 }
 
-/** 墨栏里的小节标题：微型大写字，颜色压到最暗的一档。 */
+/** 侧栏里的小节标题：微型大写字，颜色压到最轻的一档。 */
 @Composable
 private fun RailLabel(text: String) {
     Text(
@@ -738,7 +738,7 @@ private fun RailLabel(text: String) {
             fontWeight = FontWeight.Medium,
             letterSpacing = 1.2.sp
         ),
-        color = InkRail.dim
+        color = SideRail.dim
     )
 }
 
@@ -757,9 +757,9 @@ private fun SidebarItem(
         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
     )
     val labelColor = when {
-        selected -> InkRail.text
-        dense -> InkRail.secondary
-        else -> InkRail.secondary.copy(alpha = 0.95f)
+        selected -> SideRail.text
+        dense -> SideRail.secondary
+        else -> SideRail.secondary.copy(alpha = 0.95f)
     }
     RailRow(
         onClick = onClick,
@@ -771,7 +771,7 @@ private fun SidebarItem(
             AppIcon(
                 kind = icon,
                 size = 16.dp,
-                tint = if (selected) InkRail.accent else InkRail.faint
+                tint = if (selected) SideRail.accent else SideRail.faint
             )
             Spacer(modifier = Modifier.width(10.dp))
         }
@@ -783,7 +783,7 @@ private fun SidebarItem(
                 Text(
                     text = "#",
                     style = MaterialTheme.typography.labelMedium,
-                    color = InkRail.dim
+                    color = SideRail.dim
                 )
                 Text(
                     text = label.removePrefix("#"),
@@ -807,9 +807,9 @@ private fun SidebarItem(
                 text = trailing,
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
                 color = if (selected) {
-                    InkRail.accent.copy(alpha = 0.85f)
+                    SideRail.accent.copy(alpha = 0.85f)
                 } else {
-                    InkRail.dim
+                    SideRail.dim
                 }
             )
         }
@@ -823,12 +823,12 @@ private fun SidebarAction(icon: AppIconKind, label: String, onClick: () -> Unit)
         dense = true,
         modifier = Modifier.padding(horizontal = 8.dp, vertical = 1.dp)
     ) {
-        AppIcon(kind = icon, size = 15.dp, tint = InkRail.faint)
+        AppIcon(kind = icon, size = 15.dp, tint = SideRail.faint)
         Spacer(modifier = Modifier.width(10.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.5.sp),
-            color = InkRail.secondary.copy(alpha = 0.92f)
+            color = SideRail.secondary.copy(alpha = 0.92f)
         )
     }
 }

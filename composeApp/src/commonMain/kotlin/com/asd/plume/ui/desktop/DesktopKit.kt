@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontWeight
@@ -63,33 +64,38 @@ import com.asd.plume.ui.theme.Radius
 import com.asd.plume.ui.theme.Spacing
 
 /**
- * 桌面工作区的「墨栏暖纸」层。
+ * 桌面工作区的「暖纸」层。
  *
- * v4 的视觉语言只有三件事：**墨色侧栏**、**暖纸连续台面**、**一线靛蓝**。
- * - 侧栏是深色墨条（[InkRail]），不随主题翻转；列表是暖沙色的索引纸，详情是暖白稿纸，三者平铺相接，
+ * 整套界面只有一族色：**侧栏、顶栏、索引纸、稿纸**都沿 `background → surfaceContainerLow → surface`
+ * 的明度台阶分层，不再出现深色墨栏。浅色是暖沙到暖白，深色沿同一组角色换成暗色阶。
+ * - 侧栏（[SideRail]）与背景同色，列表是暖沙色索引纸，详情是暖白稿纸，三者平铺相接，
  *   靠 1dp 发丝线与色温差分层，不再浮起一堆带投影的圆角卡片；
  * - 交互原语（行、按钮、搜索框）以「8~12dp 圆角 + 轻悬停」统一；主按钮是唯一的胶囊；
  * - 详情区仍是纸白底，内容只从 MaterialTheme 取色，深浅主题共用一套几何。
  */
 
 /**
- * 墨色侧栏的固定配色：侧栏永远深色，深色主题下再沉一档。
+ * 侧栏配色：随主题走。浅色下与背景同色的暖沙，深色主题下比稿纸再暗一档。
  * 这些值只服务侧栏内部（不进入 MaterialTheme），因此不会污染纸面与正文。
  */
-internal object InkRail {
-    val background = Color(0xFF1E1C19)
-    val backgroundDark = Color(0xFF141311)
-    val text = Color(0xFFF0EBE1)
-    val secondary = Color(0xFFB9B1A3)
-    val faint = Color(0xFF8E877A)
-    val dim = Color(0xFF6E685D)
-    val hover = Color(0x0DFFFFFF)
-    val selected = Color(0x17FFFFFF)
-    val accent = Color(0xFF9AA3FF)
-    val divider = Color(0xFF35312C)
+internal object SideRail {
+    private val dark: Boolean
+        @Composable get() = MaterialTheme.colorScheme.background.luminance() < 0.25f
+
+    val background: Color @Composable get() = if (dark) Color(0xFF141311) else MaterialTheme.colorScheme.background
+    val text: Color @Composable get() = if (dark) Color(0xFFF0EBE1) else MaterialTheme.colorScheme.onSurface
+    val secondary: Color @Composable get() = if (dark) Color(0xFFB9B1A3) else MaterialTheme.colorScheme.onSurfaceVariant
+    val faint: Color @Composable get() = if (dark) Color(0xFF8E877A) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.66f)
+    val dim: Color @Composable get() = if (dark) Color(0xFF6E685D) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f)
+    val hover: Color @Composable get() = if (dark) Color(0x0DFFFFFF) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)
+    val pressed: Color @Composable get() = if (dark) Color(0x1AFFFFFF) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.085f)
+    val selected: Color @Composable get() = if (dark) Color(0x17FFFFFF) else MaterialTheme.colorScheme.surface
+    val accent: Color @Composable get() = if (dark) Color(0xFF9AA3FF) else MaterialTheme.colorScheme.primary
+    val divider: Color @Composable get() = if (dark) Color(0xFF35312C) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+    val selectedBorder: Color @Composable get() = if (dark) Color.Transparent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)
 }
 
-/** 墨栏里的一行：悬停/选中都是白墨叠加；选中项左侧亮一条浅靛短竖线。 */
+/** 侧栏里的一行：浅色下选中项是一张白纸卡（发丝线包边）+ 左侧靛蓝短竖线；深色下沿用白墨叠加。 */
 @Composable
 internal fun RailRow(
     onClick: () -> Unit,
@@ -101,22 +107,27 @@ internal fun RailRow(
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val pressed by interaction.collectIsPressedAsState()
+    val shape = RoundedCornerShape(Radius.sm)
+    val accent = SideRail.accent
     val background = when {
-        selected -> InkRail.selected
-        pressed -> Color(0x1AFFFFFF)
-        hovered -> InkRail.hover
+        selected -> SideRail.selected
+        pressed -> SideRail.pressed
+        hovered -> SideRail.hover
         else -> Color.Transparent
     }
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(Radius.sm))
+            .clip(shape)
             .background(background)
+            .then(
+                if (selected) Modifier.border(Border.hairline, SideRail.selectedBorder, shape) else Modifier
+            )
             .then(
                 if (selected) {
                     Modifier.drawBehind {
                         drawRoundRect(
-                            color = InkRail.accent,
+                            color = accent,
                             topLeft = Offset(0f, (size.height - 14.dp.toPx()) / 2f),
                             size = Size(2.4.dp.toPx(), 14.dp.toPx()),
                             cornerRadius = CornerRadius(1.5.dp.toPx())
@@ -135,7 +146,7 @@ internal fun RailRow(
     )
 }
 
-/** 墨栏里的小图标钮（品牌区的折叠键）。 */
+/** 侧栏里的小图标钮（品牌区的折叠键）。 */
 @Composable
 internal fun RailIconButton(
     kind: AppIconKind,
@@ -148,13 +159,13 @@ internal fun RailIconButton(
         modifier = modifier
             .size(28.dp)
             .clip(RoundedCornerShape(7.dp))
-            .background(if (hovered) InkRail.hover else Color.Transparent)
+            .background(if (hovered) SideRail.hover else Color.Transparent)
             .hoverable(interaction)
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        AppIcon(kind = kind, size = 15.dp, tint = if (hovered) InkRail.text else InkRail.faint)
+        AppIcon(kind = kind, size = 15.dp, tint = if (hovered) SideRail.text else SideRail.faint)
     }
 }
 

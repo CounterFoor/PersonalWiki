@@ -30,6 +30,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
@@ -64,20 +67,50 @@ internal val TitleBarHeight = 40.dp
 /**
  * 自绘标题栏（含菜单行）的配色。
  *
- * 和墨色侧栏同源，深浅主题下都是这一条深色顶边：暖白字 + 一线哑光分隔。
- * 这样窗口最上方不再出现系统默认的浅蓝标题栏与白底菜单条。
+ * v4 曾把顶栏固定成墨色；v5 起跟随主题：浅色与侧栏、窗口背景同为暖沙（`background`），
+ * 菜单文字落在 `onSurfaceVariant`，只用一条发丝线和内容区分开；深色主题沿用暗色顶边。
  */
-internal object ChromeColors {
-    val background = Color(0xFF171614)
-    val divider = Color(0x12FFFFFF)
-    val text = Color(0xFFF0EBE1)
-    val muted = Color(0xFFB6AEA0)
-    val faint = Color(0xFF8E877A)
-    val hairline = Color(0x1FFFFFFF)
-    val hover = Color(0x12FFFFFF)
-    val pressed = Color(0x1FFFFFFF)
-    val closeHover = Color(0xFFC4423C)
-    val closePressed = Color(0xFFA8362F)
+internal data class ChromePalette(
+    val background: Color,
+    val divider: Color,
+    val text: Color,
+    val muted: Color,
+    val faint: Color,
+    val hairline: Color,
+    val hover: Color,
+    val pressed: Color,
+    val closeHover: Color = Color(0xFFC4423C),
+    val closePressed: Color = Color(0xFFA8362F)
+)
+
+private val darkChromePalette = ChromePalette(
+    background = Color(0xFF171614),
+    divider = Color(0x12FFFFFF),
+    text = Color(0xFFF0EBE1),
+    muted = Color(0xFFB6AEA0),
+    faint = Color(0xFF8E877A),
+    hairline = Color(0x1FFFFFFF),
+    hover = Color(0x12FFFFFF),
+    pressed = Color(0x1FFFFFFF)
+)
+
+private val LocalChromePalette = compositionLocalOf { darkChromePalette }
+
+/** 浅色取 MaterialTheme 的暖纸色阶；深色返回上面那套固定暗色。须在 PlumeTheme 内调用。 */
+@Composable
+private fun chromePalette(): ChromePalette {
+    val scheme = MaterialTheme.colorScheme
+    if (scheme.background.luminance() < 0.25f) return darkChromePalette
+    return ChromePalette(
+        background = scheme.background,
+        divider = scheme.outlineVariant.copy(alpha = 0.7f),
+        text = scheme.onSurface,
+        muted = scheme.onSurfaceVariant,
+        faint = scheme.onSurfaceVariant.copy(alpha = 0.62f),
+        hairline = scheme.outlineVariant.copy(alpha = 0.8f),
+        hover = scheme.onSurface.copy(alpha = 0.055f),
+        pressed = scheme.onSurface.copy(alpha = 0.09f)
+    )
 }
 
 /** 标题栏菜单里的一项；[shortcut] 只是展示，真正的快捷键由窗口级 key 处理兜底。 */
@@ -118,11 +151,13 @@ internal fun PlumeTitleBar(
             .height(TitleBarHeight)
     ) {
         PlumeTheme(darkTheme = darkTheme) {
+            val chrome = chromePalette()
+            CompositionLocalProvider(LocalChromePalette provides chrome) {
             var openMenu by remember { mutableStateOf<String?>(null) }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(ChromeColors.background)
+                    .background(chrome.background)
             ) {
             Row(
                 modifier = Modifier.fillMaxSize(),
@@ -145,14 +180,14 @@ internal fun PlumeTitleBar(
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = 2.sp
                         ),
-                        color = ChromeColors.text
+                        color = chrome.text
                     )
                 }
                 Box(
                     modifier = Modifier
                         .width(1.dp)
                         .height(14.dp)
-                        .background(ChromeColors.hairline)
+                        .background(chrome.hairline)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
 
@@ -188,8 +223,9 @@ internal fun PlumeTitleBar(
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .height(1.dp)
-                        .background(ChromeColors.divider)
+                        .background(chrome.divider)
                 )
+            }
             }
         }
     }
@@ -255,6 +291,7 @@ private fun ChromeMenuButton(
     onClose: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
+    val chrome = LocalChromePalette.current
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val pressed by interaction.collectIsPressedAsState()
@@ -264,7 +301,7 @@ private fun ChromeMenuButton(
             modifier = Modifier
                 .height(26.dp)
                 .clip(RoundedCornerShape(6.dp))
-                .background(if (highlighted) ChromeColors.hover else Color.Transparent)
+                .background(if (highlighted) chrome.hover else Color.Transparent)
                 .hoverable(interaction)
                 .pointerHoverIcon(PointerIcon.Hand)
                 .clickable(
@@ -282,7 +319,7 @@ private fun ChromeMenuButton(
                     fontWeight = FontWeight.Medium,
                     letterSpacing = 0.8.sp
                 ),
-                color = if (highlighted) ChromeColors.text else ChromeColors.muted
+                color = if (highlighted) chrome.text else chrome.muted
             )
         }
         DropdownMenu(
@@ -372,20 +409,21 @@ private fun ChromeWindowButton(
     danger: Boolean = false,
     onClick: () -> Unit
 ) {
+    val chrome = LocalChromePalette.current
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val pressed by interaction.collectIsPressedAsState()
     val background = when {
-        danger && pressed -> ChromeColors.closePressed
-        danger && hovered -> ChromeColors.closeHover
-        pressed -> ChromeColors.pressed
-        hovered -> ChromeColors.hover
+        danger && pressed -> chrome.closePressed
+        danger && hovered -> chrome.closeHover
+        pressed -> chrome.pressed
+        hovered -> chrome.hover
         else -> Color.Transparent
     }
     val tint = when {
         danger && hovered -> Color.White
-        hovered -> ChromeColors.text
-        else -> ChromeColors.muted
+        hovered -> chrome.text
+        else -> chrome.muted
     }
     Box(
         modifier = Modifier
@@ -439,7 +477,7 @@ private fun ChromeWindowButton(
                         style = stroke
                     )
                     drawRoundRect(
-                        color = ChromeColors.background,
+                        color = chrome.background,
                         topLeft = Offset(backLeft - 2.dp.toPx(), backTop + 2.dp.toPx()),
                         size = Size(side, side - 2.dp.toPx())
                     )
