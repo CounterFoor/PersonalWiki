@@ -7,8 +7,8 @@
 | --- | --- | --- |
 | [app-framework.md](app-framework.md) | 依赖装配、导航与返回栈、底部 Tab、应用入口 | ✅ |
 | [notes.md](notes.md) | 笔记列表、搜索过滤、新建 / 编辑 / 删除、相对时间 | ✅ |
+| [editor-mode-switch.md](editor-mode-switch.md) | 编辑 / 预览模式条；编辑区内的 Typora 式所见即所得（语法符号在非光标行隐藏）、回车续列表、括号配对、格式栏与快捷键（见文末「所见即所得编辑」） | ✅ 桌面实机走查通过（261 tests）；Android / 鸿蒙未重编 |
 | [markdown-editor.md](markdown-editor.md) | 端侧 Markdown 编辑 / 预览、语法矩阵、富文本渲染、插入图片与 `ImageStore` 契约（四端实现矩阵） | ✅（iOS 插入待接入） |
-| [editor-mode-switch.md](editor-mode-switch.md) | 编辑器模式条（编辑 / 预览）与 Markdown 标题层级渲染 | ✅ |
 | [harmony-image-picker.md](harmony-image-picker.md) | 鸿蒙端插入图片：PhotoViewPicker → 沙箱复制 → `image://` 引用（Kotlin / C++ / ArkTS 三层桥接） | ✅ 代码 + HAP 构建通过，待真机选图验证 |
 | [persistence.md](persistence.md) | SQLDelight schema、三端驱动、首启动种子、重启不丢 | ✅（鸿蒙 ⏳） |
 | [settings-theme.md](settings-theme.md) | 设置页、主题模式、偏好持久化现状 | ✅ |
