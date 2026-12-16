@@ -55,8 +55,8 @@ import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
 import com.asd.plume.ui.components.BrandMark
 import com.asd.plume.ui.theme.PlumeTheme
+import java.awt.MouseInfo
 import java.awt.Point
-import kotlin.math.roundToInt
 
 /** 自绘标题栏的高度；与 DesktopSettings 的独立工具栏无关，只属于窗口最上面这一条。 */
 internal val TitleBarHeight = 40.dp
@@ -195,20 +195,47 @@ internal fun PlumeTitleBar(
     }
 }
 
-/** 拖动移动窗口；双击最大化 / 还原。最大化时起拖会先还原，再跟随鼠标移动。 */
+/**
+ * 拖动移动窗口；双击最大化 / 还原。最大化时起拖会先还原，再跟随鼠标移动。
+ *
+ * 位置用「按下时的窗口位置 + 指针在屏幕上的总位移」算，而不是把每帧的 dragAmount 累加到 window.location：
+ * 窗口跟着指针移动后，指针在窗口内的相对坐标会被反向改写，按增量累加会来回过冲（表现为拖动时窗口抖动）。
+ * 屏幕绝对坐标不受窗口自身移动影响，因此不会形成反馈回路。
+ */
 private fun Modifier.chromeDrag(window: java.awt.Window, state: WindowState): Modifier = this
     .pointerInput(window, state) {
-        detectDragGestures { change, dragAmount ->
-            change.consume()
-            if (state.placement == WindowPlacement.Maximized) {
-                state.placement = WindowPlacement.Floating
+        var anchorPointer: Point? = null
+        var anchorWindow: Point? = null
+        detectDragGestures(
+            onDragStart = {
+                anchorPointer = MouseInfo.getPointerInfo()?.location
+                anchorWindow = null
+            },
+            onDragEnd = { anchorPointer = null; anchorWindow = null },
+            onDragCancel = { anchorPointer = null; anchorWindow = null },
+            onDrag = { change, _ ->
+                change.consume()
+                if (state.placement == WindowPlacement.Maximized) {
+                    state.placement = WindowPlacement.Floating
+                    // 还原后的窗口位置由系统异步写回：下一帧再取锚点，避免用最大化时的坐标起算。
+                    anchorWindow = null
+                    anchorPointer = MouseInfo.getPointerInfo()?.location
+                    return@detectDragGestures
+                }
+                val pointer = MouseInfo.getPointerInfo()?.location ?: return@detectDragGestures
+                if (anchorWindow == null) {
+                    anchorWindow = window.location
+                    anchorPointer = pointer
+                }
+                val from = anchorPointer ?: return@detectDragGestures
+                val base = anchorWindow ?: return@detectDragGestures
+                val target = Point(
+                    base.x + pointer.x - from.x,
+                    base.y + pointer.y - from.y
+                )
+                if (window.location != target) window.location = target
             }
-            val location = window.location
-            window.location = Point(
-                location.x + dragAmount.x.roundToInt(),
-                location.y + dragAmount.y.roundToInt()
-            )
-        }
+        )
     }
     .pointerInput(window, state) {
         detectTapGestures(
