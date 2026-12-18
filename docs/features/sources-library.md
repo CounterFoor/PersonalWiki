@@ -55,5 +55,7 @@ TXT：BasicTextField 编辑 workingText → 点「保存」→ repository.upsert
 ## 验证方式
 
 - `./gradlew.bat :composeApp:compileKotlinDesktop` 通过；`desktopTest` 33 suites / 261 tests / 0 failures。
-- 桌面实测（`PLUME_START` 预置页）：资料库页在中文与英文下均渲染；PDF 摘录与关联提示可见；导入 / 翻页 / 保存按钮齐全（自动化截图见 `.tools/g2-sources-en.png`）。
-- 手动走查建议：选一个本地 PDF 关联后翻页；编辑 TXT 保存后重启确认持久化。
+- 桌面实测（`PLUME_START` 预置页）：资料库页在中文与英文下均渲染；PDF 摘录与关联提示可见；导入 / 翻页 / 保存按钮齐全（截图 `.tools/g2-sources-en.png`）。
+- 桌面实测（2026-12-18 23:45，真实鼠标 + 系统文件对话框）：给 `building-a-second-brain.pdf` 点「选择本地 PDF」→ 文件对话框选入一个本地两页测试 PDF → 顶部提示「已关联 preview-test.pdf」、列表行出现「已关联原文件」、正文逐页渲染第 1/2 页 → 点「下一页」显示第 2/2 页且「下一页」置灰（截图 `.tools/h4-pdf-linked.png`、`.tools/h4-pdf-page2.png`）。
+- 桌面实测（同上）：`reading-list-2024.txt` 输入框末尾追加文字 →「33 字符 · 有未保存的修改」、保存按钮变主色 → 点「保存」→ 顶部「已保存 reading-list-2024.txt」、状态回到「33 字符 · 已保存」、保存按钮置灰（截图 `.tools/h4-txt-edit.png`、`.tools/h4-txt-saved.png`）。
+- 实测后已用测试前备份的 `plume.db` 还原并重启应用，验证产生的关联与文本改动未留在用户数据里；重启后持久化未另行验证（按实现保存即写库）。

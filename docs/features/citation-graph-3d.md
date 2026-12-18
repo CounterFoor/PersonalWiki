@@ -48,4 +48,6 @@ WikiGraphScreen(repository) → repository.observeGraph()（节点 / 边 / dangl
 
 - `compileKotlinDesktop` 通过；`desktopTest` 33 suites / 261 tests / 0 failures。
 - 桌面实测（2026-12-18，1440×900）：中文 / 英文「引用图谱」页：3D 小图 + 图例 + 全屏按钮 + 节点信息面板正常渲染，节点标签可见（截图 `.tools/g1-graph.png`、`.tools/g2-graph-en.png`）。
-- 未自动化：全屏点击、拖动旋转、节点信息面板的真实鼠标交互（截图环境为锁定桌面自动截图；需人工走查）。
+- 桌面实测（2026-12-18 23:36，真实鼠标）：在 3D 画布空白处按下并拖动 260×70px → 节点与标签整体转到新视角（拖动前后截图哈希不同，`.tools/g4-graph.png` → `.tools/g4-graph-rot.png`）。
+- 桌面实测：点击「知识库总览」节点 → 该节点出现高亮圆环，右侧「节点信息」显示 页面/总览 徽标、标题、`overview.md`、简介、标签、6 引用 / 0 被引用 与「打开文档」按钮（截图 `.tools/g4-graph-node.png`）；点「全屏」进入沉浸 3D 网络（左上「退出全屏」、右上图例、右侧节点信息面板，截图 `.tools/g4-graph-fs.png`），再点「退出全屏」返回原列表页。
+- 未点击验证：「打开文档」按钮跳转（代码路径 `onOpenPage(node.path)` → `activate(DesktopTab.Page)`，与节点列表行一致）。

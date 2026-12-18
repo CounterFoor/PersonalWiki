@@ -52,3 +52,4 @@
 - `./gradlew.bat :composeApp:compileKotlinDesktop` 通过；`desktopTest` 33 suites / 261 tests / 0 failures。
 - 桌面实测（2026-12-18）：设置页切 English → 顶栏 / 侧栏 / 设置页文字即时变英文（窗口标题 `Plume · Local-first knowledge base`）；笔记页（Notes / New Note / 空态）、资料库（Import file 等）、引用图谱（Citation Graph / 3D Knowledge Network / Node info / Fullscreen）截图为英文；切回中文成功。
 - 截图：`.tools/g2-settings-en.png`、`.tools/g2-notes-en.png`、`.tools/g2-sources-en.png`、`.tools/g2-graph-en.png`（工作区临时产物，未入库）。
+- 移动端（Android / iOS / 鸿蒙）本轮只做了共享代码接入，未上真机、未单独编译 Android/iOS 目标；桌面端编译与 `desktopTest` 已通过。
