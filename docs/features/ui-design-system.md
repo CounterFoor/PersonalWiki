@@ -116,3 +116,10 @@ PLUME_START=wiki ./gradlew.bat :composeApp:run
 - 2026-12-17（v4 修正）：`PlumeTitleBar.kt` 的 `chromeDrag` 由「累加 `dragAmount`」改为「屏幕绝对指针锚点」定位，修复拖动顶栏移窗时的抖动。验证：`:composeApp:compileKotlinDesktop` BUILD SUCCESSFUL；`:composeApp:createDistributable -x downloadWix` BUILD SUCCESSFUL；打包产物用 Win32 鼠标事件合成拖动回归：水平 200px / 20 步窗口左缘每步 +10px（1:1 单调）、反向斜拖同步线性、双击顶栏最大化 2560×1440 / 再双击还原、还原后续拖仍 1:1。
 - 2026-12-17（v5）：按用户「界面上统一色」反馈，把侧栏与自绘顶栏并入暖纸色阶——`DesktopKit.kt` 的 `InkRail` → `SideRail`（`@Composable` getter，浅色取 `MaterialTheme` 令牌，深色沿用 `#141311` 等暗色值），`RailRow` 在浅色改为白卡 + 发丝边 + 主色竖线；`PlumeTitleBar.kt` 的 `ChromeColors` → `ChromePalette` + `chromePalette()` + `LocalChromePalette`，浅色顶栏 = 画布 `#EFEAE1`、深色仍 `#171614`；`DesktopWorkspace.kt` 的 `railInk` 改为 `SideRail.background`，手柄竖条浅色一律 `primary`。验证：`:composeApp:compileKotlinDesktop`、`:composeApp:desktopTest`（31 suites / 216 tests / 0 failures）、`:composeApp:createDistributable -x downloadWix` BUILD SUCCESSFUL；打包产物 1440×900 四屏 + 深色设置 / 笔记 + 浅色恢复走查 OK（`.tools/f-*.png`）。
 - 踩坑记录：`commonMain` 不能引用 `java.lang.Math`（Kotlin/Native 无此类），数学函数统一用 `kotlin.math`；`PlumeTheme` 若只调 `MaterialTheme`，`LocalContentColor` 是黑色，深色主题会出现「深底黑字」；`desktopTest` 的结果若用 `gradlew -q` 静默运行则看不到汇总，需读 `composeApp/build/test-results/desktopTest/TEST-*.xml` 统计 tests / failures。
+
+## 2026-12-18 v6 增量
+
+- 桌面侧栏顶部去品牌行，换「＋ 新建笔记」靛蓝实心块（与列表头新建同动作），折叠键在其右。
+- 自绘顶栏：logo 纯图标 + 5 个菜单（文件 / 编辑 / 视图 / 知识 / 帮助）；VSCode 风格菜单行（悬停整行浅底 / ✓ 开关列 / 快捷键右列 / 红色危险项）。
+- 新增「资料库」入口与整屏页（PDF 预览、TXT 编辑、导入）；「引用图谱」顶部 3D 小图 + 全屏。
+- 所有界面字面量走 `I18n.t(zh, en)`；中文 / English 即切即换（设置 → 界面语言）。

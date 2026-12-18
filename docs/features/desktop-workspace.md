@@ -148,3 +148,11 @@ Ctrl+N / 菜单「新建笔记」 ──▶ AppCommand.NewNote ──▶ App 忽
 1. 补交互级走查：自绘顶栏菜单展开 / 窗口三钮、四边缩放命中区、分栏拖拽、信息栏打开态与多页签截图（拖拽移窗与双击最大化 2026-12-17 已实测）。
 2. 补安装包打包（本机 `downloadWix` 访问 github 失败，`build/wix311` 目前只是占位；`createDistributable -x downloadWix` 可出 app-image）。
 3. 列表虚拟化在万级笔记下的表现（当前 `LazyColumn` 已够用，待压测）。
+
+## 2026-12-18 v6 变更
+
+- 侧栏顶部：删除品牌行（logo + 羽记 + 副标题 + 折叠键）；改为整行「＋ 新建笔记」主按钮（`SidebarNewNoteButton`，靛蓝实心、与列表头「新建」同一动作），折叠键并排放在按钮右侧。顶栏左侧 logo 保留为纯图标（可拖拽移动窗口）。
+- 自绘顶栏菜单扩充为 5 个：文件 / 编辑 / 视图 / 知识 / 帮助（VSCode 风格：高亮行、开关项左侧 ✓、右列快捷键、危险项红字）。详见 windows-desktop.md。
+- 侧栏底部新增「资料库」入口（`DesktopTool.Sources`，Ctrl+3）→ 整屏 `DesktopSourcesScreen`（PDF 预览 / TXT 编辑 / 导入），见 sources-library.md。
+- 「引用图谱」页顶部改为 3D 知识网络小图 + 节点信息面板 + 全屏按钮，见 citation-graph-3d.md。
+- 全部界面文案接入 `I18n.t`，设置页新增「界面语言（跟随系统 / 中文 / English）」，见 i18n-language.md。

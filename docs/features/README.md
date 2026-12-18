@@ -23,6 +23,9 @@
 | [topics.md](topics.md) | 知识网络（Topic）与文档标签（Tag）：网络隔离图谱空间、文档多标签归类、两级筛选 | ✅ |
 | [wiki-network-picker.md](wiki-network-picker.md) | 知识网络筛选：最近使用 3 个 + 全量选择抽屉（搜索 / 未归属 / 新建）、`lastUsedAt` 存储与老库迁移 | ✅ |
 | [wiki-orbit-3d.md](wiki-orbit-3d.md) | 知识网络 3D 沉浸视图：可旋转立方体、节点跳转、引用边 | ✅ |
+| [citation-graph-3d.md](citation-graph-3d.md) | 引用图谱：页顶 3D 知识网络小图（拖动旋转、节点名称、节点信息面板）+ 全屏 | ✅ 桌面实测（中 / 英） |
+| [sources-library.md](sources-library.md) | 资料库：PDF 导入 / 逐页预览 / 重新关联原文件、抽取文本摘录；TXT 查看与编辑保存 | ✅ 桌面实测 |
+| [i18n-language.md](i18n-language.md) | 跨端中英文切换：跟随系统 / 中文 / English，桌面与移动端全量界面文案（部分 CLI / lint 文案未译） | ✅ 桌面实测 |
 | [harmony-persistence.md](harmony-persistence.md) | 鸿蒙端沙箱文件持久化（OhosStorage + 四个文件仓储） | ✅ |
 | [harmony-system-integration.md](harmony-system-integration.md) | 华为账号（Account Kit）、系统分享（Share Kit）、返回键桥接、按钮对比度修复 | ✅ / 分享待真机 |
 
