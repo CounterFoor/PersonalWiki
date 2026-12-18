@@ -214,6 +214,21 @@ fun DesktopWorkspace(
         activate(DesktopTab.Draft(composerKey))
     }
 
+    // 侧栏切换分区时让页签高亮与详情内容保持一致：优先激活该分区最近的一个页签。
+    fun showSection(next: DesktopSectionView) {
+        if (next == DesktopSectionView.Settings) {
+            section = next
+            return
+        }
+        val match = when (next) {
+            DesktopSectionView.Notes -> tabs.lastOrNull { it is DesktopTab.Note || it is DesktopTab.Draft }
+            DesktopSectionView.Wiki -> tabs.lastOrNull { it is DesktopTab.Page }
+            else -> null
+        }
+        if (match != null) activate(match) else { section = next; activeTab = null }
+        if (next != DesktopSectionView.Notes) draft = null
+    }
+
     fun closeTab(tab: DesktopTab) {
         val remaining = tabs.filterNot { it.key == tab.key }
         tabs = remaining
@@ -356,18 +371,15 @@ fun DesktopWorkspace(
             if (sidebarOpen) {
                 DesktopSidebar(
                     section = section,
-                    onSection = { next ->
-                        section = next
-                        if (next != DesktopSectionView.Notes) draft = null
-                    },
+                    onSection = { next -> showSection(next) },
                     onNewNote = { startNewNote() },
                     notes = notes,
                     topics = topics,
                     selectedTopic = selectedTopic,
-                    onSelectTopic = { selectedTopic = it; section = DesktopSectionView.Wiki },
+                    onSelectTopic = { selectedTopic = it; showSection(DesktopSectionView.Wiki) },
                     noteTags = notes.flatMap { it.tags }.distinct().sorted(),
                     tagFilter = tagFilter,
-                    onTag = { tag -> tagFilter = tag; section = DesktopSectionView.Notes },
+                    onTag = { tag -> tagFilter = tag; showSection(DesktopSectionView.Notes) },
                     onOpenGraph = { tool = DesktopTool.Graph },
                     onOpenLint = { tool = DesktopTool.Lint },
                     onOpenOrbit = { tool = DesktopTool.Orbit(selectedTopic) },
