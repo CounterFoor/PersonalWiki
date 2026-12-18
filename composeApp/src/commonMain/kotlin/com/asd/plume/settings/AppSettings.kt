@@ -1,5 +1,6 @@
 package com.asd.plume.settings
 
+import com.asd.plume.i18n.AppLanguage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,11 +29,18 @@ class AppSettings {
     private val _motion = MutableStateFlow(MotionPreference.System)
     val motion: StateFlow<MotionPreference> = _motion.asStateFlow()
 
+    private val _language = MutableStateFlow(AppLanguage.System)
+    val language: StateFlow<AppLanguage> = _language.asStateFlow()
+
     fun setThemeMode(mode: ThemeMode) {
         _themeMode.value = mode
     }
 
     fun setMotion(preference: MotionPreference) {
         _motion.value = preference
+    }
+
+    fun setLanguage(mode: AppLanguage) {
+        _language.value = mode
     }
 }

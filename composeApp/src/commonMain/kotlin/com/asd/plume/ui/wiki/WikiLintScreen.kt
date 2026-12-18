@@ -45,6 +45,7 @@ import com.asd.plume.ui.components.EmptyState
 import com.asd.plume.ui.components.HeroHeader
 import com.asd.plume.ui.components.IconAction
 import com.asd.plume.ui.components.SectionHeader
+import com.asd.plume.i18n.I18n
 import com.asd.plume.ui.theme.LocalPlumePalette
 import com.asd.plume.ui.theme.Radius
 import com.asd.plume.ui.theme.Spacing
@@ -76,7 +77,7 @@ fun WikiLintScreen(
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = scheme.background),
-                title = { Text("体检", style = MaterialTheme.typography.headlineSmall) },
+                title = { Text(I18n.t("体检", "Lint"), style = MaterialTheme.typography.headlineSmall) },
                 navigationIcon = { IconAction(kind = AppIconKind.Back, onClick = onBack) }
             )
         }
@@ -95,11 +96,11 @@ fun WikiLintScreen(
         ) {
             item {
                 HeroHeader(
-                    title = if (errors.isEmpty()) "结构健康" else "需要修复",
-                    subtitle = "检查项：frontmatter、可视化、脚注解析、跨页链接、孤页、未引用源、过期页",
+                    title = if (errors.isEmpty()) I18n.t("结构健康", "Structure is healthy") else I18n.t("需要修复", "Needs fixing"),
+                    subtitle = I18n.t("检查项：frontmatter、可视化、脚注解析、跨页链接、孤页、未引用源、过期页", "Checks: frontmatter, visuals, footnote parsing, cross-page links, orphans, uncited sources, stale pages"),
                     stats = listOf(
-                        errors.size.toString() to "错误",
-                        warnings.size.toString() to "提醒"
+                        errors.size.toString() to I18n.t("错误", "Errors"),
+                        warnings.size.toString() to I18n.t("提醒", "Warnings")
                     )
                 )
             }
@@ -108,20 +109,20 @@ fun WikiLintScreen(
                 item {
                     EmptyState(
                         icon = AppIconKind.Lint,
-                        title = "全部通过",
-                        message = "页面结构、引用与可视化都符合规范"
+                        title = I18n.t("全部通过", "All checks passed"),
+                        message = I18n.t("页面结构、引用与可视化都符合规范", "Page structure, citations and visuals meet the guidelines")
                     )
                 }
             }
 
             if (errors.isNotEmpty()) {
-                item { SectionHeader(title = "错误 · 必须修", count = errors.size) }
+                item { SectionHeader(title = I18n.t("错误 · 必须修", "Errors · must fix"), count = errors.size) }
                 items(errors, key = { it.code + it.path }) { finding ->
                     FindingCard(finding, onOpenPage)
                 }
             }
             if (warnings.isNotEmpty()) {
-                item { SectionHeader(title = "提醒 · 维护债", count = warnings.size) }
+                item { SectionHeader(title = I18n.t("提醒 · 维护债", "Warnings · maintenance debt"), count = warnings.size) }
                 items(warnings, key = { it.code + it.path }) { finding ->
                     FindingCard(finding, onOpenPage)
                 }

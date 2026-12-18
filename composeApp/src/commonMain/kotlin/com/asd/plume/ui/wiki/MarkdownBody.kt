@@ -1,5 +1,6 @@
 package com.asd.plume.ui.wiki
 
+import com.asd.plume.i18n.I18n
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -118,7 +119,7 @@ fun MarkdownBody(
                 ) {
                     if (block.language.isNotBlank()) {
                         Text(
-                            text = if (block.language == "mermaid") "关系图（mermaid）" else block.language,
+                            text = if (block.language == "mermaid") I18n.t("关系图（mermaid）", "Diagram (mermaid)") else block.language,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
                             modifier = Modifier.padding(bottom = 6.dp)
@@ -181,21 +182,21 @@ private fun MarkdownImageBlock(
         failure = null
         val store = imageStore
         if (store == null) {
-            failure = "未接入图片仓库"
+            failure = I18n.t("未接入图片仓库", "Image store not connected")
             return@LaunchedEffect
         }
         if (!store.isSupported) {
-            failure = "当前平台暂不支持显示本地图片"
+            failure = I18n.t("当前平台暂不支持显示本地图片", "Local images are not supported on this platform")
             return@LaunchedEffect
         }
         val bytes = withContext(Dispatchers.Default) { store.load(id) }
         if (bytes == null || bytes.isEmpty()) {
-            failure = "图片已丢失（$id）"
+            failure = I18n.t("图片已丢失（$id）", "Image missing ($id)")
             return@LaunchedEffect
         }
         val decoded = runCatching { withContext(Dispatchers.Default) { bytes.decodeToImageBitmap() } }.getOrNull()
         if (decoded == null) {
-            failure = "图片无法解码（$id）"
+            failure = I18n.t("图片无法解码（$id）", "Image cannot be decoded ($id)")
         } else {
             bitmap = decoded
         }
@@ -205,14 +206,14 @@ private fun MarkdownImageBlock(
     if (current != null) {
         Image(
             bitmap = current,
-            contentDescription = alt.ifBlank { "笔记图片" },
+            contentDescription = alt.ifBlank { I18n.t("笔记图片", "Note image") },
             contentScale = ContentScale.FillWidth,
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(10.dp))
         )
     } else {
-        Placeholder(label = failure ?: "图片加载中…")
+        Placeholder(label = failure ?: I18n.t("图片加载中…", "Loading image…"))
     }
 }
 

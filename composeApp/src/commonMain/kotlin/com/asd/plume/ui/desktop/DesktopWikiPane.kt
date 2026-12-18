@@ -45,6 +45,7 @@ import com.asd.plume.ui.wiki.MarkdownBody
 import com.asd.plume.ui.wiki.pageKindContainer
 import com.asd.plume.ui.wiki.pageKindContent
 import com.asd.plume.wiki.WikiPage
+import com.asd.plume.i18n.I18n
 import com.asd.plume.wiki.WikiRepository
 
 /**
@@ -72,7 +73,7 @@ internal fun DesktopWikiPagePane(
             modifier = modifier.fillMaxSize().padding(Spacing.xxl),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm)
         ) {
-            Text("找不到页面", style = MaterialTheme.typography.titleMedium)
+            Text(I18n.t("找不到页面", "Page not found"), style = MaterialTheme.typography.titleMedium)
             Text(
                 text = path,
                 style = MaterialTheme.typography.bodySmall,
@@ -187,7 +188,7 @@ internal fun DesktopWikiPagePane(
                         )
                     )
                     if (citations.isNotEmpty()) {
-                        DesktopSection("引用来源", citations.size)
+                        DesktopSection(I18n.t("引用来源", "Citations"), citations.size)
                         citations.forEach { edge ->
                             Column(modifier = Modifier.fillMaxWidth()) {
                                 Row(
@@ -219,7 +220,7 @@ internal fun DesktopWikiPagePane(
                         }
                     }
                     if (backlinks.isNotEmpty()) {
-                        DesktopSection("被引用", backlinks.size)
+                        DesktopSection(I18n.t("被引用", "Backlinks"), backlinks.size)
                         backlinks.forEach { edge ->
                             DesktopRow(
                                 onClick = { onOpenPage(edge.sourceId) },

@@ -67,6 +67,7 @@ import com.asd.plume.ui.components.PillSearchField
 import com.asd.plume.ui.components.SectionHeader
 import com.asd.plume.ui.components.TagPill
 import com.asd.plume.ui.components.TopicChip
+import com.asd.plume.i18n.I18n
 import com.asd.plume.ui.theme.Border
 import com.asd.plume.ui.theme.IconSize
 import com.asd.plume.ui.theme.Radius
@@ -145,9 +146,9 @@ fun WikiListScreen(
     val selectedIsRecent = selectedTopic != null && recentTopics.any { it.id == selectedTopic.id }
     // 全量入口的文案跟着当前选中态走：选中不在最近列表里的网络时，入口直接显示它的名字。
     val pickerEntryText = when {
-        selectedIsUnassigned -> "未归属"
+        selectedIsUnassigned -> I18n.t("未归属", "Unassigned")
         selectedTopic != null && !selectedIsRecent -> selectedTopic.name
-        else -> "全部网络"
+        else -> I18n.t("全部网络", "All networks")
     }
     val pickerEntrySelected = selectedIsUnassigned || (selectedTopic != null && !selectedIsRecent)
 
@@ -193,7 +194,7 @@ fun WikiListScreen(
                 PillSearchField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = "搜索页面、源文件与批注"
+                    placeholder = I18n.t("搜索页面、源文件与批注", "Search pages, sources and annotations")
                 )
             }
 
@@ -213,14 +214,14 @@ fun WikiListScreen(
 
             if (query.isNotBlank()) {
                 item(key = "search-header") {
-                    SectionHeader(title = "搜索结果", count = hits.size)
+                    SectionHeader(title = I18n.t("搜索结果", "Search results"), count = hits.size)
                 }
                 if (hits.isEmpty()) {
                     item(key = "search-empty") {
                         EmptyState(
                             icon = AppIconKind.Search,
-                            title = "没有命中",
-                            message = "「$query」在页面正文、源文件与批注里都没有出现"
+                            title = I18n.t("没有命中", "No results"),
+                            message = I18n.t("「$query」在页面正文、源文件与批注里都没有出现", "“$query” does not appear in pages, sources or annotations")
                         )
                     }
                 } else {
@@ -279,9 +280,9 @@ fun WikiListScreen(
                     title = buildString {
                         append(
                             when {
-                                selectedIsUnassigned -> "未归属文档"
+                                selectedIsUnassigned -> I18n.t("未归属文档", "Unassigned documents")
                                 selectedTopic != null -> selectedTopic.name
-                                else -> "全部文档"
+                                else -> I18n.t("全部文档", "All documents")
                             }
                         )
                         if (selectedTag != null) append(" · #").append(selectedTag)
@@ -294,8 +295,8 @@ fun WikiListScreen(
                 item(key = "body-empty") {
                     EmptyState(
                         icon = AppIconKind.Search,
-                        title = "这个范围还没有文档",
-                        message = "换个知识网络或标签看看"
+                        title = I18n.t("这个范围还没有文档", "No documents in this scope"),
+                        message = I18n.t("换个知识网络或标签看看", "Try another network or tag")
                     )
                 }
             } else {
@@ -338,13 +339,13 @@ fun WikiListScreen(
     if (showNewNetwork) {
         AlertDialog(
             onDismissRequest = { showNewNetwork = false; newNetworkName = "" },
-            title = { Text("新建知识网络") },
+            title = { Text(I18n.t("新建知识网络", "New knowledge network")) },
             text = {
                 OutlinedTextField(
                     value = newNetworkName,
                     onValueChange = { newNetworkName = it },
                     singleLine = true,
-                    label = { Text("网络名") },
+                    label = { Text(I18n.t("网络名", "Network name")) },
                     modifier = Modifier.fillMaxWidth()
                 )
             },
@@ -363,10 +364,10 @@ fun WikiListScreen(
                             selectedTag = null
                         }
                     }
-                ) { Text("创建") }
+                ) { Text(I18n.t("创建", "Create")) }
             },
             dismissButton = {
-                TextButton(onClick = { showNewNetwork = false; newNetworkName = "" }) { Text("取消") }
+                TextButton(onClick = { showNewNetwork = false; newNetworkName = "" }) { Text(I18n.t("取消", "Cancel")) }
             }
         )
     }
@@ -441,12 +442,12 @@ internal fun NetworkPickerSheet(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "选择知识网络",
+                    text = I18n.t("选择知识网络", "Choose a knowledge network"),
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    text = "${topics.size} 个网络",
+                    text = I18n.t("${topics.size} 个网络", "${topics.size} networks"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -454,7 +455,7 @@ internal fun NetworkPickerSheet(
             PillSearchField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = "搜索网络名称或描述"
+                placeholder = I18n.t("搜索网络名称或描述", "Search network names or descriptions")
             )
             LazyColumn(
                 modifier = Modifier
@@ -464,16 +465,16 @@ internal fun NetworkPickerSheet(
             ) {
                 item(key = "all-networks") {
                     NetworkOptionRow(
-                        title = "全部网络",
-                        meta = "共 $totalCount 篇文档",
+                        title = I18n.t("全部网络", "All networks"),
+                        meta = I18n.t("共 $totalCount 篇文档", "$totalCount documents"),
                         selected = selectedTopicId == null,
                         onClick = { onSelect(null) }
                     )
                 }
                 item(key = "unassigned") {
                     NetworkOptionRow(
-                        title = "未归属",
-                        meta = "还没归到网络的 $unassignedCount 篇文档",
+                        title = I18n.t("未归属", "Unassigned"),
+                        meta = I18n.t("还没归到网络的 $unassignedCount 篇文档", "$unassignedCount documents not in a network yet"),
                         selected = selectedTopicId == UnassignedNetworkId,
                         onClick = { onSelect(UnassignedNetworkId) }
                     )
@@ -484,7 +485,7 @@ internal fun NetworkPickerSheet(
                 if (filteredTopics.isEmpty()) {
                     item(key = "empty") {
                         Text(
-                            text = if (topics.isEmpty()) "还没有知识网络，点下面新建一个" else "没有匹配的网络",
+                            text = if (topics.isEmpty()) I18n.t("还没有知识网络，点下面新建一个", "No networks yet. Create one below.") else I18n.t("没有匹配的网络", "No matching networks"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(vertical = Spacing.sm)
@@ -495,7 +496,7 @@ internal fun NetworkPickerSheet(
                         NetworkOptionRow(
                             title = topic.name,
                             meta = buildString {
-                                append(pagesPerNetwork[topic.id] ?: 0).append(" 篇文档")
+                                append(pagesPerNetwork[topic.id] ?: 0).append(I18n.t(" 篇文档", " documents"))
                                 if (topic.description.isNotBlank()) {
                                     append(" · ").append(topic.description)
                                 }
@@ -523,7 +524,7 @@ internal fun NetworkPickerSheet(
                                 tint = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = "新建网络",
+                                text = I18n.t("新建网络", "New network"),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -627,7 +628,7 @@ internal fun TagFilterRow(
     ChipRow {
         item {
             TopicChip(
-                text = "全部标签",
+                text = I18n.t("全部标签", "All tags"),
                 selected = selectedTag == null,
                 onClick = onClearTag
             )
@@ -653,25 +654,25 @@ private fun WikiHero(
     onOpenLint: () -> Unit
 ) {
     HeroHeader(
-        title = "知识网络",
-        subtitle = "页面之间靠脚注引用与跨页链接相连，写入即更新图谱。",
+        title = I18n.t("知识网络", "Knowledge network"),
+        subtitle = I18n.t("页面之间靠脚注引用与跨页链接相连，写入即更新图谱。", "Pages link via footnote citations and cross-page links; the graph updates as you write."),
         stats = listOf(
-            pageCount.toString() to "页面",
-            sourceCount.toString() to "源文件",
-            edgeCount.toString() to "引用边"
+            pageCount.toString() to I18n.t("页面", "Pages"),
+            sourceCount.toString() to I18n.t("源文件", "Sources"),
+            edgeCount.toString() to I18n.t("引用边", "Citation edges")
         ),
         header = {
             AppIcon(kind = AppIconKind.Wiki, size = 18.dp, tint = Color.White)
             Spacer(modifier = Modifier.width(6.dp))
             Text(
-                text = "百科",
+                text = I18n.t("百科", "Wiki"),
                 style = MaterialTheme.typography.labelLarge,
                 color = Color.White.copy(alpha = 0.9f)
             )
             Spacer(modifier = Modifier.weight(1f))
             IconAction(
                 kind = AppIconKind.Graph,
-                label = "图谱",
+                label = I18n.t("图谱", "Graph"),
                 onClick = onOpenGraph,
                 tint = Color.White,
                 container = Color.White.copy(alpha = 0.16f)
@@ -679,7 +680,7 @@ private fun WikiHero(
             Spacer(modifier = Modifier.width(Spacing.xs))
             IconAction(
                 kind = AppIconKind.Lint,
-                label = "体检",
+                label = I18n.t("体检", "Lint"),
                 onClick = onOpenLint,
                 tint = Color.White,
                 container = Color.White.copy(alpha = 0.16f)
@@ -702,7 +703,7 @@ private fun HubCard(page: WikiPage, onOpenPage: (String) -> Unit) {
             verticalArrangement = Arrangement.spacedBy(Spacing.xs)
         ) {
             AppBadge(
-                text = "总览 · 枢纽页",
+                text = I18n.t("总览 · 枢纽页", "Overview · Hub"),
                 container = scheme.primary,
                 content = scheme.onPrimary
             )
@@ -723,7 +724,7 @@ private fun HubCard(page: WikiPage, onOpenPage: (String) -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
             ) {
                 Text(
-                    text = "进入枢纽页",
+                    text = I18n.t("进入枢纽页", "Open hub"),
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.onPrimaryContainer.copy(alpha = 0.75f)
                 )
@@ -847,7 +848,7 @@ private fun SearchHitCard(hit: SearchHit, onOpenPage: (String) -> Unit, modifier
                     overflow = TextOverflow.Ellipsis
                 )
                 AppBadge(
-                    text = if (hit.kind == SourceKind.Wiki) "页面" else "源文件",
+                    text = if (hit.kind == SourceKind.Wiki) I18n.t("页面", "Pages") else I18n.t("源文件", "Sources"),
                     container = if (hit.kind == SourceKind.Wiki) {
                         scheme.secondaryContainer
                     } else {
@@ -890,20 +891,20 @@ private fun SourcesSummaryCard(
             verticalArrangement = Arrangement.spacedBy(Spacing.sm)
         ) {
             SectionHeader(
-                title = "引用网络",
-                actionLabel = "看图谱",
+                title = I18n.t("引用网络", "Citation network"),
+                actionLabel = I18n.t("看图谱", "View graph"),
                 onAction = onOpenGraph
             )
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                NetworkMetric("源文件", sourceCount.toString())
-                NetworkMetric("引用边", edgeCount.toString())
-                NetworkMetric("悬空引用", danglingCount.toString())
+                NetworkMetric(I18n.t("源文件", "Sources"), sourceCount.toString())
+                NetworkMetric(I18n.t("引用边", "Citation edges"), edgeCount.toString())
+                NetworkMetric(I18n.t("悬空引用", "Dangling citations"), danglingCount.toString())
             }
             Hairline()
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                TagPill(text = "脚注引用")
-                TagPill(text = "跨页链接")
-                TagPill(text = "自动反链")
+                TagPill(text = I18n.t("脚注引用", "Footnote citation"))
+                TagPill(text = I18n.t("跨页链接", "Cross-page link"))
+                TagPill(text = I18n.t("自动反链", "Auto backlink"))
             }
         }
     }
@@ -961,13 +962,13 @@ private fun OrbitEntryCard(
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "进入 3D 知识网络",
+                    text = I18n.t("进入 3D 知识网络", "Open 3D Knowledge Network"),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = networkName?.let { "「$it」的文档立成一座立方体，拖动旋转、点节点进入" }
-                        ?: "所有文档立成一座立方体，拖动旋转、点节点进入",
+                    text = networkName?.let { I18n.t("「$it」的文档立成一座立方体，拖动旋转、点节点进入", "“$it” documents form a cube — drag to rotate, click a node to open") }
+                        ?: I18n.t("所有文档立成一座立方体，拖动旋转、点节点进入", "All documents form a cube — drag to rotate, click a node to open"),
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onPrimaryContainer.copy(alpha = 0.75f)
                 )

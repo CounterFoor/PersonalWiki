@@ -10,6 +10,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -67,6 +68,7 @@ import com.asd.plume.navigation.AppCommand
 import com.asd.plume.navigation.AppCommands
 import com.asd.plume.navigation.DraftRequests
 import com.asd.plume.navigation.NoteDraft
+import com.asd.plume.i18n.I18n
 import com.asd.plume.navigation.Screen
 import com.asd.plume.ui.components.AppIcon
 import com.asd.plume.ui.components.AppIconKind
@@ -103,6 +105,7 @@ private sealed interface DesktopTab {
 private sealed interface DesktopTool {
     data object Graph : DesktopTool
     data object Lint : DesktopTool
+    data object Sources : DesktopTool
     data class Orbit(val topicId: String?) : DesktopTool
 }
 
@@ -254,6 +257,16 @@ fun DesktopWorkspace(
 
                 AppCommand.CloseTab -> activeTab?.let { closeTab(it) }
 
+                AppCommand.ToggleSidebar -> { sidebarOpen = !sidebarOpen }
+
+                AppCommand.OpenGraph -> tool = DesktopTool.Graph
+
+                AppCommand.OpenLint -> tool = DesktopTool.Lint
+
+                AppCommand.OpenOrbit -> tool = DesktopTool.Orbit(selectedTopic)
+
+                AppCommand.OpenSources -> tool = DesktopTool.Sources
+
                 else -> Unit
             }
         }
@@ -301,6 +314,11 @@ fun DesktopWorkspace(
                     }
                 )
 
+                DesktopTool.Sources -> DesktopSourcesScreen(
+                    repository = container.wikiRepository,
+                    onBack = { tool = null }
+                )
+
                 is DesktopTool.Orbit -> WikiOrbitScreen(
                     repository = container.wikiRepository,
                     topics = topics,
@@ -342,6 +360,7 @@ fun DesktopWorkspace(
                         section = next
                         if (next != DesktopSectionView.Notes) draft = null
                     },
+                    onNewNote = { startNewNote() },
                     notes = notes,
                     topics = topics,
                     selectedTopic = selectedTopic,
@@ -352,6 +371,7 @@ fun DesktopWorkspace(
                     onOpenGraph = { tool = DesktopTool.Graph },
                     onOpenLint = { tool = DesktopTool.Lint },
                     onOpenOrbit = { tool = DesktopTool.Orbit(selectedTopic) },
+                    onOpenSources = { tool = DesktopTool.Sources },
                     onCollapse = { sidebarOpen = false },
                     width = sidebarWidth
                 )
@@ -419,9 +439,9 @@ fun DesktopWorkspace(
                                 activeTab = activeTab,
                                 titleOf = { tab ->
                                     when (tab) {
-                                        is DesktopTab.Note -> notes.firstOrNull { it.id == tab.id }?.title ?: "笔记"
-                                        is DesktopTab.Page -> pages.firstOrNull { it.path == tab.path }?.title ?: "文档"
-                                        is DesktopTab.Draft -> draft?.title?.takeIf { it.isNotBlank() } ?: "新笔记"
+                                        is DesktopTab.Note -> notes.firstOrNull { it.id == tab.id }?.title ?: I18n.t("笔记", "Note")
+                                        is DesktopTab.Page -> pages.firstOrNull { it.path == tab.path }?.title ?: I18n.t("文档", "Document")
+                                        is DesktopTab.Draft -> draft?.title?.takeIf { it.isNotBlank() } ?: I18n.t("新笔记", "New note")
                                     }
                                 },
                                 onActivate = { tab -> if (tab.key != activeTab?.key) activate(tab) },
@@ -465,9 +485,9 @@ fun DesktopWorkspace(
                                         if (path == null) {
                                             DesktopEmptyDetail(
                                                 icon = AppIconKind.Wiki,
-                                                title = "选择一篇文档",
-                                                message = "在中间列表选一篇文档，阅读全文、引用与反链。",
-                                                hint = "Ctrl+F 搜索文档 · Ctrl+2 切到百科"
+                                                title = I18n.t("选择一篇文档", "Select a document"),
+                                                message = I18n.t("在中间列表选一篇文档，阅读全文、引用与反链。", "Pick a document from the list to read it with citations and backlinks."),
+                                                hint = I18n.t("Ctrl+F 搜索文档 · Ctrl+2 切到百科", "Ctrl+F Search documents · Ctrl+2 Go to Wiki")
                                             )
                                         } else {
                                             DesktopWikiPagePane(
@@ -594,12 +614,14 @@ private fun DesktopSidebar(
     topics: List<Topic>,
     selectedTopic: String?,
     onSelectTopic: (String?) -> Unit,
+    onNewNote: () -> Unit,
     noteTags: List<String>,
     tagFilter: String?,
     onTag: (String) -> Unit,
     onOpenGraph: () -> Unit,
     onOpenLint: () -> Unit,
     onOpenOrbit: () -> Unit,
+    onOpenSources: () -> Unit,
     onCollapse: () -> Unit,
     width: Dp
 ) {
@@ -610,62 +632,38 @@ private fun DesktopSidebar(
             .fillMaxHeight()
             .background(railBg)
     ) {
-        // 品牌区：左侧一枚 30dp 印章，右侧「羽记」+ 微型副标。
+        // v6：左上角品牌块删掉，让位给「新建笔记」主按钮；折叠键并排放在按钮右侧。
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(64.dp)
-                .padding(start = 16.dp, end = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(start = 10.dp, end = 8.dp, top = 10.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            BrandMark(size = 30.dp, iconSize = 16.dp)
-            Spacer(modifier = Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "羽记",
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 1.6.sp
-                    ),
-                    color = SideRail.text
-                )
-                Text(
-                    text = "PLUME · 本地知识库",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 9.sp,
-                        lineHeight = 12.sp,
-                        letterSpacing = 1.1.sp
-                    ),
-                    color = SideRail.faint.copy(alpha = 0.85f),
-                    maxLines = 1
-                )
-            }
-            RailIconButton(
-                kind = AppIconKind.Back,
-                onClick = onCollapse,
+            SidebarNewNoteButton(
+                onClick = onNewNote,
+                modifier = Modifier.weight(1f)
             )
+            RailIconButton(kind = AppIconKind.Back, onClick = onCollapse)
         }
-
-        Spacer(modifier = Modifier.height(4.dp))
 
         SidebarItem(
             icon = AppIconKind.Notes,
-            label = "笔记",
+            label = I18n.t("笔记", "Notes"),
             trailing = notes.size.toString(),
             selected = section == DesktopSectionView.Notes,
             onClick = { onSection(DesktopSectionView.Notes) }
         )
         SidebarItem(
             icon = AppIconKind.Wiki,
-            label = "百科",
+            label = I18n.t("百科", "Wiki"),
             trailing = null,
             selected = section == DesktopSectionView.Wiki,
             onClick = { onSection(DesktopSectionView.Wiki) }
         )
         SidebarItem(
             icon = AppIconKind.Settings,
-            label = "设置",
+            label = I18n.t("设置", "Settings"),
             trailing = null,
             selected = section == DesktopSectionView.Settings,
             onClick = { onSection(DesktopSectionView.Settings) }
@@ -673,7 +671,7 @@ private fun DesktopSidebar(
 
         // 标签与知识网络共用一段滚动区：标签少时不会把知识网络顶到窗口中部留下空洞。
         Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-            RailLabel("标签")
+            RailLabel(I18n.t("标签", "Tags"))
             noteTags.forEach { tag ->
                 SidebarItem(
                     icon = null,
@@ -686,17 +684,17 @@ private fun DesktopSidebar(
             }
             if (noteTags.isEmpty()) {
                 Text(
-                    text = "还没有标签",
+                    text = I18n.t("还没有标签", "No tags yet"),
                     style = MaterialTheme.typography.labelSmall,
                     color = SideRail.dim,
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp)
                 )
             }
 
-            RailLabel("知识网络")
+            RailLabel(I18n.t("知识网络", "Networks"))
             SidebarItem(
                 icon = null,
-                label = "全部网络",
+                label = I18n.t("全部网络", "All networks"),
                 trailing = null,
                 selected = selectedTopic == null && section == DesktopSectionView.Wiki,
                 onClick = { onSelectTopic(null) },
@@ -721,10 +719,46 @@ private fun DesktopSidebar(
                 .height(1.dp)
                 .background(SideRail.divider)
         )
-        SidebarAction(icon = AppIconKind.Graph, label = "引用图谱", onClick = onOpenGraph)
-        SidebarAction(icon = AppIconKind.Lint, label = "结构体检", onClick = onOpenLint)
-        SidebarAction(icon = AppIconKind.Sparkle, label = "3D 知识网络", onClick = onOpenOrbit)
+        SidebarAction(icon = AppIconKind.Source, label = I18n.t("资料库", "Sources"), onClick = onOpenSources)
+        SidebarAction(icon = AppIconKind.Graph, label = I18n.t("引用图谱", "Citation Graph"), onClick = onOpenGraph)
+        SidebarAction(icon = AppIconKind.Lint, label = I18n.t("结构体检", "Structure Lint"), onClick = onOpenLint)
+        SidebarAction(icon = AppIconKind.Sparkle, label = I18n.t("3D 知识网络", "3D Network"), onClick = onOpenOrbit)
         Spacer(modifier = Modifier.height(6.dp))
+    }
+}
+
+/** 侧栏顶部的「新建笔记」主按钮：撑满一侧的靛蓝实心块，和列表头的新建是同一个动作。 */
+@Composable
+private fun SidebarNewNoteButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val pressed by interaction.collectIsPressedAsState()
+    val accent = SideRail.accent
+    val container = when {
+        pressed -> accent.copy(alpha = 0.80f)
+        hovered -> accent.copy(alpha = 0.90f)
+        else -> accent
+    }
+    val content = MaterialTheme.colorScheme.onPrimary
+    Row(
+        modifier = modifier
+            .height(36.dp)
+            .clip(RoundedCornerShape(Radius.sm))
+            .background(container)
+            .hoverable(interaction)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        AppIcon(kind = AppIconKind.Plus, size = 15.dp, tint = content)
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = I18n.t("新建笔记", "New Note"),
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+            color = content,
+            maxLines = 1
+        )
     }
 }
 

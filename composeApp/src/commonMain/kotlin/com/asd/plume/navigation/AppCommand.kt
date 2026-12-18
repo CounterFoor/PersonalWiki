@@ -49,6 +49,21 @@ sealed interface AppCommand {
 
     /** 打开设置（桌面：Ctrl+,）。 */
     data object OpenSettings : AppCommand
+
+    /** 显示 / 隐藏左侧导航栏（桌面：视图菜单）。 */
+    data object ToggleSidebar : AppCommand
+
+    /** 打开引用图谱工具页（桌面：知识菜单）。 */
+    data object OpenGraph : AppCommand
+
+    /** 打开结构体检工具页（桌面：知识菜单）。 */
+    data object OpenLint : AppCommand
+
+    /** 打开 3D 知识网络（桌面：知识菜单）。 */
+    data object OpenOrbit : AppCommand
+
+    /** 打开资料库：PDF 预览与 TXT 查看 / 编辑（桌面：知识菜单 / 侧栏）。 */
+    data object OpenSources : AppCommand
 }
 
 /**

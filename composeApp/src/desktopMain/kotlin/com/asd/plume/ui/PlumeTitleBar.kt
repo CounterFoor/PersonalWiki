@@ -43,6 +43,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -113,11 +114,19 @@ private fun chromePalette(): ChromePalette {
     )
 }
 
-/** 标题栏菜单里的一项；[shortcut] 只是展示，真正的快捷键由窗口级 key 处理兜底。 */
+/**
+ * 标题栏菜单里的一项（v7 起对齐 VS Code 的菜单项模型）。
+ *
+ * - [shortcut] 只是展示，真正的快捷键由窗口级 key 处理兜底；
+ * - [checked] 非 null 时左侧保留对勾列（true 画出 ✓），用来表示「信息栏」这类开关项；
+ * - [enabled] 为 false 时置灰且不响应悬停与点击。
+ */
 internal data class ChromeMenuItem(
     val label: String,
     val shortcut: String? = null,
     val danger: Boolean = false,
+    val checked: Boolean? = null,
+    val enabled: Boolean = true,
     val onClick: () -> Unit
 )
 
@@ -163,25 +172,15 @@ internal fun PlumeTitleBar(
                 modifier = Modifier.fillMaxSize(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // 品牌区：可拖拽、可双击。
+                // 品牌区：v6 起只留图标（品牌字标已从侧栏/顶栏撤下），可拖拽、可双击。
                 Row(
                     modifier = Modifier
                         .fillMaxHeight()
                         .chromeDrag(window, windowState)
-                        .padding(start = 14.dp, end = 12.dp),
+                        .padding(start = 14.dp, end = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     BrandMark(size = 20.dp, iconSize = 11.dp)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "羽记",
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 2.sp
-                        ),
-                        color = chrome.text
-                    )
                 }
                 Box(
                     modifier = Modifier
@@ -195,6 +194,7 @@ internal fun PlumeTitleBar(
                     ChromeMenuButton(
                         menu = menu,
                         open = openMenu == menu.label,
+                        anyOpen = openMenu != null,
                         onOpen = { openMenu = menu.label },
                         onClose = { if (openMenu == menu.label) openMenu = null }
                     )
@@ -287,6 +287,7 @@ private fun Modifier.chromeDrag(window: java.awt.Window, state: WindowState): Mo
 private fun ChromeMenuButton(
     menu: ChromeMenu,
     open: Boolean,
+    anyOpen: Boolean,
     onOpen: () -> Unit,
     onClose: () -> Unit
 ) {
@@ -296,12 +297,22 @@ private fun ChromeMenuButton(
     val hovered by interaction.collectIsHoveredAsState()
     val pressed by interaction.collectIsPressedAsState()
     val highlighted = open || hovered || pressed
+    // VS Code 的行为：已经有菜单展开时，鼠标滑到相邻菜单直接切换，不必先点掉旧的。
+    if (hovered && anyOpen && !open) {
+        androidx.compose.runtime.LaunchedEffect(Unit) { onOpen() }
+    }
     Box {
         Box(
             modifier = Modifier
-                .height(26.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(if (highlighted) chrome.hover else Color.Transparent)
+                .height(24.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(
+                    when {
+                        open -> chrome.pressed
+                        highlighted -> chrome.hover
+                        else -> Color.Transparent
+                    }
+                )
                 .hoverable(interaction)
                 .pointerHoverIcon(PointerIcon.Hand)
                 .clickable(
@@ -325,24 +336,24 @@ private fun ChromeMenuButton(
         DropdownMenu(
             expanded = open,
             onDismissRequest = onClose,
-            modifier = Modifier.width(256.dp),
-            offset = DpOffset(0.dp, 4.dp),
-            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.width(288.dp),
+            offset = DpOffset(0.dp, 2.dp),
+            shape = RoundedCornerShape(6.dp),
             containerColor = scheme.surface,
             tonalElevation = 0.dp,
-            shadowElevation = 14.dp,
-            border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.9f))
+            shadowElevation = 18.dp,
+            border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.85f))
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(1.dp)
+                    .padding(horizontal = 4.dp, vertical = 5.dp),
+                verticalArrangement = Arrangement.spacedBy(0.dp)
             ) {
                 menu.items.forEach { item ->
                     if (item == null) {
                         HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                             color = scheme.outlineVariant.copy(alpha = 0.75f)
                         )
                     } else {
@@ -360,32 +371,43 @@ private fun ChromeMenuRow(item: ChromeMenuItem, onDismiss: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val pressed by interaction.collectIsPressedAsState()
+    // VS Code 式高亮：悬停整行铺主色底，文字与快捷键一起反白。
+    val active = item.enabled && (hovered || pressed)
+    val foreground = when {
+        !item.enabled -> scheme.onSurface.copy(alpha = 0.36f)
+        item.danger -> scheme.error
+        active -> scheme.onPrimary
+        else -> scheme.onSurface
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(32.dp)
-            .clip(RoundedCornerShape(7.dp))
-            .background(
-                when {
-                    pressed -> scheme.onSurface.copy(alpha = 0.09f)
-                    hovered -> scheme.onSurface.copy(alpha = 0.055f)
-                    else -> Color.Transparent
-                }
-            )
+            .height(28.dp)
+            .clip(RoundedCornerShape(4.dp))
+            .background(if (active) scheme.primary else Color.Transparent)
             .hoverable(interaction)
             .pointerHoverIcon(PointerIcon.Hand)
-            .clickable(interactionSource = interaction, indication = null) {
-                onDismiss()
-                item.onClick()
+            .clickable(
+                enabled = item.enabled,
+                interactionSource = interaction,
+                indication = null
+            ) {
+                if (item.enabled) {
+                    onDismiss()
+                    item.onClick()
+                }
             }
-            .padding(horizontal = 10.dp),
+            .padding(start = 6.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        Box(modifier = Modifier.width(24.dp).height(18.dp), contentAlignment = Alignment.Center) {
+            if (item.checked == true) CheckGlyph(color = foreground)
+        }
         Text(
             text = item.label,
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
-            color = if (item.danger) scheme.error else scheme.onSurface
+            color = foreground
         )
         if (item.shortcut != null) {
             Spacer(modifier = Modifier.width(20.dp))
@@ -395,9 +417,31 @@ private fun ChromeMenuRow(item: ChromeMenuItem, onDismiss: () -> Unit) {
                     fontSize = 10.5.sp,
                     letterSpacing = 0.4.sp
                 ),
-                color = (if (item.danger) scheme.error else scheme.onSurfaceVariant).copy(alpha = 0.68f)
+                color = when {
+                    active -> scheme.onPrimary.copy(alpha = 0.80f)
+                    else -> (if (item.danger) scheme.error else scheme.onSurfaceVariant).copy(alpha = 0.68f)
+                }
             )
         }
+    }
+}
+
+/** 菜单项左侧的对勾：两段线，圆头圆角，和 VS Code 的 ✓ 外形一致。 */
+@Composable
+private fun CheckGlyph(color: Color) {
+    Canvas(modifier = Modifier.size(12.dp)) {
+        val w = size.width
+        val h = size.height
+        val path = Path().apply {
+            moveTo(w * 0.14f, h * 0.54f)
+            lineTo(w * 0.40f, h * 0.78f)
+            lineTo(w * 0.87f, h * 0.24f)
+        }
+        drawPath(
+            path = path,
+            color = color,
+            style = Stroke(width = 1.7.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
     }
 }
 

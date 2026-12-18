@@ -62,6 +62,7 @@ import com.asd.plume.ui.components.AppIconKind
 import com.asd.plume.ui.components.TagPill
 import com.asd.plume.ui.note.MarkdownLiveField
 import com.asd.plume.ui.note.PreviewBody
+import com.asd.plume.i18n.I18n
 import com.asd.plume.ui.note.codePointLength
 import com.asd.plume.ui.theme.DesktopMetrics
 import com.asd.plume.ui.theme.Radius
@@ -140,18 +141,18 @@ internal fun DesktopNoteEditorPane(
                             )
                             content = TextFieldValue(edit.text, TextRange(edit.cursor))
                             mode = DesktopEditorMode.Edit
-                            status = "已插入图片"
+                            status = I18n.t("已插入图片", "Image inserted")
                         }
 
-                        ImageImportResult.Unsupported -> status = "当前平台暂不支持插入图片"
-                        is ImageImportResult.Failed -> status = "图片导入失败：${imported.message}"
+                        ImageImportResult.Unsupported -> status = I18n.t("当前平台暂不支持插入图片", "Image insertion is not supported on this platform")
+                        is ImageImportResult.Failed -> status = I18n.t("图片导入失败：${imported.message}", "Image import failed: ${imported.message}")
                     }
                     importing = false
                 }
             }
 
             is ImagePickResult.Unsupported -> status = result.message
-            is ImagePickResult.Failed -> status = "选择图片失败：${result.message}"
+            is ImagePickResult.Failed -> status = I18n.t("选择图片失败：${result.message}", "Image picker failed: ${result.message}")
             ImagePickResult.Cancelled -> Unit
         }
     }
@@ -174,7 +175,7 @@ internal fun DesktopNoteEditorPane(
             )
             workingId = id
             savedAt = timestamp
-            status = "已保存"
+            status = I18n.t("已保存", "Saved")
             onSaved(id)
         }
     }
@@ -237,9 +238,9 @@ internal fun DesktopNoteEditorPane(
 
     if (pendingDelete) {
         DesktopConfirmDialog(
-            title = "删除这条笔记？",
-            message = "删除后无法恢复。图片文件会留在数据目录里，不会一并删除。",
-            confirmLabel = "删除",
+            title = I18n.t("删除这条笔记？", "Delete this note?"),
+            message = I18n.t("删除后无法恢复。图片文件会留在数据目录里，不会一并删除。", "This cannot be undone. Image files stay in the data folder."),
+            confirmLabel = I18n.t("删除", "Delete"),
             onConfirm = {
                 pendingDelete = false
                 val id = workingId ?: return@DesktopConfirmDialog
@@ -287,7 +288,7 @@ private fun DesktopEditorToolbar(
             DesktopIconButton(kind = AppIconKind.Trash, onClick = onDelete)
             Spacer(modifier = Modifier.width(4.dp))
         }
-        DesktopPrimaryButton(text = "保存", onClick = onSave, enabled = canSave)
+        DesktopPrimaryButton(text = I18n.t("保存", "Save"), onClick = onSave, enabled = canSave)
     }
 }
 
@@ -332,7 +333,7 @@ private fun DesktopEditorBody(
                     )
                     if (title.isBlank()) {
                         Text(
-                            text = "标题",
+                            text = I18n.t("标题", "Title"),
                             style = MaterialTheme.typography.headlineLarge.copy(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 30.sp,
@@ -361,7 +362,7 @@ private fun DesktopEditorBody(
                         )
                         if (tagsText.isBlank()) {
                             Text(
-                                text = "标签，用逗号分隔（例如 方法, 笔记法）",
+                                text = I18n.t("标签，用逗号分隔（例如 方法, 笔记法）", "Tags, comma separated (e.g. method, zettel)"),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = scheme.onSurfaceVariant.copy(alpha = 0.45f)
                             )
@@ -393,13 +394,13 @@ private fun DesktopEditorBody(
                         ) {
                             AppIcon(kind = AppIconKind.Plus, size = 12.dp, tint = scheme.onSurfaceVariant)
                             Text(
-                                text = if (importing) "正在插入…" else "插入图片",
+                                text = if (importing) I18n.t("正在插入…", "Inserting…") else I18n.t("插入图片", "Insert image"),
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
                             )
                         }
                     }
                     Text(
-                        text = if (imageSupported) "Markdown · 图片复制进数据目录" else "当前平台暂不支持插入图片",
+                        text = if (imageSupported) I18n.t("Markdown · 图片复制进数据目录", "Markdown · images are copied into the data folder") else I18n.t("当前平台暂不支持插入图片", "Image insertion is not supported on this platform"),
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                         color = scheme.onSurfaceVariant.copy(alpha = 0.64f)
                     )
@@ -445,16 +446,16 @@ private fun DesktopEditorStatusBar(charCount: Int, savedAt: Long?, sourceLabel: 
             Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = when {
-                    savedAt != null -> "已保存"
-                    sourceLabel != null -> "来自 $sourceLabel"
-                    else -> "尚未保存"
+                    savedAt != null -> I18n.t("已保存", "Saved")
+                    sourceLabel != null -> I18n.t("来自 $sourceLabel", "From $sourceLabel")
+                    else -> I18n.t("尚未保存", "Not saved yet")
                 },
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                 color = scheme.onSurfaceVariant.copy(alpha = 0.78f)
             )
             Spacer(modifier = Modifier.weight(1f))
             Text(
-                text = "$charCount 字 · Ctrl+S 保存",
+                text = I18n.t("$charCount 字 · Ctrl+S 保存", "$charCount chars · Ctrl+S to save"),
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                 color = scheme.onSurfaceVariant.copy(alpha = 0.62f)
             )
@@ -463,8 +464,8 @@ private fun DesktopEditorStatusBar(charCount: Int, savedAt: Long?, sourceLabel: 
 }
 
 internal enum class DesktopEditorMode(val label: String) {
-    Edit("编辑"),
-    Preview("预览")
+    Edit(I18n.t("编辑", "Edit")),
+    Preview(I18n.t("预览", "Preview"))
 }
 
 /** 桌面端标签解析：与移动端同一规则（中英文逗号、去 #、去重）。 */
@@ -566,7 +567,7 @@ internal fun DesktopConfirmDialog(
                         contentColor = scheme.onSurfaceVariant
                     ) {
                         Text(
-                            text = "取消",
+                            text = I18n.t("取消", "Cancel"),
                             style = MaterialTheme.typography.labelLarge,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
                         )

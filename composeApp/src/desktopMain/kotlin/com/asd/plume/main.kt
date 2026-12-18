@@ -1,6 +1,7 @@
 package com.asd.plume
 
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +44,10 @@ import com.asd.plume.navigation.Screen
 import com.asd.plume.ui.ChromeMenu
 import com.asd.plume.ui.ChromeMenuItem
 import com.asd.plume.ui.PlumeTitleBar
+import com.asd.plume.platform.DesktopSourceFiles
+import com.asd.plume.ui.source.LocalSourceFileService
+import com.asd.plume.i18n.UiLanguage
+import com.asd.plume.i18n.resolveUiLanguage
 import com.asd.plume.settings.ThemeMode
 import com.asd.plume.platform.DesktopPaths
 import com.asd.plume.shell.AcquireResult
@@ -187,6 +192,8 @@ fun main(args: Array<String>) {
                 )
 
                 val themeMode by container.app.settings.themeMode.collectAsState()
+                val languageMode by container.app.settings.language.collectAsState()
+                val uiLang = resolveUiLanguage(languageMode)
                 val chromeDark = when (themeMode) {
                     ThemeMode.System -> isSystemInDarkTheme()
                     ThemeMode.Light -> false
@@ -196,11 +203,11 @@ fun main(args: Array<String>) {
                     // 主窗口交给外壳判断「问 / 最小化 / 退出」；附加窗口关掉就销毁。
                     if (session.primary) shell.onCloseRequest() else sessionsState.value = sessionsState.value.filterNot { it.id == session.id }
                 }
-                val chromeMenus = buildChromeMenus(session.bus, openNewWindow, shell)
+                val chromeMenus = buildChromeMenus(session.bus, openNewWindow, shell, uiLang)
 
                 Window(
                     onCloseRequest = requestClose,
-                    title = APP_TITLE,
+                    title = if (uiLang == UiLanguage.English) "Plume · Local-first knowledge base" else APP_TITLE,
                     icon = painterResource("icon.png"),
                     state = windowState,
                     onKeyEvent = { event -> handleWindowKeyEvent(event, session.bus, if (session.primary) shell else null) },
@@ -258,12 +265,15 @@ fun main(args: Array<String>) {
                             onClose = requestClose
                         )
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                            App(
-                                container = container.app,
-                                startScreen = if (session.primary) startScreen else Screen.Notes,
-                                commands = session.bus.commands,
-                                handleExternalDrafts = session.primary
-                            )
+                            val sourceFiles = remember { DesktopSourceFiles() }
+                            CompositionLocalProvider(LocalSourceFileService provides sourceFiles) {
+                                App(
+                                    container = container.app,
+                                    startScreen = if (session.primary) startScreen else Screen.Notes,
+                                    commands = session.bus.commands,
+                                    handleExternalDrafts = session.primary
+                                )
+                            }
 
                             if (session.primary) {
                                 CloseRequestDialog(
@@ -304,45 +314,60 @@ internal class DesktopWindowSession(
 private fun buildChromeMenus(
     bus: AppCommandBus,
     openNewWindow: () -> Unit,
-    shell: DesktopShell
-): List<ChromeMenu> = listOf(
+    shell: DesktopShell,
+    lang: UiLanguage = UiLanguage.Chinese
+): List<ChromeMenu> {
+    fun t(zh: String, en: String): String = if (lang == UiLanguage.English) en else zh
+    return listOf(
     ChromeMenu(
-        "文件",
+        t("文件", "File"),
         listOf(
-            ChromeMenuItem("新建笔记", "Ctrl+N") { bus.send(AppCommand.NewNote) },
-            ChromeMenuItem("保存", "Ctrl+S") { bus.send(AppCommand.Save) },
-            ChromeMenuItem("关闭标签页", "Ctrl+W") { bus.send(AppCommand.CloseTab) },
-            ChromeMenuItem("新窗口", "Ctrl+Shift+N") { openNewWindow() },
+            ChromeMenuItem(t("新建笔记", "New Note"), "Ctrl+N") { bus.send(AppCommand.NewNote) },
+            ChromeMenuItem(t("保存", "Save"), "Ctrl+S") { bus.send(AppCommand.Save) },
+            ChromeMenuItem(t("关闭标签页", "Close Tab"), "Ctrl+W") { bus.send(AppCommand.CloseTab) },
+            ChromeMenuItem(t("新窗口", "New Window"), "Ctrl+Shift+N") { openNewWindow() },
             null,
-            ChromeMenuItem("设置", "Ctrl+,") { bus.send(AppCommand.OpenSettings) },
-            ChromeMenuItem("打开数据目录", "Ctrl+Shift+D") { shell.openDataFolder() },
+            ChromeMenuItem(t("设置", "Settings"), "Ctrl+,") { bus.send(AppCommand.OpenSettings) },
+            ChromeMenuItem(t("打开数据目录", "Open Data Folder"), "Ctrl+Shift+D") { shell.openDataFolder() },
             null,
-            ChromeMenuItem("退出", "Ctrl+Q", danger = true) { shell.quitApp() }
+            ChromeMenuItem(t("退出", "Exit"), "Ctrl+Q", danger = true) { shell.quitApp() }
         )
     ),
     ChromeMenu(
-        "编辑",
+        t("编辑", "Edit"),
         listOf(
-            ChromeMenuItem("搜索", "Ctrl+F") { bus.send(AppCommand.Search) },
-            ChromeMenuItem("返回到上一页", "Alt+←") { bus.send(AppCommand.Back) }
-        )
-    ),
-    ChromeMenu(
-        "视图",
-        listOf(
-            ChromeMenuItem("笔记", "Ctrl+1") { bus.send(AppCommand.OpenNotes) },
-            ChromeMenuItem("百科", "Ctrl+2") { bus.send(AppCommand.OpenWiki) },
+            ChromeMenuItem(t("搜索", "Find…"), "Ctrl+F") { bus.send(AppCommand.Search) },
+            ChromeMenuItem(t("返回到上一页", "Go Back"), "Alt+←") { bus.send(AppCommand.Back) },
             null,
-            ChromeMenuItem("信息栏", "Ctrl+I") { bus.send(AppCommand.ToggleInspector) }
+            ChromeMenuItem(t("切换侧栏", "Toggle Sidebar"), "Ctrl+B") { bus.send(AppCommand.ToggleSidebar) }
         )
     ),
     ChromeMenu(
-        "帮助",
+        t("视图", "View"),
         listOf(
-            ChromeMenuItem("数据存放在哪里", "Ctrl+Shift+D") { shell.openDataFolder() }
+            ChromeMenuItem(t("笔记", "Notes"), "Ctrl+1") { bus.send(AppCommand.OpenNotes) },
+            ChromeMenuItem(t("百科", "Wiki"), "Ctrl+2") { bus.send(AppCommand.OpenWiki) },
+            ChromeMenuItem(t("资料库", "Sources"), "Ctrl+3") { bus.send(AppCommand.OpenSources) },
+            null,
+            ChromeMenuItem(t("信息栏", "Inspector"), "Ctrl+I") { bus.send(AppCommand.ToggleInspector) }
+        )
+    ),
+    ChromeMenu(
+        t("知识", "Knowledge"),
+        listOf(
+            ChromeMenuItem(t("引用图谱", "Citation Graph"), "Ctrl+Shift+G") { bus.send(AppCommand.OpenGraph) },
+            ChromeMenuItem(t("结构体检", "Structure Lint"), "Ctrl+Shift+M") { bus.send(AppCommand.OpenLint) },
+            ChromeMenuItem(t("3D 知识网络", "3D Knowledge Network")) { bus.send(AppCommand.OpenOrbit) }
+        )
+    ),
+    ChromeMenu(
+        t("帮助", "Help"),
+        listOf(
+            ChromeMenuItem(t("数据存放在哪里", "Where Is My Data Stored"), "Ctrl+Shift+D") { shell.openDataFolder() }
         )
     )
-)
+    )
+}
 
 /**
  * 窗口级快捷键兜底：焦点在输入框里时，Compose 的 TextField 快捷键会先吃掉按键，
@@ -358,6 +383,10 @@ private fun handleWindowKeyEvent(event: KeyEvent, bus: AppCommandBus, shell: Des
 
         event.isCtrlPressed && event.key == Key.One -> { bus.send(AppCommand.OpenNotes); true }
         event.isCtrlPressed && event.key == Key.Two -> { bus.send(AppCommand.OpenWiki); true }
+        event.isCtrlPressed && event.key == Key.Three -> { bus.send(AppCommand.OpenSources); true }
+        event.isCtrlPressed && event.key == Key.B -> { bus.send(AppCommand.ToggleSidebar); true }
+        event.isCtrlPressed && event.isShiftPressed && event.key == Key.G -> { bus.send(AppCommand.OpenGraph); true }
+        event.isCtrlPressed && event.isShiftPressed && event.key == Key.M -> { bus.send(AppCommand.OpenLint); true }
         event.isCtrlPressed && event.key == Key.Comma -> { bus.send(AppCommand.OpenSettings); true }
         event.isCtrlPressed && event.key == Key.I -> { bus.send(AppCommand.ToggleInspector); true }
         event.isCtrlPressed && event.key == Key.W -> { bus.send(AppCommand.CloseTab); true }

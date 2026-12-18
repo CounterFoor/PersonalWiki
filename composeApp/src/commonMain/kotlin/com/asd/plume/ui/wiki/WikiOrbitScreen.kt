@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import com.asd.plume.domain.Topic
 import com.asd.plume.ui.components.AppIcon
 import com.asd.plume.ui.components.AppIconKind
+import com.asd.plume.i18n.I18n
 import com.asd.plume.ui.theme.Spacing
 import com.asd.plume.wiki.PageKind
 import com.asd.plume.wiki.ReferenceType
@@ -236,13 +237,13 @@ fun WikiOrbitScreen(
             Spacer(modifier = Modifier.width(Spacing.md))
             Column {
                 Text(
-                    text = topic?.name ?: "全部知识网络",
+                    text = topic?.name ?: I18n.t("全部知识网络", "All knowledge networks"),
                     style = MaterialTheme.typography.titleLarge,
                     color = Color.White
                 )
                 Text(
                     text = topic?.description?.takeIf { it.isNotBlank() }
-                        ?: "拖动旋转立方体 · 点击节点进入文档",
+                        ?: I18n.t("拖动旋转立方体 · 点击节点进入文档", "Drag to rotate the cube · click a node to open its document"),
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.White.copy(alpha = 0.62f),
                     maxLines = 1,
@@ -259,9 +260,9 @@ fun WikiOrbitScreen(
             horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            LegendDot(color = Color(0xFFC3CCFF), label = "脚注引用")
-            LegendDot(color = Color(0xFF7C89FF), label = "跨页链接")
-            LegendDot(color = Color.White.copy(alpha = 0.85f), label = "${nodes.size} 个文档")
+            LegendDot(color = Color(0xFFC3CCFF), label = I18n.t("脚注引用", "Footnote citation"))
+            LegendDot(color = Color(0xFF7C89FF), label = I18n.t("跨页链接", "Cross-page link"))
+            LegendDot(color = Color.White.copy(alpha = 0.85f), label = I18n.t("${nodes.size} 个文档", "${nodes.size} documents"))
         }
 
         if (nodes.isEmpty()) {
@@ -272,7 +273,7 @@ fun WikiOrbitScreen(
                     .padding(Spacing.xl)
             ) {
                 Text(
-                    text = "这个知识网络还没有文档",
+                    text = I18n.t("这个知识网络还没有文档", "This network has no documents yet"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.White.copy(alpha = 0.7f)
                 )

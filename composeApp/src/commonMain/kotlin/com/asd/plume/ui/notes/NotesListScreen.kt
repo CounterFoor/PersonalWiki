@@ -71,6 +71,7 @@ import com.asd.plume.ui.components.RoundIconAction
 import com.asd.plume.ui.components.SectionHeader
 import com.asd.plume.ui.components.TopicChip
 import com.asd.plume.ui.components.TagPill
+import com.asd.plume.i18n.I18n
 import com.asd.plume.ui.theme.Border
 import com.asd.plume.ui.theme.LocalPlumePalette
 import com.asd.plume.ui.theme.Radius
@@ -139,12 +140,12 @@ fun NotesListScreen(
         ) {
             item(key = "hero") {
                 HeroHeader(
-                    title = "羽记",
-                    subtitle = "知识，连接成网。",
+                    title = I18n.t("羽记", "Plume"),
+                    subtitle = I18n.t("知识，连接成网。", "Knowledge, connected."),
                     stats = listOf(
-                        notes.size.toString() to "条笔记",
-                        tagCount.toString() to "个标签",
-                        visibleNotes.count { it.tags.isNotEmpty() }.toString() to "有标签"
+                        notes.size.toString() to I18n.t("条笔记", "notes"),
+                        tagCount.toString() to I18n.t("个标签", "tags"),
+                        visibleNotes.count { it.tags.isNotEmpty() }.toString() to I18n.t("有标签", "tagged")
                     ),
                     header = {
                         BrandMark(size = 26.dp, iconSize = 15.dp)
@@ -161,7 +162,7 @@ fun NotesListScreen(
                 PillSearchField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = "搜索标题、正文或标签",
+                    placeholder = I18n.t("搜索标题、正文或标签", "Search titles, text or tags"),
                     focusRequester = searchFocus
                 )
             }
@@ -170,7 +171,7 @@ fun NotesListScreen(
                     ChipRow {
                         item {
                             TopicChip(
-                                text = "全部",
+                                text = I18n.t("全部", "All"),
                                 selected = selectedTag == null,
                                 onClick = { selectedTag = null }
                             )
@@ -189,7 +190,7 @@ fun NotesListScreen(
             }
             item(key = "section") {
                 SectionHeader(
-                    title = if (query.isBlank()) "最近更新" else "搜索结果",
+                    title = if (query.isBlank()) I18n.t("最近更新", "Recently updated") else I18n.t("搜索结果", "Search results"),
                     count = visibleNotes.size
                 )
             }
@@ -199,14 +200,14 @@ fun NotesListScreen(
                     if (notes.isEmpty()) {
                         EmptyState(
                             icon = AppIconKind.Notes,
-                            title = "还没有笔记",
-                            message = "点右下角的加号，写下第一条想法"
+                            title = I18n.t("还没有笔记", "No notes yet"),
+                            message = I18n.t("点右下角的加号，写下第一条想法", "Tap + in the corner to write your first thought")
                         )
                     } else {
                         EmptyState(
                             icon = AppIconKind.Search,
-                            title = "没有匹配的笔记",
-                            message = "换个关键词试试，或清空搜索"
+                            title = I18n.t("没有匹配的笔记", "No matching notes"),
+                            message = I18n.t("换个关键词试试，或清空搜索", "Try another keyword or clear the search")
                         )
                     }
                 }
@@ -228,16 +229,16 @@ fun NotesListScreen(
     pendingDelete?.let { target ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text("删除这条笔记？") },
-            text = { Text("「${target.title}」将从本地数据库删除，无法撤销。") },
+            title = { Text(I18n.t("删除这条笔记？", "Delete this note?")) },
+            text = { Text(I18n.t("「${target.title}」将从本地数据库删除，无法撤销。", "“${target.title}” will be removed from the local database. This cannot be undone.")) },
             confirmButton = {
                 TextButton(onClick = {
                     scope.launch { repository.delete(target.id) }
                     pendingDelete = null
-                }) { Text("删除") }
+                }) { Text(I18n.t("删除", "Delete")) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text("取消") }
+                TextButton(onClick = { pendingDelete = null }) { Text(I18n.t("取消", "Cancel")) }
             }
         )
     }
@@ -320,7 +321,7 @@ private fun NoteCard(
                         )
                         RoundIconAction(
                             kind = AppIconKind.Trash,
-                            contentDescription = "删除笔记",
+                            contentDescription = I18n.t("删除笔记", "Delete note"),
                             onClick = onRequestDelete,
                             tint = scheme.onSurfaceVariant.copy(alpha = 0.7f)
                         )
@@ -358,21 +359,21 @@ private fun NoteCard(
         // 右键菜单（D26）：与页面主题一致的 DropdownMenu，不用 AWT ContextMenuArea。
         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
             DropdownMenuItem(
-                text = { Text("打开") },
+                text = { Text(I18n.t("打开", "Open")) },
                 onClick = {
                     menuExpanded = false
                     onOpen()
                 }
             )
             DropdownMenuItem(
-                text = { Text("复制标题") },
+                text = { Text(I18n.t("复制标题", "Copy title")) },
                 onClick = {
                     menuExpanded = false
                     clipboard.setText(AnnotatedString(note.title))
                 }
             )
             DropdownMenuItem(
-                text = { Text("删除…") },
+                text = { Text(I18n.t("删除…", "Delete…")) },
                 onClick = {
                     menuExpanded = false
                     onRequestDelete()

@@ -38,6 +38,7 @@ import com.asd.plume.ui.components.IconAction
 import com.asd.plume.ui.components.TagPill
 import com.asd.plume.ui.components.TopicChip
 import com.asd.plume.image.rememberImageStore
+import com.asd.plume.i18n.I18n
 import com.asd.plume.ui.theme.Radius
 import com.asd.plume.ui.theme.Spacing
 import com.asd.plume.ui.theme.pressableClick
@@ -78,7 +79,7 @@ fun WikiPageScreen(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = scheme.background),
                 title = {
                     Text(
-                        text = page?.kind?.label ?: "页面",
+                        text = page?.kind?.label ?: I18n.t("页面", "Page"),
                         style = MaterialTheme.typography.titleSmall,
                         color = scheme.onSurfaceVariant
                     )
@@ -88,7 +89,7 @@ fun WikiPageScreen(
                     if (page != null) {
                         IconAction(
                             kind = AppIconKind.Share,
-                            label = "分享本页",
+                            label = I18n.t("分享本页", "Share this page"),
                             onClick = {
                                 shareService.share(
                                     page.title,
@@ -111,7 +112,7 @@ fun WikiPageScreen(
     ) { innerPadding ->
         if (page == null) {
             Text(
-                text = "找不到页面「$path」",
+                text = I18n.t("找不到页面「$path」", "Page “$path” not found"),
                 modifier = Modifier.padding(innerPadding).padding(Spacing.xl)
             )
             return@Scaffold
@@ -148,7 +149,7 @@ fun WikiPageScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "知识网络",
+                    text = I18n.t("知识网络", "Knowledge network"),
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.onSurfaceVariant
                 )
@@ -156,7 +157,7 @@ fun WikiPageScreen(
             ChipRow {
                 item {
                     TopicChip(
-                        text = "未归属",
+                        text = I18n.t("未归属", "Unassigned"),
                         selected = page.topicId == null,
                         onClick = { scope.launch { repository.setPageTopic(page.path, null) } }
                     )
@@ -192,7 +193,7 @@ fun WikiPageScreen(
 
             val citations = parsed?.citations.orEmpty()
             if (citations.isNotEmpty()) {
-                SectionTitle(icon = AppIconKind.Source, text = "引用来源", count = citations.size)
+                SectionTitle(icon = AppIconKind.Source, text = I18n.t("引用来源", "Citations"), count = citations.size)
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     citations.forEach { citation ->
                         AppCard(
@@ -234,7 +235,7 @@ fun WikiPageScreen(
 
             val links = parsed?.links.orEmpty()
             if (links.isNotEmpty()) {
-                SectionTitle(icon = AppIconKind.Forward, text = "相关页面", count = links.size)
+                SectionTitle(icon = AppIconKind.Forward, text = I18n.t("相关页面", "Related pages"), count = links.size)
                 links.forEach { link ->
                     val target = pages.firstOrNull {
                         it.path == link || it.path == "$link.md" || it.path.removeSuffix(".md") == link
@@ -242,7 +243,7 @@ fun WikiPageScreen(
                     LinkRow(
                         title = target?.title ?: link,
                         subtitle = target?.description.orEmpty().ifBlank { link },
-                        badge = "页面",
+                        badge = I18n.t("页面", "Page"),
                         onClick = target?.let { { onOpenPage(it.path) } }
                     )
                 }
@@ -250,12 +251,12 @@ fun WikiPageScreen(
 
             val backlinks = graph.backlinks(page.path).mapNotNull { edge -> graph.node(edge.sourceId) }
             if (backlinks.isNotEmpty()) {
-                SectionTitle(icon = AppIconKind.Graph, text = "被引用", count = backlinks.size)
+                SectionTitle(icon = AppIconKind.Graph, text = I18n.t("被引用", "Backlinks"), count = backlinks.size)
                 backlinks.distinctBy { it.id }.forEach { node ->
                     LinkRow(
                         title = node.title,
-                        subtitle = if (node.sourceKind == SourceKind.Wiki) node.path else "源文件",
-                        badge = if (node.sourceKind == SourceKind.Wiki) "页面" else "源",
+                        subtitle = if (node.sourceKind == SourceKind.Wiki) node.path else I18n.t("源文件", "Source"),
+                        badge = if (node.sourceKind == SourceKind.Wiki) I18n.t("页面", "Page") else I18n.t("源", "SRC"),
                         onClick = if (node.sourceKind == SourceKind.Wiki) {
                             { onOpenPage(node.path) }
                         } else {
@@ -267,10 +268,10 @@ fun WikiPageScreen(
 
             val citingSources = graph.forwardLinks(page.path).filter { it.type == ReferenceType.Citation }
             if (citingSources.isNotEmpty()) {
-                SectionTitle(icon = AppIconKind.Source, text = "本页引用的源", count = citingSources.size)
+                SectionTitle(icon = AppIconKind.Source, text = I18n.t("本页引用的源", "Sources cited on this page"), count = citingSources.size)
                 citingSources.forEach { edge ->
                     Text(
-                        text = "${edge.targetId.removePrefix("src:")} · 第 ${edge.page ?: 1} 页",
+                        text = "${edge.targetId.removePrefix("src:")} · " + I18n.t("第 ${edge.page ?: 1} 页", "page ${edge.page ?: 1}"),
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant
                     )

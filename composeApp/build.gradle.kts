@@ -90,6 +90,7 @@ kotlin {
             implementation(compose.desktop.currentOs)
             implementation(libs.kotlinx.coroutines.swing)
             implementation(libs.sqldelight.sqlite.driver)
+            implementation("org.apache.pdfbox:pdfbox:3.0.3")
         }
     }
 }

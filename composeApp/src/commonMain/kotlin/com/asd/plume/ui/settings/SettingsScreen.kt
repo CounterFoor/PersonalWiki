@@ -45,6 +45,7 @@ import com.asd.plume.navigation.Screen
 import com.asd.plume.platform.AccountService
 import com.asd.plume.platform.AccountState
 import com.asd.plume.settings.AppSettings
+import com.asd.plume.i18n.AppLanguage
 import com.asd.plume.settings.MotionPreference
 import com.asd.plume.settings.ThemeMode
 import com.asd.plume.ui.components.AppBadge
@@ -56,6 +57,7 @@ import com.asd.plume.ui.components.BrandSurface
 import com.asd.plume.ui.components.Hairline
 import com.asd.plume.ui.components.InfoRow
 import com.asd.plume.ui.components.TagPill
+import com.asd.plume.i18n.I18n
 import com.asd.plume.ui.theme.LocalReducedMotion
 import com.asd.plume.ui.theme.Motion
 import com.asd.plume.ui.theme.Radius
@@ -76,6 +78,7 @@ fun SettingsScreen(
 ) {
     val themeMode by settings.themeMode.collectAsState()
     val motionPreference by settings.motion.collectAsState()
+    val languageMode by settings.language.collectAsState()
     val accountState by accountService.state.collectAsState()
     val scheme = MaterialTheme.colorScheme
 
@@ -86,7 +89,7 @@ fun SettingsScreen(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = scheme.background),
                 title = {
                     Text(
-                        text = "设置",
+                        text = I18n.t("设置", "Settings"),
                         style = MaterialTheme.typography.headlineSmall
                     )
                 }
@@ -105,11 +108,11 @@ fun SettingsScreen(
             BrandCard()
 
             SettingsGroup(
-                title = "外观",
+                title = I18n.t("外观", "Appearance"),
                 icon = AppIconKind.Sparkle
             ) {
                 Text(
-                    text = "主题",
+                    text = I18n.t("主题", "Theme"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = scheme.onSurfaceVariant
                 )
@@ -119,13 +122,13 @@ fun SettingsScreen(
                     onSelect = { settings.setThemeMode(ThemeMode.entries[it]) }
                 )
                 Text(
-                    text = "深色模式跟随系统时，会随系统外观自动切换。",
+                    text = I18n.t("深色模式跟随系统时，会随系统外观自动切换。", "In Follow System mode the theme follows your system appearance."),
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.onSurfaceVariant
                 )
                 Hairline()
                 Text(
-                    text = "减少动态效果",
+                    text = I18n.t("减少动态效果", "Reduce Motion"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = scheme.onSurfaceVariant
                 )
@@ -135,32 +138,48 @@ fun SettingsScreen(
                     onSelect = { settings.setMotion(MotionPreference.entries[it]) }
                 )
                 Text(
-                    text = "开启后，页面直接切换、头图静止、卡片按下不再缩放；颜色渐变保留。",
+                    text = I18n.t("开启后，页面直接切换、头图静止、卡片按下不再缩放；颜色渐变保留。", "Pages switch instantly, the header stays still, and card presses no longer scale; color transitions remain."),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant
+                )
+                Hairline()
+                Text(
+                    text = I18n.t("界面语言", "Language"),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant
+                )
+                SlidingSegmented(
+                    options = listOf(I18n.t("跟随系统", "System"), "中文", "English"),
+                    selectedIndex = when (languageMode) { AppLanguage.System -> 0; AppLanguage.Chinese -> 1; AppLanguage.English -> 2 },
+                    onSelect = { settings.setLanguage(when (it) { 0 -> AppLanguage.System; 1 -> AppLanguage.Chinese; else -> AppLanguage.English }) }
+                )
+                Text(
+                    text = I18n.t("跟随系统时按系统语言显示中文或英文。", "Follows the system language; switches between Chinese and English."),
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.onSurfaceVariant
                 )
             }
 
-            SettingsGroup(title = "账号", icon = AppIconKind.Account) {
+            SettingsGroup(title = I18n.t("账号", "Account"), icon = AppIconKind.Account) {
                 AccountRow(state = accountState, onSignIn = accountService::signIn, onSignOut = accountService::signOut)
                 Hairline()
                 Text(
                     text = when (accountState) {
-                        is AccountState.Unavailable -> "当前平台还没有接入账号服务；鸿蒙版会调用系统账号面板。"
-                        is AccountState.SignedIn -> "已登录，笔记与百科仍只保存在本机。"
-                        is AccountState.Failed -> "登录未完成，可以稍后重试。"
-                        else -> "登录后可以在系统账号里识别身份，数据不会上传。"
+                        is AccountState.Unavailable -> I18n.t("当前平台还没有接入账号服务；鸿蒙版会调用系统账号面板。", "No account service on this platform yet; the HarmonyOS build uses the system account sheet.")
+                        is AccountState.SignedIn -> I18n.t("已登录，笔记与百科仍只保存在本机。", "Signed in. Notes and Wiki still stay on this device only.")
+                        is AccountState.Failed -> I18n.t("登录未完成，可以稍后重试。", "Sign-in was not completed. Try again later.")
+                        else -> I18n.t("登录后可以在系统账号里识别身份，数据不会上传。", "Signing in identifies you in the system account; no data is uploaded.")
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.onSurfaceVariant
                 )
             }
 
-            SettingsGroup(title = "存储", icon = AppIconKind.Source) {
-                InfoRow(label = "笔记与百科", value = "保存在本机")
+            SettingsGroup(title = I18n.t("存储", "Storage"), icon = AppIconKind.Source) {
+                InfoRow(label = I18n.t("笔记与百科", "Notes & Wiki"), value = I18n.t("保存在本机", "Stored locally"))
                 Hairline()
                 Text(
-                    text = "数据只存储在这台设备上，卸载应用会一并删除。",
+                    text = I18n.t("数据只存储在这台设备上，卸载应用会一并删除。", "Data stays on this device and is removed when the app is uninstalled."),
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.onSurfaceVariant
                 )
@@ -194,12 +213,12 @@ private fun BrandCard() {
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "羽记",
+                    text = I18n.t("羽记", "Plume"),
                     style = MaterialTheme.typography.titleLarge,
                     color = Color.White
                 )
                 Text(
-                    text = "本地优先的个人知识库",
+                    text = I18n.t("本地优先的个人知识库", "Local-first personal knowledge base"),
                     style = MaterialTheme.typography.labelSmall,
                     color = Color.White.copy(alpha = 0.84f)
                 )
@@ -311,15 +330,15 @@ private fun SlidingSegmented(
 private val SegmentHeight = 36.dp
 
 private fun ThemeMode.label(): String = when (this) {
-    ThemeMode.System -> "跟随系统"
-    ThemeMode.Light -> "浅色"
-    ThemeMode.Dark -> "深色"
+    ThemeMode.System -> I18n.t("跟随系统", "System")
+    ThemeMode.Light -> I18n.t("浅色", "Light")
+    ThemeMode.Dark -> I18n.t("深色", "Dark")
 }
 
 private fun MotionPreference.label(): String = when (this) {
-    MotionPreference.System -> "跟随系统"
-    MotionPreference.On -> "开启"
-    MotionPreference.Off -> "关闭"
+    MotionPreference.System -> I18n.t("跟随系统", "System")
+    MotionPreference.On -> I18n.t("开启", "On")
+    MotionPreference.Off -> I18n.t("关闭", "Off")
 }
 
 @Composable
@@ -338,16 +357,16 @@ private fun AccountRow(
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = when (state) {
-                    is AccountState.Unavailable -> "未接入"
-                    is AccountState.SignedOut -> "未登录"
-                    is AccountState.SigningIn -> "登录中…"
-                    is AccountState.SignedIn -> state.user.nickname.ifBlank { "已登录" }
-                    is AccountState.Failed -> "登录失败"
+                    is AccountState.Unavailable -> I18n.t("未接入", "Not connected")
+                    is AccountState.SignedOut -> I18n.t("未登录", "Signed out")
+                    is AccountState.SigningIn -> I18n.t("登录中…", "Signing in…")
+                    is AccountState.SignedIn -> state.user.nickname.ifBlank { I18n.t("已登录", "Signed in") }
+                    is AccountState.Failed -> I18n.t("登录失败", "Sign-in failed")
                 },
                 style = MaterialTheme.typography.titleMedium
             )
             Text(
-                text = if (state is AccountState.Unavailable) "其他平台暂未接入" else "华为账号",
+                text = if (state is AccountState.Unavailable) I18n.t("其他平台暂未接入", "Not available here yet") else I18n.t("华为账号", "Huawei ID"),
                 style = MaterialTheme.typography.labelSmall,
                 color = scheme.onSurfaceVariant
             )
@@ -360,7 +379,7 @@ private fun AccountRow(
                 contentColor = if (signedIn) scheme.onSurface else scheme.onPrimary
             ) {
                 Text(
-                    text = if (signedIn) "退出" else "登录",
+                    text = if (signedIn) I18n.t("退出", "Sign out") else I18n.t("登录", "Sign in"),
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )

@@ -5,3 +5,5 @@ actual val platformName: String = "Desktop ${System.getProperty("os.name")} ${Sy
 actual fun nowMillis(): Long = System.currentTimeMillis()
 
 actual val isDesktopPlatform: Boolean = true
+
+actual fun systemLanguageTag(): String = java.util.Locale.getDefault().toLanguageTag()

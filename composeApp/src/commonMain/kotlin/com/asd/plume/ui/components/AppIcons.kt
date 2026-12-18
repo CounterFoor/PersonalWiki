@@ -46,7 +46,8 @@ enum class AppIconKind {
     Share,
     Account,
     Info,
-    Plume
+    Plume,
+    Expand
 }
 
 @Composable
@@ -82,8 +83,32 @@ fun AppIcon(
             AppIconKind.Account -> drawAccount(tint, stroke)
             AppIconKind.Info -> drawInfo(tint, stroke)
             AppIconKind.Plume -> drawPlume(tint, stroke)
+            AppIconKind.Expand -> drawExpand(tint, stroke)
         }
     }
+}
+
+/** 全屏：四个向外的直角括号。 */
+private fun DrawScope.drawExpand(tint: Color, stroke: Stroke) {
+    val path = Path().apply {
+        // 左上
+        moveTo(size.width * 0.17f, size.height * 0.38f)
+        lineTo(size.width * 0.17f, size.height * 0.17f)
+        lineTo(size.width * 0.38f, size.height * 0.17f)
+        // 右上
+        moveTo(size.width * 0.62f, size.height * 0.17f)
+        lineTo(size.width * 0.83f, size.height * 0.17f)
+        lineTo(size.width * 0.83f, size.height * 0.38f)
+        // 右下
+        moveTo(size.width * 0.83f, size.height * 0.62f)
+        lineTo(size.width * 0.83f, size.height * 0.83f)
+        lineTo(size.width * 0.62f, size.height * 0.83f)
+        // 左下
+        moveTo(size.width * 0.38f, size.height * 0.83f)
+        lineTo(size.width * 0.17f, size.height * 0.83f)
+        lineTo(size.width * 0.17f, size.height * 0.62f)
+    }
+    drawPath(path, tint, style = stroke)
 }
 
 /**

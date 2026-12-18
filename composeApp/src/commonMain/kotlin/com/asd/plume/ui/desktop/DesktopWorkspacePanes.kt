@@ -42,6 +42,7 @@ import com.asd.plume.domain.Topic
 import com.asd.plume.navigation.NoteDraft
 import com.asd.plume.platform.nowMillis
 import com.asd.plume.settings.MotionPreference
+import com.asd.plume.i18n.I18n
 import com.asd.plume.settings.ThemeMode
 import com.asd.plume.ui.components.AppBadge
 import com.asd.plume.ui.components.AppIcon
@@ -119,10 +120,10 @@ internal fun DesktopListPane(
     }
     val filterLabel = buildList {
         if (section == DesktopSectionView.Wiki && selectedTopic != null) {
-            add("网络 · " + (topics.firstOrNull { it.id == selectedTopic }?.name ?: selectedTopic))
+            add(I18n.t("网络 · ", "Network · ") + (topics.firstOrNull { it.id == selectedTopic }?.name ?: selectedTopic))
         }
-        if (section == DesktopSectionView.Notes && tagFilter != null) add("标签 · #$tagFilter")
-        if (search.isNotBlank()) add("搜索 · ${search.trim()}")
+        if (section == DesktopSectionView.Notes && tagFilter != null) add(I18n.t("标签 · ", "Tag · ") + "#$tagFilter")
+        if (search.isNotBlank()) add(I18n.t("搜索 · ", "Search · ") + search.trim())
     }.joinToString("  ")
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -140,9 +141,9 @@ internal fun DesktopListPane(
             }
             Text(
                 text = when (section) {
-                    DesktopSectionView.Notes -> "笔记"
-                    DesktopSectionView.Wiki -> topics.firstOrNull { it.id == selectedTopic }?.name ?: "全部文档"
-                    DesktopSectionView.Settings -> "设置"
+                    DesktopSectionView.Notes -> I18n.t("笔记", "Notes")
+                    DesktopSectionView.Wiki -> topics.firstOrNull { it.id == selectedTopic }?.name ?: I18n.t("全部文档", "All documents")
+                    DesktopSectionView.Settings -> I18n.t("设置", "Settings")
                 },
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontSize = 16.sp,
@@ -160,13 +161,13 @@ internal fun DesktopListPane(
                 DesktopIconButton(
                     kind = AppIconKind.Info,
                     onClick = onToggleInspector,
-                    contentDescription = "信息栏"
+                    contentDescription = I18n.t("信息栏", "Inspector")
                 )
             }
             if (section == DesktopSectionView.Notes) {
                 Spacer(modifier = Modifier.width(6.dp))
                 DesktopPrimaryButton(
-                    text = "新建",
+                    text = I18n.t("新建", "New"),
                     icon = AppIconKind.Plus,
                     onClick = onNewNote
                 )
@@ -176,7 +177,7 @@ internal fun DesktopListPane(
         DesktopSearchField(
             value = search,
             onValueChange = onSearch,
-            placeholder = if (section == DesktopSectionView.Notes) "搜索笔记" else "搜索文档",
+            placeholder = if (section == DesktopSectionView.Notes) I18n.t("搜索笔记", "Search notes") else I18n.t("搜索文档", "Search documents"),
             modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp)
         )
 
@@ -202,7 +203,7 @@ internal fun DesktopListPane(
                 }
                 Spacer(modifier = Modifier.weight(1f))
                 Text(
-                    text = "清除",
+                    text = I18n.t("清除", "Clear"),
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Medium),
                     color = scheme.primary,
                     modifier = Modifier
@@ -230,7 +231,7 @@ internal fun DesktopListPane(
                         )
                     }
                     if (visibleNotes.isEmpty()) {
-                        item(key = "notes-empty") { ListPaneEmpty("没有匹配的笔记") }
+                        item(key = "notes-empty") { ListPaneEmpty(I18n.t("没有匹配的笔记", "No matching notes")) }
                     }
                 }
 
@@ -239,7 +240,7 @@ internal fun DesktopListPane(
                         PageRow(page = page, selected = page.path == selectedPage, onClick = { onPickPage(page) })
                     }
                     if (visiblePages.isEmpty()) {
-                        item(key = "pages-empty") { ListPaneEmpty("这个网络下还没有文档") }
+                        item(key = "pages-empty") { ListPaneEmpty(I18n.t("这个网络下还没有文档", "No documents in this network yet")) }
                     }
                 }
 
@@ -273,7 +274,7 @@ private fun NoteRow(note: Note, selected: Boolean, timeLabel: String, onClick: (
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = note.title.ifBlank { "无标题" },
+                    text = note.title.ifBlank { I18n.t("无标题", "Untitled") },
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontSize = 13.5.sp,
                         lineHeight = 19.sp,
@@ -409,9 +410,9 @@ internal fun DesktopNotesDetail(
 
         else -> DesktopEmptyDetail(
             icon = AppIconKind.Notes,
-            title = "选择一篇笔记",
-            message = "从左侧列表选择，或点「新建」。也可以把 .md 文件拖进窗口。",
-            hint = "Ctrl+N 新建笔记 · Ctrl+F 搜索"
+            title = I18n.t("选择一篇笔记", "Select a note"),
+            message = I18n.t("从左侧列表选择，或点「新建」。也可以把 .md 文件拖进窗口。", "Pick one from the list, or click New. You can also drop a .md file into the window."),
+            hint = I18n.t("Ctrl+N 新建笔记 · Ctrl+F 搜索", "Ctrl+N New note · Ctrl+F Search")
         )
     }
 }
@@ -444,7 +445,7 @@ internal fun DesktopInspector(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "信息",
+                text = I18n.t("信息", "Info"),
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontSize = 10.5.sp,
                     letterSpacing = 1.6.sp,
@@ -465,17 +466,17 @@ internal fun DesktopInspector(
         ) {
             when (section) {
                 DesktopSectionView.Notes -> if (note == null) {
-                    InspectorHint("未选中笔记")
+                    InspectorHint(I18n.t("未选中笔记", "No note selected"))
                 } else {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 14.dp),
                         horizontalArrangement = Arrangement.spacedBy(18.dp)
                     ) {
-                        DesktopStat(value = note.content.length.toString(), label = "字符")
-                        DesktopStat(value = note.tags.size.toString(), label = "标签")
+                        DesktopStat(value = note.content.length.toString(), label = I18n.t("字符", "chars"))
+                        DesktopStat(value = note.tags.size.toString(), label = I18n.t("标签", "tags"))
                         DesktopStat(
                             value = note.content.lines().count { it.isNotBlank() }.toString(),
-                            label = "段落"
+                            label = I18n.t("段落", "paragraphs")
                         )
                     }
                     HorizontalDivider(
@@ -484,12 +485,12 @@ internal fun DesktopInspector(
                     )
                     Box(modifier = Modifier.padding(horizontal = 10.dp)) {
                         DesktopKeyValue(
-                            label = "更新时间",
+                            label = I18n.t("更新时间", "Updated"),
                             value = relativeTimeLabel(now, note.updatedAt)
                         )
                     }
                     if (note.tags.isNotEmpty()) {
-                        DesktopSectionLabel("标签")
+                        DesktopSectionLabel(I18n.t("标签", "Tags"))
                         FlowRow(
                             modifier = Modifier.padding(horizontal = 10.dp),
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -498,7 +499,7 @@ internal fun DesktopInspector(
                             note.tags.forEach { TagPill(text = "#$it") }
                         }
                     }
-                    DesktopSectionLabel("标识")
+                    DesktopSectionLabel(I18n.t("标识", "ID"))
                     Text(
                         text = note.id,
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
@@ -515,9 +516,9 @@ internal fun DesktopInspector(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 14.dp),
                         horizontalArrangement = Arrangement.spacedBy(18.dp)
                     ) {
-                        DesktopStat(value = pageCount.toString(), label = "文档")
-                        DesktopStat(value = edgeCount.toString(), label = "引用边")
-                        DesktopStat(value = topics.size.toString(), label = "网络")
+                        DesktopStat(value = pageCount.toString(), label = I18n.t("文档", "docs"))
+                        DesktopStat(value = edgeCount.toString(), label = I18n.t("引用边", "citations"))
+                        DesktopStat(value = topics.size.toString(), label = I18n.t("网络", "networks"))
                     }
                     HorizontalDivider(
                         modifier = Modifier.padding(horizontal = 10.dp),
@@ -525,10 +526,10 @@ internal fun DesktopInspector(
                     )
                     if (page == null) {
                         Box(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                            InspectorHint("未选中文档")
+                            InspectorHint(I18n.t("未选中文档", "No document selected"))
                         }
                     } else {
-                        DesktopSectionLabel("当前文档")
+                        DesktopSectionLabel(I18n.t("当前文档", "Current document"))
                         Column(modifier = Modifier.padding(horizontal = 10.dp)) {
                             Text(
                                 text = page.title,
@@ -554,8 +555,8 @@ internal fun DesktopInspector(
                         Box(modifier = Modifier.padding(horizontal = 10.dp)) {
                             Column {
                                 Spacer(modifier = Modifier.height(4.dp))
-                                DesktopKeyValue(label = "引用", value = "$citationCount 条")
-                                DesktopKeyValue(label = "被引用", value = "$backlinkCount 条")
+                                DesktopKeyValue(label = I18n.t("引用", "Citations"), value = I18n.t("$citationCount 条", "$citationCount"))
+                                DesktopKeyValue(label = I18n.t("被引用", "Backlinks"), value = I18n.t("$backlinkCount 条", "$backlinkCount"))
                             }
                         }
                         Spacer(modifier = Modifier.height(14.dp))
@@ -565,10 +566,10 @@ internal fun DesktopInspector(
                 DesktopSectionView.Settings -> {
                     Box(modifier = Modifier.padding(horizontal = 10.dp)) {
                         Column {
-                            DesktopKeyValue(label = "平台", value = "Windows / desktop")
-                            DesktopKeyValue(label = "本地优先", value = "是")
+                            DesktopKeyValue(label = I18n.t("平台", "Platform"), value = "Windows / desktop")
+                            DesktopKeyValue(label = I18n.t("本地优先", "Local-first"), value = I18n.t("是", "Yes"))
                             Spacer(modifier = Modifier.height(10.dp))
-                            InspectorText("数据只存在本机；不联网也能用。")
+                            InspectorText(I18n.t("数据只存在本机；不联网也能用。", "Data stays on this device. Works offline."))
                         }
                     }
                 }
@@ -599,8 +600,10 @@ private fun InspectorHint(text: String) {
 @Composable
 internal fun DesktopSettingsPane(container: AppContainer) {
     val scheme = MaterialTheme.colorScheme
+    val t = { zh: String, en: String -> com.asd.plume.i18n.I18n.t(zh, en) }
     val themeMode by container.settings.themeMode.collectAsState()
     val motionPreference by container.settings.motion.collectAsState()
+    val languageMode by container.settings.language.collectAsState()
     Box(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         contentAlignment = Alignment.TopCenter
@@ -612,7 +615,7 @@ internal fun DesktopSettingsPane(container: AppContainer) {
                 .padding(horizontal = 40.dp, vertical = 36.dp)
         ) {
             Text(
-                text = "设置",
+                text = t("设置", "Settings"),
                 style = MaterialTheme.typography.headlineLarge.copy(
                     fontSize = 30.sp,
                     lineHeight = 38.sp,
@@ -623,16 +626,22 @@ internal fun DesktopSettingsPane(container: AppContainer) {
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "偏好、数据位置与版本信息。所有内容只保存在这台电脑上。",
+                text = t(
+                    "偏好、数据位置与版本信息。所有内容只保存在这台电脑上。",
+                    "Preferences, data location, and version. Everything stays on this computer."
+                ),
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 20.sp),
                 color = scheme.onSurfaceVariant.copy(alpha = 0.85f)
             )
             Spacer(modifier = Modifier.height(18.dp))
             HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.8f))
 
-            SettingsRow(title = "主题", description = "跟随系统时，Windows 切换深色会自动换肤。") {
+            SettingsRow(
+                title = t("主题", "Theme"),
+                description = t("跟随系统时，Windows 切换深色会自动换肤。", "Follow System switches together with Windows dark mode.")
+            ) {
                 DesktopSegmented(
-                    options = listOf("跟随系统", "浅色", "深色"),
+                    options = listOf(t("跟随系统", "Follow System"), t("浅色", "Light"), t("深色", "Dark")),
                     selectedIndex = when (themeMode) {
                         ThemeMode.System -> 0
                         ThemeMode.Light -> 1
@@ -650,9 +659,15 @@ internal fun DesktopSettingsPane(container: AppContainer) {
                 )
             }
 
-            SettingsRow(title = "减少动态效果", description = "开启后页面直接切换、头图静止、卡片按下不再缩放；颜色渐变保留。") {
+            SettingsRow(
+                title = t("减少动态效果", "Reduce Motion"),
+                description = t(
+                    "开启后页面直接切换、头图静止、卡片按下不再缩放；颜色渐变保留。",
+                    "Pages switch instantly, the hero stays still, and cards stop scaling; colour fades are kept."
+                )
+            ) {
                 DesktopSegmented(
-                    options = listOf("跟随系统", "开启", "关闭"),
+                    options = listOf(t("跟随系统", "Follow System"), t("开启", "On"), t("关闭", "Off")),
                     selectedIndex = when (motionPreference) {
                         MotionPreference.System -> 0
                         MotionPreference.On -> 1
@@ -670,15 +685,53 @@ internal fun DesktopSettingsPane(container: AppContainer) {
                 )
             }
 
-            SettingsRow(title = "数据位置", description = "笔记、百科与图片都在本机；卸载应用不会自动删除。") {
+            SettingsRow(
+                title = t("界面语言", "Language"),
+                description = t(
+                    "跟随系统时按系统语言显示中文或英文。",
+                    "Follow System to use Chinese or English based on your system language."
+                )
+            ) {
+                DesktopSegmented(
+                    options = listOf(t("跟随系统", "System"), "中文", "English"),
+                    selectedIndex = when (languageMode) {
+                        com.asd.plume.i18n.AppLanguage.System -> 0
+                        com.asd.plume.i18n.AppLanguage.Chinese -> 1
+                        com.asd.plume.i18n.AppLanguage.English -> 2
+                    },
+                    onSelect = { index ->
+                        container.settings.setLanguage(
+                            when (index) {
+                                0 -> com.asd.plume.i18n.AppLanguage.System
+                                1 -> com.asd.plume.i18n.AppLanguage.Chinese
+                                else -> com.asd.plume.i18n.AppLanguage.English
+                            }
+                        )
+                    }
+                )
+            }
+
+            SettingsRow(
+                title = t("数据位置", "Data Location"),
+                description = t(
+                    "笔记、百科与图片都在本机；卸载应用不会自动删除。",
+                    "Notes, wiki, and images stay on this device; uninstalling does not delete them automatically."
+                )
+            ) {
                 MonoValue("%APPDATA%\\ASD\\Plume")
             }
 
-            SettingsRow(title = "文件关联", description = "双击 .md 用羽记打开；也可用 scripts\\associate-windows.cmd 注册或取消。") {
+            SettingsRow(
+                title = t("文件关联", "File Association"),
+                description = t(
+                    "双击 .md 用羽记打开；也可用 scripts\\associate-windows.cmd 注册或取消。",
+                    "Double-click a .md file to open it in Plume; register or unregister with scripts\\associate-windows.cmd."
+                )
+            ) {
                 MonoValue("HKCU\\Software\\Classes\\Plume.md")
             }
 
-            SettingsRow(title = "关于", description = "羽记 Plume · KMP + Compose Multiplatform。") {
+            SettingsRow(title = t("关于", "About"), description = "羽记 Plume · KMP + Compose Multiplatform.") {
                 MonoValue("0.1.0")
             }
         }

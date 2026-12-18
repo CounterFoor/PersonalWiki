@@ -1,5 +1,6 @@
 package com.asd.plume.ui.note
 
+import com.asd.plume.i18n.I18n
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -273,19 +274,19 @@ internal fun MarkdownFormatBar(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        FormatButton("B", "加粗", enabled, FontWeight.Bold) { onFormat(MarkdownFormat.Bold) }
-        FormatButton("I", "斜体", enabled, FontWeight.Normal, italic = true) { onFormat(MarkdownFormat.Italic) }
-        FormatButton("</>", "行内代码", enabled, FontWeight.Normal, mono = true) { onFormat(MarkdownFormat.Code) }
-        FormatButton("链接", "插入链接", enabled, FontWeight.Normal) { onFormat(MarkdownFormat.InlineLink) }
+        FormatButton("B", I18n.t("加粗", "Bold"), enabled, FontWeight.Bold) { onFormat(MarkdownFormat.Bold) }
+        FormatButton("I", I18n.t("斜体", "Italic"), enabled, FontWeight.Normal, italic = true) { onFormat(MarkdownFormat.Italic) }
+        FormatButton("</>", I18n.t("行内代码", "Inline code"), enabled, FontWeight.Normal, mono = true) { onFormat(MarkdownFormat.Code) }
+        FormatButton(I18n.t("链接", "Link"), I18n.t("插入链接", "Insert link"), enabled, FontWeight.Normal) { onFormat(MarkdownFormat.InlineLink) }
         FormatSeparator()
-        FormatButton("H1", "一级标题", enabled, FontWeight.SemiBold) { onFormat(MarkdownFormat.H1) }
-        FormatButton("H2", "二级标题", enabled, FontWeight.SemiBold) { onFormat(MarkdownFormat.H2) }
-        FormatButton("H3", "三级标题", enabled, FontWeight.SemiBold) { onFormat(MarkdownFormat.H3) }
+        FormatButton("H1", I18n.t("一级标题", "Heading 1"), enabled, FontWeight.SemiBold) { onFormat(MarkdownFormat.H1) }
+        FormatButton("H2", I18n.t("二级标题", "Heading 2"), enabled, FontWeight.SemiBold) { onFormat(MarkdownFormat.H2) }
+        FormatButton("H3", I18n.t("三级标题", "Heading 3"), enabled, FontWeight.SemiBold) { onFormat(MarkdownFormat.H3) }
         FormatSeparator()
-        FormatButton("•", "无序列表", enabled, FontWeight.Bold) { onFormat(MarkdownFormat.Bullet) }
-        FormatButton("1.", "有序列表", enabled, FontWeight.Normal) { onFormat(MarkdownFormat.Numbered) }
-        FormatButton("☑", "待办", enabled, FontWeight.Normal) { onFormat(MarkdownFormat.Task) }
-        FormatButton("❝", "引用", enabled, FontWeight.Bold) { onFormat(MarkdownFormat.Quote) }
+        FormatButton("•", I18n.t("无序列表", "Bullet list"), enabled, FontWeight.Bold) { onFormat(MarkdownFormat.Bullet) }
+        FormatButton("1.", I18n.t("有序列表", "Numbered list"), enabled, FontWeight.Normal) { onFormat(MarkdownFormat.Numbered) }
+        FormatButton("☑", I18n.t("待办", "Task"), enabled, FontWeight.Normal) { onFormat(MarkdownFormat.Task) }
+        FormatButton("❝", I18n.t("引用", "Quote"), enabled, FontWeight.Bold) { onFormat(MarkdownFormat.Quote) }
     }
 }
 

@@ -13,3 +13,6 @@ expect fun nowMillis(): Long
  * 移动端与鸿蒙必须保持 false——它们保存后仍然返回列表。
  */
 expect val isDesktopPlatform: Boolean
+
+/** BCP-47 language tag of the system UI language, e.g. "zh-CN" / "en-US". */
+expect fun systemLanguageTag(): String

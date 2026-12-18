@@ -7,3 +7,5 @@ actual val platformName: String = "Android ${Build.VERSION.RELEASE} (API ${Build
 actual fun nowMillis(): Long = System.currentTimeMillis()
 
 actual val isDesktopPlatform: Boolean = false
+
+actual fun systemLanguageTag(): String = java.util.Locale.getDefault().toLanguageTag()

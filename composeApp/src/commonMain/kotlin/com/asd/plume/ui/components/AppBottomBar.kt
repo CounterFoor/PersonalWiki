@@ -76,19 +76,19 @@ fun AppBottomBar(
             BottomBarItem(
                 selected = currentTab == Screen.Notes,
                 icon = AppIconKind.Notes,
-                label = "笔记",
+                label = com.asd.plume.i18n.I18n.t("笔记", "Notes"),
                 onClick = { onSelect(Screen.Notes) }
             )
             BottomBarItem(
                 selected = currentTab == Screen.Wiki,
                 icon = AppIconKind.Wiki,
-                label = "百科",
+                label = com.asd.plume.i18n.I18n.t("百科", "Wiki"),
                 onClick = { onSelect(Screen.Wiki) }
             )
             BottomBarItem(
                 selected = currentTab == Screen.Settings,
                 icon = AppIconKind.Settings,
-                label = "设置",
+                label = com.asd.plume.i18n.I18n.t("设置", "Settings"),
                 onClick = { onSelect(Screen.Settings) }
             )
         }

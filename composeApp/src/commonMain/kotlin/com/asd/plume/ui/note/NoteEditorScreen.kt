@@ -67,6 +67,7 @@ import com.asd.plume.platform.nowMillis
 import com.asd.plume.ui.components.AppIcon
 import com.asd.plume.ui.components.AppIconKind
 import com.asd.plume.ui.components.IconAction
+import com.asd.plume.i18n.I18n
 import com.asd.plume.ui.theme.IconSize
 import com.asd.plume.ui.theme.LocalReducedMotion
 import com.asd.plume.ui.theme.Motion
@@ -157,18 +158,18 @@ fun NoteEditorScreen(
                             )
                             content = TextFieldValue(edit.text, TextRange(edit.cursor))
                             mode = EditorMode.Edit
-                            notify("已插入图片")
+                            notify(I18n.t("已插入图片", "Image inserted"))
                         }
 
-                        ImageImportResult.Unsupported -> notify("当前平台暂不支持插入图片")
-                        is ImageImportResult.Failed -> notify("图片导入失败：${imported.message}")
+                        ImageImportResult.Unsupported -> notify(I18n.t("当前平台暂不支持插入图片", "Image insertion is not supported on this platform"))
+                        is ImageImportResult.Failed -> notify(I18n.t("图片导入失败：${imported.message}", "Image import failed: ${imported.message}"))
                     }
                     importing = false
                 }
             }
 
             is ImagePickResult.Unsupported -> notify(result.message)
-            is ImagePickResult.Failed -> notify("选择图片失败：${result.message}")
+            is ImagePickResult.Failed -> notify(I18n.t("选择图片失败：${result.message}", "Image picker failed: ${result.message}"))
             ImagePickResult.Cancelled -> Unit
         }
     }
@@ -191,7 +192,7 @@ fun NoteEditorScreen(
             savedAt = timestamp
             if (isDesktopPlatform) {
                 // D10（仅桌面）：保存后停留在编辑器，用户通常还要接着写；移动端仍返回列表。
-                notify("已保存")
+                notify(I18n.t("已保存", "Saved"))
             } else {
                 onDone()
             }
@@ -225,7 +226,7 @@ fun NoteEditorScreen(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = scheme.background),
                 title = {
                     Text(
-                        text = if (workingId == null) "新建笔记" else "编辑笔记",
+                        text = if (workingId == null) I18n.t("新建笔记", "New note") else I18n.t("编辑笔记", "Edit note"),
                         style = MaterialTheme.typography.titleSmall,
                         color = scheme.onSurfaceVariant
                     )
@@ -249,9 +250,9 @@ fun NoteEditorScreen(
             EditorFooter(
                 charCount = codePointLength(content.text),
                 updatedLabel = when {
-                    savedAt != null -> "已保存"
-                    workingId != null -> "已载入本地数据库"
-                    else -> "尚未保存"
+                    savedAt != null -> I18n.t("已保存", "Saved")
+                    workingId != null -> I18n.t("已载入本地数据库", "Loaded from local database")
+                    else -> I18n.t("尚未保存", "Not saved yet")
                 },
                 sourceLabel = draftSource
             )
@@ -343,7 +344,7 @@ private fun EditorBody(
             )
             if (title.isBlank()) {
                 Text(
-                    text = "标题",
+                    text = I18n.t("标题", "Title"),
                     style = MaterialTheme.typography.headlineMedium.copy(
                         fontWeight = FontWeight.Bold
                     ),
@@ -374,7 +375,7 @@ private fun EditorBody(
                 )
                 if (tagsText.isBlank()) {
                     Text(
-                        text = "标签，用逗号分隔（例如 方法, 笔记法）",
+                        text = I18n.t("标签，用逗号分隔（例如 方法, 笔记法）", "Tags, comma separated (e.g. method, zettel)"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = scheme.onSurfaceVariant.copy(alpha = 0.45f)
                     )
@@ -390,9 +391,9 @@ private fun EditorBody(
             InsertImageButton(importing = importing, onClick = onInsertImage)
             Text(
                 text = if (imageSupported) {
-                    "Markdown · 图片会复制到应用数据目录"
+                    I18n.t("Markdown · 图片会复制到应用数据目录", "Markdown · images are copied to the app data folder")
                 } else {
-                    "Markdown · 当前平台暂不支持插入图片"
+                    I18n.t("Markdown · 当前平台暂不支持插入图片", "Markdown · image insertion is not supported on this platform")
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = scheme.onSurfaceVariant.copy(alpha = 0.7f)
@@ -419,7 +420,7 @@ private fun EditorBody(
                 value = content,
                 onValueChange = onContentChange,
                 modifier = Modifier.fillMaxSize(),
-                placeholder = "从这里开始写…\n用 # 开标题、- 开列表，回车会自动续写；「插入图片」可添加本地图片。"
+                placeholder = I18n.t("从这里开始写…\n用 # 开标题、- 开列表，回车会自动续写；「插入图片」可添加本地图片。", "Start writing…\nUse # for headings and - for lists; Enter continues them. \"Insert image\" adds local images.")
             )
         }
     }
@@ -443,7 +444,7 @@ internal fun PreviewBody(
         verticalArrangement = Arrangement.spacedBy(Spacing.sm)
     ) {
         Text(
-            text = title.ifBlank { "无标题" },
+            text = title.ifBlank { I18n.t("无标题", "Untitled") },
             style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
             color = scheme.onSurface
         )
@@ -454,7 +455,7 @@ internal fun PreviewBody(
         }
         if (body.isBlank()) {
             Text(
-                text = "还没有内容，切回「编辑」开始写。",
+                text = I18n.t("还没有内容，切回「编辑」开始写。", "Nothing here yet. Switch back to Edit to start writing."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = scheme.onSurfaceVariant.copy(alpha = 0.6f)
             )
@@ -506,7 +507,7 @@ private fun InsertImageButton(importing: Boolean, onClick: () -> Unit) {
                 tint = scheme.onSurfaceVariant
             )
             Text(
-                text = if (importing) "正在插入…" else "插入图片",
+                text = if (importing) I18n.t("正在插入…", "Inserting…") else I18n.t("插入图片", "Insert image"),
                 style = MaterialTheme.typography.labelSmall
             )
         }
@@ -528,7 +529,7 @@ private fun EditorModeBar(mode: EditorMode, onChange: (EditorMode) -> Unit) {
             AppIcon(kind = AppIconKind.Sparkle, size = IconSize.sm, tint = scheme.primary)
             Spacer(modifier = Modifier.padding(horizontal = 3.dp))
             Text(
-                text = if (mode == EditorMode.Preview) "预览效果" else "Markdown 编辑",
+                text = if (mode == EditorMode.Preview) I18n.t("预览效果", "Preview") else I18n.t("Markdown 编辑", "Markdown editor"),
                 style = MaterialTheme.typography.labelMedium,
                 color = scheme.onSurfaceVariant
             )
@@ -576,7 +577,7 @@ private fun SaveButton(enabled: Boolean, onClick: () -> Unit) {
         contentColor = if (enabled) scheme.onPrimary else scheme.onSurfaceVariant
     ) {
         Text(
-            text = "保存",
+            text = I18n.t("保存", "Save"),
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp)
         )
@@ -613,7 +614,7 @@ private fun EditorFooter(charCount: Int, updatedLabel: String, sourceLabel: Stri
             if (sourceLabel != null) {
                 // 导入草稿时标明来源：用户知道这一条还没有回写原文件（D19）。
                 Text(
-                    text = "  ·  来自 ${middleEllipsize(sourceLabel, 28)}",
+                    text = I18n.t("  ·  来自 ${middleEllipsize(sourceLabel, 28)}", "  ·  From ${middleEllipsize(sourceLabel, 28)}"),
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.onSurfaceVariant.copy(alpha = 0.8f),
                     maxLines = 1,
@@ -622,7 +623,7 @@ private fun EditorFooter(charCount: Int, updatedLabel: String, sourceLabel: Stri
             }
             Spacer(modifier = Modifier.weight(1f))
             Text(
-                text = "$charCount 字",
+                text = I18n.t("$charCount 字", "$charCount chars"),
                 style = MaterialTheme.typography.labelSmall,
                 color = scheme.onSurfaceVariant
             )
@@ -632,8 +633,8 @@ private fun EditorFooter(charCount: Int, updatedLabel: String, sourceLabel: Stri
 
 /** 编辑 / 预览两种模式。 */
 private enum class EditorMode(val label: String) {
-    Edit("编辑"),
-    Preview("预览")
+    Edit(I18n.t("编辑", "Edit")),
+    Preview(I18n.t("预览", "Preview"))
 }
 
 /** 把「方法, 笔记法」这样的输入解析成标签列表。 */

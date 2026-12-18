@@ -36,6 +36,8 @@ import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.unit.dp
 import com.asd.plume.di.AppContainer
 import com.asd.plume.di.rememberAppContainer
+import com.asd.plume.i18n.I18n
+import com.asd.plume.i18n.resolveUiLanguage
 import com.asd.plume.navigation.AppCommand
 import com.asd.plume.navigation.AppCommands
 import com.asd.plume.navigation.BackDispatcher
@@ -90,6 +92,9 @@ fun App(
     val topics by container.topicRepository.observeTopics().collectAsState(initial = emptyList())
 
     val motionPreference by container.settings.motion.collectAsState()
+    val languageMode by container.settings.language.collectAsState()
+    val uiLanguage = resolveUiLanguage(languageMode)
+    LaunchedEffect(uiLanguage) { I18n.language = uiLanguage }
     val systemReduced = systemReducedMotion()
     val reducedMotion = when (motionPreference) {
         MotionPreference.System -> systemReduced
@@ -119,6 +124,8 @@ fun App(
                     // ToggleInspector 只对桌面工作区有意义，由 DesktopWorkspace 自己消费；
                     // 移动端收到就忽略，避免这里再分叉一套 UI 状态。
                     AppCommand.Save, AppCommand.Search, AppCommand.ToggleInspector,
+                    AppCommand.ToggleSidebar, AppCommand.OpenGraph, AppCommand.OpenLint,
+                    AppCommand.OpenOrbit, AppCommand.OpenSources,
                     AppCommand.CloseTab -> Unit
                 AppCommand.NewWindow -> Unit
                 }

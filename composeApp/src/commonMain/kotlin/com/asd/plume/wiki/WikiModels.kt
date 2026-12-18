@@ -1,5 +1,7 @@
 package com.asd.plume.wiki
 
+import com.asd.plume.i18n.I18n
+
 /**
  * llmwiki 的核心对象模型在 KMP 侧的对应物。
  *
@@ -33,13 +35,15 @@ data class WikiPage(
     val kind: PageKind get() = PageKind.of(path)
 }
 
-enum class PageKind(val folder: String, val label: String) {
-    Overview("", "总览"),
-    Plan("", "计划"),
-    Concept("concepts", "概念"),
-    Entity("entities", "实体"),
-    Comparison("comparisons", "对比"),
-    Other("", "其他");
+enum class PageKind(val folder: String, private val zhLabel: String, private val enLabel: String) {
+    Overview("", "总览", "Overview"),
+    Plan("", "计划", "Plan"),
+    Concept("concepts", "概念", "Concept"),
+    Entity("entities", "实体", "Entity"),
+    Comparison("comparisons", "对比", "Comparison"),
+    Other("", "其他", "Other");
+
+    val label: String get() = I18n.t(zhLabel, enLabel)
 
     companion object {
         fun of(path: String): PageKind = when {
