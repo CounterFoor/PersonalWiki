@@ -116,5 +116,5 @@ Windows 启动
 
 - `PlumeTitleBar` 高 40dp；左起 logo（纯图标，可拖拽）、5 个菜单按钮（文件 / 编辑 / 视图 / 知识 / 帮助），窗口三钮在右。菜单项带左侧对勾列（`ChromeMenuItem.checked: Boolean?`，用于「信息栏」开关）、右侧快捷键与危险项（退出红字）。
 - `buildChromeMenus`：文件（新建笔记 Ctrl+N / 保存 Ctrl+S / 关闭标签页 Ctrl+W / 新窗口 Ctrl+Shift+N / 设置 Ctrl+, / 打开数据目录 Ctrl+Shift+D / 退出 Ctrl+Q）、编辑（搜索 Ctrl+F / 返回到上一页 Alt+←）、视图（切换侧栏 Ctrl+B / 笔记 Ctrl+1 / 百科 Ctrl+2 / 资料库 Ctrl+3 / 信息栏 Ctrl+I）、知识（引用图谱 Ctrl+Shift+G / 结构体检 Ctrl+Shift+M / 3D 知识网络）、帮助（数据存放在哪里 Ctrl+Shift+D）。
-- 顶部品牌字删除后，侧栏顶部换成「＋ 新建笔记」主按钮（折叠键在其右）。
+- 顶部品牌字删除后，侧栏顶部换成「＋ 新建笔记」按钮（v7 起为白纸卡样式，不再是靛蓝实心块；折叠键在其右）。
 - 菜单、窗口标题随界面语言切换。

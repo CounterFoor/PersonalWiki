@@ -119,7 +119,11 @@ PLUME_START=wiki ./gradlew.bat :composeApp:run
 
 ## 2026-12-18 v6 增量
 
-- 桌面侧栏顶部去品牌行，换「＋ 新建笔记」靛蓝实心块（与列表头新建同动作），折叠键在其右。
+- 桌面侧栏顶部去品牌行，换「＋ 新建笔记」按钮（v6 靛蓝实心块 → v7 白纸卡，见下），折叠键在其右。
 - 自绘顶栏：logo 纯图标 + 5 个菜单（文件 / 编辑 / 视图 / 知识 / 帮助）；VSCode 风格菜单行（悬停整行浅底 / ✓ 开关列 / 快捷键右列 / 红色危险项）。
 - 新增「资料库」入口与整屏页（PDF 预览、TXT 编辑、导入）；「引用图谱」顶部 3D 小图 + 全屏。
 - 所有界面字面量走 `I18n.t(zh, en)`；中文 / English 即切即换（设置 → 界面语言）。
+
+## 2026-12-22 v7 增量
+
+- 侧栏「新建笔记」`SidebarNewNoteButton`：由靛蓝实心块改为与选中导航同材质的白纸卡——`scheme.surface` + `Border.hairline`（悬停 / 按下 `accent.copy(alpha = 0.45f)`）+ `RoundedCornerShape(Radius.sm)`，高 36dp、横 10/8dp 内距；`AppIcon(Plus, 14dp, tint = accent)` + 6dp + 13sp SemiBold `SideRail.text`「新建笔记」/「New Note」+ 弹性留白 + 右对齐 10.5sp `SideRail.dim`「Ctrl N」。按下底色 `SideRail.hover`。不再使用饱和底色；把「新建」从「主按钮」降为「安静的动作行」，让侧栏里只有一个靛蓝色块消失。深浅主题共用一套（深色走 `scheme.surface` / `outlineVariant`，验证截图 `v7-notes.png`、`v7-notes-dark.png`、`v7-zoom.png`、`v7-hover.png`）。
