@@ -4,6 +4,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
@@ -76,6 +77,7 @@ import com.asd.plume.ui.components.BrandMark
 import com.asd.plume.ui.theme.DesktopMetrics
 import com.asd.plume.ui.theme.Motion
 import com.asd.plume.ui.theme.Radius
+import com.asd.plume.ui.theme.Border
 import com.asd.plume.ui.theme.Spacing
 import kotlinx.coroutines.flow.SharedFlow
 import com.asd.plume.ui.wiki.WikiGraphScreen
@@ -644,7 +646,8 @@ private fun DesktopSidebar(
             .fillMaxHeight()
             .background(railBg)
     ) {
-        // v6：左上角品牌块删掉，让位给「新建笔记」主按钮；折叠键并排放在按钮右侧。
+        // v6：左上角品牌块删掉，让位给「新建笔记」；折叠键并排放在按钮右侧。
+        // v7：去掉整块靛蓝实心，改成一张与选中导航同材质的白纸卡（发丝线 + 墨色字 + 小加号）。
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -739,36 +742,48 @@ private fun DesktopSidebar(
     }
 }
 
-/** 侧栏顶部的「新建笔记」主按钮：撑满一侧的靛蓝实心块，和列表头的新建是同一个动作。 */
+/**
+ * 侧栏顶部的「新建笔记」：一张安静的白纸卡，和选中导航同一材质（白底 + 发丝线）。
+ * 墨色文字配一个小靛蓝加号，右侧是快捷键提示；悬停/按下时描边转为主色，不再用整块饱和底色。
+ */
 @Composable
 private fun SidebarNewNoteButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val pressed by interaction.collectIsPressedAsState()
+    val shape = RoundedCornerShape(Radius.sm)
     val accent = SideRail.accent
-    val container = when {
-        pressed -> accent.copy(alpha = 0.80f)
-        hovered -> accent.copy(alpha = 0.90f)
-        else -> accent
+    val outline = when {
+        pressed || hovered -> accent.copy(alpha = 0.45f)
+        else -> scheme.outlineVariant.copy(alpha = 0.9f)
     }
-    val content = MaterialTheme.colorScheme.onPrimary
     Row(
         modifier = modifier
             .height(36.dp)
-            .clip(RoundedCornerShape(Radius.sm))
-            .background(container)
+            .clip(shape)
+            .background(if (pressed) SideRail.hover else scheme.surface)
+            .border(Border.hairline, outline, shape)
             .hoverable(interaction)
             .pointerHoverIcon(PointerIcon.Hand)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(start = 10.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
+        horizontalArrangement = Arrangement.Start
     ) {
-        AppIcon(kind = AppIconKind.Plus, size = 15.dp, tint = content)
+        AppIcon(kind = AppIconKind.Plus, size = 14.dp, tint = accent)
         Spacer(modifier = Modifier.width(6.dp))
         Text(
             text = I18n.t("新建笔记", "New Note"),
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-            color = content,
+            style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+            color = SideRail.text,
+            maxLines = 1
+        )
+        Spacer(modifier = Modifier.weight(1f))
+        Text(
+            text = "Ctrl N",
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+            color = SideRail.dim,
             maxLines = 1
         )
     }
