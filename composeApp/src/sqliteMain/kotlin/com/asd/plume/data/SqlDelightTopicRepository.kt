@@ -54,6 +54,14 @@ class SqlDelightTopicRepository(driver: SqlDriver) : TopicRepository {
         topics.value = readAll()
     }
 
+    override suspend fun upsert(topic: Topic) = withContext(Dispatchers.Default) {
+        // 以传入记录为准整体覆盖 5 列（含 last_used_at）：同 id 替换；
+        // 不同 id 但同名的旧记录先删掉（表上有 name 唯一索引），与内存实现保持一致。
+        queries.deleteByNameExcept(topic.name, topic.id)
+        queries.upsertExact(topic.id, topic.name, topic.description, topic.createdAt, topic.lastUsedAt)
+        topics.value = readAll()
+    }
+
     private fun readAll(): List<Topic> = queries.selectAll().executeAsList().map { it.toDomain() }
 
     private fun seedIfEmpty() {

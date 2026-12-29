@@ -49,6 +49,7 @@ import com.asd.plume.ui.components.AppIcon
 import com.asd.plume.ui.components.AppIconKind
 import com.asd.plume.ui.components.EmptyState
 import com.asd.plume.ui.components.TagPill
+import com.asd.plume.ui.settings.CloudSyncPanel
 import com.asd.plume.ui.theme.DesktopMetrics
 import com.asd.plume.ui.theme.Spacing
 import com.asd.plume.ui.wiki.pageKindContainer
@@ -710,6 +711,29 @@ internal fun DesktopSettingsPane(container: AppContainer) {
                     }
                 )
             }
+
+            Column(modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp)) {
+                Text(
+                    text = t("云同步", "Cloud Sync"),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = scheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = t(
+                        "本地优先：笔记、百科与主题离线可用；登录后与你自己的服务器双向同步。",
+                        "Local-first: notes, wiki and topics work offline; sign in to sync them with your own server."
+                    ),
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 19.sp),
+                    color = scheme.onSurfaceVariant.copy(alpha = 0.85f)
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                CloudSyncPanel(cloud = container.cloudSync)
+            }
+            HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.65f))
 
             SettingsRow(
                 title = t("数据位置", "Data Location"),

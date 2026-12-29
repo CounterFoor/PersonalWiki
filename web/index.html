@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="羽记 Plume — 跨平台笔记与知识库云同步 Web 客户端，支持离线编辑与多端同步。">
+  <meta name="theme-color" content="#EFEAE1" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121110" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <title>羽记 · Plume 云同步</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body data-view="list">
+  <a class="skip-link" href="#main">跳到主要内容</a>
+
+  <!-- ============================ 登录 / 注册 ============================ -->
+  <section id="auth-screen" class="auth-screen" aria-label="登录与注册" hidden>
+    <div class="auth-hero">
+      <div class="auth-brand">
+        <span class="brand-mark brand-mark-lg" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor"><path d="M21.5 3.2 2.6 10.6l6.1 2.3 2.3 6.4 3.1-4.9 5.1 3.2z"/><path d="M8.7 12.9 21.5 3.2" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.2" stroke-linecap="round"/></svg>
+        </span>
+        <div>
+          <h1 class="auth-title">羽记 <span class="auth-title-en">Plume</span></h1>
+          <p class="auth-tagline">把散落的笔记与知识页，收进同一片纸面。</p>
+        </div>
+      </div>
+      <ul class="auth-points">
+        <li><span class="point-ic" data-ic="notes"></span><div><strong>笔记与知识页</strong><span>Markdown 编辑，标签整理，离线照常书写。</span></div></li>
+        <li><span class="point-ic" data-ic="topics"></span><div><strong>主题与来源</strong><span>给页面按主题着色归类，顺手记录来源资料。</span></div></li>
+        <li><span class="point-ic" data-ic="sync"></span><div><strong>多端云同步</strong><span>本地优先，自动同步；冲突时采用云端版本并提示。</span></div></li>
+      </ul>
+      <p class="auth-foot">无需构建 · 无需安装依赖 · 手机与桌面浏览器皆可使用</p>
+    </div>
+
+    <div class="auth-panel">
+      <div class="auth-card">
+        <div class="auth-tabs" role="tablist" aria-label="登录或注册">
+          <button type="button" role="tab" id="tab-login" class="auth-tab is-active" aria-selected="true" aria-controls="auth-form" data-auth-tab="login">登录</button>
+          <button type="button" role="tab" id="tab-register" class="auth-tab" aria-selected="false" aria-controls="auth-form" data-auth-tab="register">注册新账号</button>
+        </div>
+        <form id="auth-form" class="auth-form" novalidate autocomplete="on">
+          <div class="field">
+            <label for="auth-username">用户名</label>
+            <input id="auth-username" name="username" type="text" inputmode="text" autocomplete="username" spellcheck="false" autocapitalize="none" placeholder="3–64 位：字母、数字、_ . -" required>
+          </div>
+          <div class="field">
+            <label for="auth-password">密码</label>
+            <div class="input-reveal">
+              <input id="auth-password" name="password" type="password" autocomplete="current-password" placeholder="至少 8 位" required>
+              <button type="button" id="auth-password-toggle" class="reveal-btn" aria-label="显示密码" aria-pressed="false">显示</button>
+            </div>
+          </div>
+          <details class="auth-server" id="auth-server-details">
+            <summary>服务器地址 <span class="auth-server-current" id="auth-server-summary">当前站点</span></summary>
+            <div class="field">
+              <label for="auth-server">自定义服务器地址（可选）</label>
+              <input id="auth-server" name="serverUrl" type="url" inputmode="url" spellcheck="false" autocapitalize="none" placeholder="留空 = 当前站点，例如 http://192.168.1.5:8787">
+              <p class="field-hint">留空时使用当前站点的 <code>/api/v1</code>。连接局域网或自建服务器时填写完整地址。</p>
+            </div>
+          </details>
+          <p class="auth-error" id="auth-error" role="alert" hidden></p>
+          <button type="submit" id="auth-submit" class="btn btn-primary btn-block">登录</button>
+          <div class="auth-alt">
+            <button type="button" id="use-offline-btn" class="link-btn">不登录，仅在本机离线使用</button>
+          </div>
+        </form>
+        <p class="auth-note">账号数据按「服务器 + 用户名」分开保存在本机浏览器中；退出后本地数据仍保留。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ 主应用 ============================ -->
+  <div id="app" class="app" hidden>
+    <header class="mobile-top" id="mobile-top">
+      <button type="button" class="icon-btn" id="menu-btn" aria-label="打开菜单" aria-controls="sidebar" aria-expanded="false" data-ic="menu"></button>
+      <div class="mobile-brand">
+        <span class="brand-mark brand-mark-sm" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M21.5 3.2 2.6 10.6l6.1 2.3 2.3 6.4 3.1-4.9 5.1 3.2z"/></svg>
+        </span>
+        <span id="mobile-title">羽记</span>
+      </div>
+      <button type="button" class="icon-btn sync-icon-btn" id="mobile-sync-btn" aria-label="立即同步" data-ic="sync"></button>
+    </header>
+
+    <aside class="sidebar" id="sidebar" aria-label="侧边栏">
+      <div class="side-brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M21.5 3.2 2.6 10.6l6.1 2.3 2.3 6.4 3.1-4.9 5.1 3.2z"/></svg>
+        </span>
+        <div class="side-brand-text">
+          <strong>羽记</strong>
+          <span>PLUME · 云同步</span>
+        </div>
+        <button type="button" class="icon-btn side-close" id="drawer-close-btn" aria-label="关闭菜单" data-ic="close"></button>
+      </div>
+
+      <nav class="side-nav" aria-label="内容导航">
+        <p class="side-label">工作区</p>
+        <button type="button" class="nav-row" data-nav="notes"><span class="nav-ic" data-ic="notes"></span><span class="nav-name">笔记</span><span class="nav-count" data-count="notes">0</span></button>
+        <button type="button" class="nav-row" data-nav="pages"><span class="nav-ic" data-ic="pages"></span><span class="nav-name">知识页</span><span class="nav-count" data-count="pages">0</span></button>
+        <button type="button" class="nav-row" data-nav="topics"><span class="nav-ic" data-ic="topics"></span><span class="nav-name">主题</span><span class="nav-count" data-count="topics">0</span></button>
+        <button type="button" class="nav-row" data-nav="sources"><span class="nav-ic" data-ic="sources"></span><span class="nav-name">来源</span><span class="nav-count" data-count="sources">0</span></button>
+      </nav>
+
+      <div class="side-bottom">
+        <div class="sync-card" id="sync-card" data-tone="signedOut">
+          <div class="sync-card-head">
+            <span class="sync-dot" id="sync-dot" aria-hidden="true"></span>
+            <span class="sync-text" id="sync-text">未登录</span>
+          </div>
+          <p class="sync-hint" id="sync-hint">登录后即可把本地内容同步到云端</p>
+          <div class="sync-meta" id="sync-meta" hidden></div>
+          <button type="button" class="btn btn-soft btn-block" id="sync-now-btn">
+            <span class="btn-ic" data-ic="sync"></span><span id="sync-now-label">立即同步</span>
+          </button>
+        </div>
+
+        <div class="account-card" id="account-card">
+          <span class="avatar" id="account-avatar" aria-hidden="true">羽</span>
+          <div class="account-text">
+            <strong id="account-name">未登录</strong>
+            <span id="account-server">本地模式</span>
+          </div>
+          <button type="button" class="icon-btn" id="logout-btn" aria-label="退出登录" title="退出登录" data-ic="logout"></button>
+        </div>
+      </div>
+    </aside>
+    <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+
+    <main class="panes" id="main">
+      <section class="list-pane" id="list-pane" aria-label="列表">
+        <header class="list-head">
+          <div class="list-title-row">
+            <div>
+              <h2 class="list-title" id="list-title">笔记</h2>
+              <p class="list-subtitle" id="list-subtitle">0 条</p>
+            </div>
+            <button type="button" class="btn btn-primary btn-new" id="new-btn">
+              <span class="btn-ic" data-ic="plus"></span><span id="new-label">新建笔记</span>
+            </button>
+          </div>
+          <div class="search-box">
+            <span class="search-ic" data-ic="search"></span>
+            <input type="search" id="search-input" placeholder="搜索笔记…" aria-label="搜索" autocomplete="off" spellcheck="false">
+            <button type="button" class="search-clear" id="search-clear" aria-label="清除搜索" data-ic="close" hidden></button>
+          </div>
+          <div class="filter-row" id="filter-row" hidden></div>
+        </header>
+        <div class="banner-slot" id="banner-slot"></div>
+        <div class="list-scroll" id="list-scroll" role="list" aria-label="条目列表"></div>
+      </section>
+
+      <section class="editor-pane" id="editor-pane" aria-label="详情与编辑"></section>
+    </main>
+
+    <nav class="bottom-nav" id="bottom-nav" aria-label="主导航">
+      <button type="button" class="bnav-item" data-nav="notes"><span data-ic="notes"></span><span>笔记</span></button>
+      <button type="button" class="bnav-item" data-nav="pages"><span data-ic="pages"></span><span>知识页</span></button>
+      <button type="button" class="bnav-item" data-nav="topics"><span data-ic="topics"></span><span>主题</span></button>
+      <button type="button" class="bnav-item" data-nav="sources"><span data-ic="sources"></span><span>来源</span></button>
+    </nav>
+  </div>
+
+  <div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div>
+  <div id="modal-root"></div>
+
+  <noscript>
+    <div class="noscript">羽记云同步客户端需要启用 JavaScript 才能运行。</div>
+  </noscript>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.asd.plume.cloud.CloudSyncService
 import com.asd.plume.navigation.Screen
 import com.asd.plume.platform.AccountService
 import com.asd.plume.platform.AccountState
@@ -74,6 +75,7 @@ import com.asd.plume.ui.theme.Spacing
 fun SettingsScreen(
     settings: AppSettings,
     accountService: AccountService,
+    cloudSync: CloudSyncService,
     onSelectTab: (Screen) -> Unit
 ) {
     val themeMode by settings.themeMode.collectAsState()
@@ -173,6 +175,10 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.onSurfaceVariant
                 )
+            }
+
+            SettingsGroup(title = I18n.t("云同步", "Cloud Sync"), icon = AppIconKind.Share) {
+                CloudSyncPanel(cloud = cloudSync)
             }
 
             SettingsGroup(title = I18n.t("存储", "Storage"), icon = AppIconKind.Source) {

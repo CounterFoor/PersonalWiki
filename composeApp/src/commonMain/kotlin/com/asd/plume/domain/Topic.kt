@@ -38,4 +38,14 @@ interface TopicRepository {
      * 所以在用户点选网络、新建网络、进入该网络的 3D 视图时调用。
      */
     suspend fun markUsed(id: String)
+
+    /**
+     * 按 id 写入/覆盖一条知识网络（云端同步把远端记录落到本地时使用）。
+     *
+     * 与 [ensure] 不同，这里不做名称去重创建，而是以 [topic] 为准整体覆盖：
+     * id 相同则替换全部字段（name/description/createdAt/lastUsedAt）；
+     * 若另一条不同 id 的记录占用了同一名称，以传入记录为准移除旧的那条，
+     * 保证「名称唯一」的约束不被破坏。
+     */
+    suspend fun upsert(topic: Topic)
 }

@@ -67,6 +67,8 @@ class InMemoryWikiRepository(
     override suspend fun writePage(path: String, content: String) {
         val parsed = WikiMarkdown.parse(path, content)
         val frontmatter = parsed.frontmatter
+        // 正文编辑不应丢掉页面的话题归属：话题是本地元数据，不在 markdown 里。
+        val existingTopicId = pagesFlow.value.firstOrNull { it.path == path }?.topicId
         upsertPage(
             WikiPage(
                 path = path,
@@ -76,7 +78,8 @@ class InMemoryWikiRepository(
                 tags = frontmatter?.tags.orEmpty(),
                 body = parsed.body,
                 updatedAt = nowMillis(),
-                hasFrontmatter = frontmatter != null
+                hasFrontmatter = frontmatter != null,
+                topicId = existingTopicId
             )
         )
     }

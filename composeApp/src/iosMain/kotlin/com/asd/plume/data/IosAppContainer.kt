@@ -1,6 +1,8 @@
 package com.asd.plume.data
 
 import app.cash.sqldelight.driver.native.NativeSqliteDriver
+import com.asd.plume.cloud.UserDefaultsCloudStateStore
+import com.asd.plume.cloud.createPlatformCloudTransport
 import com.asd.plume.db.PlumeDb
 import com.asd.plume.di.AppContainer
 import com.asd.plume.di.DefaultAppContainer
@@ -17,7 +19,9 @@ fun createIosAppContainer(): AppContainer {
         noteRepository = SqlDelightNoteRepository(driver),
         wikiRepository = SqlDelightWikiRepository(driver),
         topicRepository = SqlDelightTopicRepository(driver),
-        settings = AppSettings()
+        settings = AppSettings(),
+        cloudTransport = createPlatformCloudTransport(),
+        cloudStateStore = UserDefaultsCloudStateStore()
     )
 }
 

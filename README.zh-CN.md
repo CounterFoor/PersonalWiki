@@ -46,6 +46,7 @@
 | 🖥 **Windows 外壳** | 原生菜单栏、快捷键、系统托盘、单实例、`.md` 文件关联、拖放打开、适配 DPI 与多显示器。 |
 | 🖼 **插图** | 通过平台 `ImageStore` 插入本地图片（桌面文件对话框、Android 选择器、鸿蒙系统相册）。 |
 | 📱 **鸿蒙** | 系统分享、华为账号、系统栏配色，Kotlin 与 ArkTS 之间双向桥接。 |
+| ☁️ **云同步** | 自托管 Node.js 云服务（`server/`）+ 浏览器 PWA（`web/`）+ Compose 应用设置页里的「云同步」。笔记、百科页面、资料与知识网络按账号同步，冲突按最后写入胜出。 |
 
 ## 平台
 
@@ -106,6 +107,27 @@ WIX_PATH="<任一已存在目录>" ./gradlew.bat :composeApp:createDistributable
 - **`.md` 关联**：`scripts\associate-windows.cmd /status | /dry-run | /y` 登记，`scripts\unassociate-windows.cmd`
   回滚。安装版由 jpackage 声明关联；如果系统里已有别的默认程序，需要在「打开方式 → 始终使用」里选一次羽记。
 
+## 云同步
+
+仓库自带一套云服务和两个对接它的客户端：
+
+| 部分 | 位置 | 怎么跑 |
+| --- | --- | --- |
+| 云服务（Node.js ≥ 22.5，零 npm 依赖，SQLite 用 `node:sqlite`） | `server/` | `cd server && npm start`（默认 `http://127.0.0.1:8787`） |
+| 浏览器 PWA（可安装、离线优先、IndexedDB） | `web/` | 由云服务直接在根路径 `/` 托管 |
+| Compose 应用同步（设置 → 云同步） | `composeApp/src/*Main/kotlin/com/asd/plume/cloud/` | 构建运行应用后，填写服务地址并注册或登录 |
+
+```bash
+# 测试
+cd server && node --test test/
+cd web && node --test test/
+gradlew.bat :composeApp:desktopTest          # 含对着真实本地服务跑的端到端用例
+```
+
+账号只属于自己部署的那台服务器；同步的数据类型是笔记、百科页面、来源资料与知识网络（图片/附件文件不同步）。
+`updatedAt` 较新的一方胜出，删除通过墓碑记录同步。协议见 [docs/cloud-sync-protocol.md](docs/cloud-sync-protocol.md)，
+用户可见行为与限制见 [docs/features/cloud-sync.md](docs/features/cloud-sync.md)。
+
 ## 目录结构
 
 ```
@@ -117,6 +139,8 @@ androidApp/                 Android 应用壳（仅清单与打包）
 iosApp/                     Xcode 壳工程
 harmony/                    鸿蒙 Gradle 构建（fork 版本，共享 commonMain）
 harmonyApp/                 DevEco Studio 工程（ArkTS 页面 + NAPI 桥）
+server/                     Plume Cloud 云服务（Node.js + SQLite，同时托管 web/）
+web/                        浏览器 PWA 客户端，可与同一账号同步
 docs/                       架构、特性文档、品牌
 scripts/  dist/             Windows 辅助脚本与便携版
 ```
@@ -127,13 +151,14 @@ scripts/  dist/             Windows 辅助脚本与便携版
 - 值得一读的深入文章：[llm-wiki 移植](docs/features/llm-wiki.md) ·
   [网络选择器](docs/features/wiki-network-picker.md) · [Markdown 编辑](docs/features/markdown-editor.md) ·
   [设计系统](docs/features/ui-design-system.md) · [3D 图谱](docs/features/wiki-orbit-3d.md) ·
-  [Windows 桌面](docs/features/windows-desktop.md) · [Windows 桌面外壳](docs/features/windows-desktop-shell.md)
+  [Windows 桌面](docs/features/windows-desktop.md) · [Windows 桌面外壳](docs/features/windows-desktop-shell.md) ·
+  [云同步](docs/features/cloud-sync.md) · [云同步协议](docs/cloud-sync-protocol.md)
 
 ## 路线图
 
 - 全文搜索与标签管理页
 - 图片管理：iOS / 鸿蒙已可选择，孤儿图片清理待做
-- 云同步，以及在引用图谱之上引入可选的 AI 辅助
+- 更聪明的同步合并（编辑历史 / 按字段合并），以及在引用图谱之上引入可选的 AI 辅助
 - iOS 在 macOS 上的首次验证
 
 ## 参与贡献

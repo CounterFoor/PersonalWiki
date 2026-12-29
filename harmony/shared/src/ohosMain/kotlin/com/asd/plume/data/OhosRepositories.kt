@@ -2,6 +2,9 @@ package com.asd.plume.data
 
 import com.asd.plume.di.AppContainer
 import com.asd.plume.di.DefaultAppContainer
+import com.asd.plume.cloud.InMemoryCloudStateStore
+import com.asd.plume.cloud.OhosFileCloudStateStore
+import com.asd.plume.cloud.createPlatformCloudTransport
 import com.asd.plume.domain.Note
 import com.asd.plume.domain.NoteRepository
 import com.asd.plume.domain.Topic
@@ -34,13 +37,22 @@ import kotlinx.coroutines.withContext
 fun createOhosAppContainer(): AppContainer {
     val account = OhosAccountService()
     ohosAccountService = account
+    OhosStorage.ensureDir()
+    val cloudStateStore = if (OhosStorage.isReady) {
+        OhosFileCloudStateStore("${OhosStorage.rootDir}/cloud-sync.json")
+    } else {
+        // 沙箱目录尚未由 ArkTS 注入时退回内存，避免同步状态写到沙箱之外。
+        InMemoryCloudStateStore()
+    }
     return DefaultAppContainer(
         noteRepository = FileNoteRepository(),
         wikiRepository = FileWikiRepository(),
         topicRepository = FileTopicRepository(),
         settings = AppSettings(),
         shareService = OhosShareService(),
-        accountService = account
+        accountService = account,
+        cloudTransport = createPlatformCloudTransport(),
+        cloudStateStore = cloudStateStore
     )
 }
 
@@ -145,6 +157,15 @@ class FileTopicRepository : TopicRepository {
     override suspend fun markUsed(id: String) = withContext(Dispatchers.Default) {
         val now = nowMillis()
         topics.update { list -> list.map { if (it.id == id) it.copy(lastUsedAt = now) else it } }
+        persist()
+    }
+
+    override suspend fun upsert(topic: Topic) = withContext(Dispatchers.Default) {
+        // 以传入记录为准整体覆盖：同 id 替换；不同 id 但同名的旧记录移除（与内存实现一致）。
+        topics.update { list ->
+            val others = list.filter { it.id != topic.id && !it.name.equals(topic.name, ignoreCase = true) }
+            (others + topic).sortedBy { item -> item.name }
+        }
         persist()
     }
 

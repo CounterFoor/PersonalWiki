@@ -1,0 +1,10 @@
+{
+  "name": "plume-web",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Plume / PersonalWiki cloud sync web client — zero-build static PWA",
+  "scripts": {
+    "test": "node --test test/"
+  }
+}

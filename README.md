@@ -49,6 +49,7 @@ platforms.
 | 🖥 **Windows shell** | Native menu bar, shortcuts, system tray, single instance, `.md` association, drag & drop, DPI / multi-monitor aware. |
 | 🖼 **Images** | Insert local images through a platform `ImageStore` (desktop file dialog, Android picker, HarmonyOS system photo picker). |
 | 📱 **HarmonyOS** | Share Kit, Account Kit and system bar colour, bridged from Kotlin to ArkTS. |
+| ☁️ **Cloud sync** | Self-hosted Node.js cloud (`server/`) + browser PWA (`web/`) + sync in the Compose app's settings. Notes, wiki pages, sources and topics sync per account with last-write-wins. |
 
 ## Platforms
 
@@ -111,6 +112,28 @@ WIX_PATH="<any existing directory>" ./gradlew.bat :composeApp:createDistributabl
   `scripts\unassociate-windows.cmd`. The installer declares the association through jpackage;
   Windows may still keep a previous default app until you pick Plume once in *Open with*.
 
+## Cloud sync
+
+The repository ships its own cloud service and two clients that talk to it:
+
+| Part | Where | Run it |
+| --- | --- | --- |
+| Cloud service (Node.js ≥ 22.5, zero npm dependencies, SQLite via `node:sqlite`) | `server/` | `cd server && npm start` (default `http://127.0.0.1:8787`) |
+| Browser PWA (installable, offline-first IndexedDB) | `web/` | served by the cloud service at `/` |
+| Compose app sync (Settings → 云同步) | `composeApp/src/*Main/kotlin/com/asd/plume/cloud/` | build and run the app, register or sign in with a server URL |
+
+```bash
+# tests
+cd server && node --test test/
+cd web && node --test test/
+gradlew.bat :composeApp:desktopTest          # includes platform E2E against a real local server
+```
+
+Accounts are private to one server; synced record kinds are notes, wiki pages, source documents and topics
+(files/images are not synced). A newer `updatedAt` wins, deletions travel as tombstones, and the protocol is
+specified in [docs/cloud-sync-protocol.md](docs/cloud-sync-protocol.md); user-facing behaviour and limits are
+in [docs/features/cloud-sync.md](docs/features/cloud-sync.md).
+
 ## Project layout
 
 ```
@@ -122,6 +145,8 @@ androidApp/                 Android app shell (manifest + packaging only)
 iosApp/                     Xcode shell project
 harmony/                    HarmonyOS Gradle build (fork versions, shared commonMain)
 harmonyApp/                 DevEco Studio project (ArkTS page + NAPI bridge)
+server/                     Plume Cloud service (Node.js, SQLite, static hosting of web/)
+web/                        Browser PWA client synced with the same account
 docs/                       architecture, feature docs, branding
 scripts/  dist/             Windows helper scripts and portable build
 ```
@@ -132,13 +157,14 @@ scripts/  dist/             Windows helper scripts and portable build
 - Deep dives worth reading: [llm-wiki port](docs/features/llm-wiki.md) ·
   [network picker](docs/features/wiki-network-picker.md) · [Markdown editor](docs/features/markdown-editor.md) ·
   [design system](docs/features/ui-design-system.md) · [3D orbit view](docs/features/wiki-orbit-3d.md) ·
-  [Windows desktop](docs/features/windows-desktop.md) · [Windows shell](docs/features/windows-desktop-shell.md)
+  [Windows desktop](docs/features/windows-desktop.md) · [Windows shell](docs/features/windows-desktop-shell.md) ·
+  [cloud sync](docs/features/cloud-sync.md) · [cloud sync protocol](docs/cloud-sync-protocol.md)
 
 ## Roadmap
 
 - Full-text search and a tag management page
 - Image management: iOS / HarmonyOS pickers done, orphan image cleanup pending
-- Sync, and optional AI assistance on top of the citation graph
+- Smarter sync merges (edit history / per-field merge) and optional AI assistance on top of the citation graph
 - iOS first verification on macOS
 
 ## Contributing

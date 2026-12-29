@@ -2,6 +2,8 @@ package com.asd.plume.data
 
 import android.content.Context
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
+import com.asd.plume.cloud.SharedPreferencesCloudStateStore
+import com.asd.plume.cloud.createPlatformCloudTransport
 import com.asd.plume.db.PlumeDb
 import com.asd.plume.di.AppContainer
 import com.asd.plume.di.DefaultAppContainer
@@ -22,8 +24,13 @@ fun createAndroidAppContainer(context: Context): AppContainer {
         noteRepository = SqlDelightNoteRepository(driver),
         wikiRepository = SqlDelightWikiRepository(driver),
         topicRepository = SqlDelightTopicRepository(driver),
-        settings = AppSettings()
+        settings = AppSettings(),
+        cloudTransport = createPlatformCloudTransport(),
+        cloudStateStore = SharedPreferencesCloudStateStore(
+            context.getSharedPreferences(CLOUD_PREFS_NAME, Context.MODE_PRIVATE)
+        )
     )
 }
 
 private const val DATABASE_NAME = "plume.db"
+private const val CLOUD_PREFS_NAME = "plume_cloud"

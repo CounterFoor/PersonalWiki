@@ -252,6 +252,7 @@ fun App(
                     Screen.Settings -> SettingsScreen(
                         settings = container.settings,
                         accountService = container.accountService,
+                        cloudSync = container.cloudSync,
                         onSelectTab = { navigator.switchTab(it) }
                     )
 

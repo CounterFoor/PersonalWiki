@@ -31,3 +31,11 @@ UPDATE topic SET name = ? WHERE id = ?;
 
 deleteById:
 DELETE FROM topic WHERE id = ?;
+
+-- 云端同步落库：按 id 整体写入 5 列（与 insertOrReplace 不同，这里保留 last_used_at）。
+upsertExact:
+INSERT OR REPLACE INTO topic(id, name, description, created_at, last_used_at) VALUES (?, ?, ?, ?, ?);
+
+-- 同名但不同 id 的旧记录（name 有唯一索引），upsert 前先清理，避免 INSERT OR REPLACE 静默删错行。
+deleteByNameExcept:
+DELETE FROM topic WHERE name = ? AND id != ?;

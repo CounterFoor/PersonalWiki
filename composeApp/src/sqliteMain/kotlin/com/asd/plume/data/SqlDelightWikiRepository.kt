@@ -60,6 +60,8 @@ class SqlDelightWikiRepository(private val driver: SqlDriver) : WikiRepository {
     override suspend fun writePage(path: String, content: String) = withContext(Dispatchers.Default) {
         val parsed = WikiMarkdown.parse(path, content)
         val frontmatter = parsed.frontmatter
+        // 正文编辑不应丢掉页面的话题归属：话题是本地元数据，不在 markdown 里。
+        val existingTopicId = queries.selectPageByPath(path).executeAsOneOrNull()?.toDomain()?.topicId
         val page = WikiPage(
             path = path,
             title = frontmatter?.title?.ifBlank { null } ?: WikiMarkdown.fallbackTitle(path),
@@ -68,7 +70,8 @@ class SqlDelightWikiRepository(private val driver: SqlDriver) : WikiRepository {
             tags = frontmatter?.tags.orEmpty(),
             body = parsed.body,
             updatedAt = nowMillis(),
-            hasFrontmatter = frontmatter != null
+            hasFrontmatter = frontmatter != null,
+            topicId = existingTopicId
         )
         persistPage(page)
         reload()

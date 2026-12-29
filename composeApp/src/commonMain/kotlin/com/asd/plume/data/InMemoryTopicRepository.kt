@@ -46,6 +46,14 @@ class InMemoryTopicRepository(
         val now = nowMillis()
         topics.update { list -> list.map { if (it.id == id) it.copy(lastUsedAt = now) else it } }
     }
+
+    override suspend fun upsert(topic: Topic) {
+        // 以传入记录为准整体覆盖：同 id 替换；不同 id 但同名（忽略大小写，与 ensure 一致）的旧记录移除。
+        topics.update { list ->
+            val others = list.filter { it.id != topic.id && !it.name.equals(topic.name, ignoreCase = true) }
+            (others + topic).sortedBy { it.name }
+        }
+    }
 }
 
 /** 首次启动的默认知识网络，避免用户面对空列表。 */

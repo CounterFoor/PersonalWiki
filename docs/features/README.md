@@ -28,6 +28,7 @@
 | [i18n-language.md](i18n-language.md) | 跨端中英文切换：跟随系统 / 中文 / English，桌面与移动端全量界面文案（部分 CLI / lint 文案未译） | ✅ 桌面实测 |
 | [harmony-persistence.md](harmony-persistence.md) | 鸿蒙端沙箱文件持久化（OhosStorage + 四个文件仓储） | ✅ |
 | [harmony-system-integration.md](harmony-system-integration.md) | 华为账号（Account Kit）、系统分享（Share Kit）、返回键桥接、按钮对比度修复 | ✅ / 分享待真机 |
+| [cloud-sync.md](cloud-sync.md) | 云同步：自托管 Node 云服务（server/）、浏览器 PWA（web/）、Compose 应用同步（设置 → 云同步）；账号、LWW 冲突、墓碑删除、协议要点与限制（详见 [cloud-sync-protocol.md](../cloud-sync-protocol.md)） | ✅ 服务/Web 单测 + 桌面端到端用例通过；iOS / 鸿蒙未编译；桌面 GUI 面板未实机手测 |
 
 ## 平台矩阵
 
@@ -48,6 +49,7 @@
 | 华为账号 | — | — | — | ✅（待 AGC 配置） |
 | 系统分享 | — | — | — | ✅ 面板已验证 |
 | 侧滑返回回上层 | ✅ | ✅ | ✅ | ✅ |
+| 云同步（Plume Cloud） | ✅ 代码就绪（共用 CloudSyncService + HttpURLConnection 传输） | ✅ 代码就绪（NSURLSession，未编译） | ✅ 端到端用例通过 | ⏳ 传输层未接入（显示「当前平台不可用」） |
 | 打包产物 | APK | framework + Xcode 壳 | Windows 便携版 `Plume.exe`（137 MB，内置 JRE）；MSI 需 WiX 3.11 | HAP（未签名可装） |
 | 桌面顶栏菜单 / 快捷键 | — | — | ✅ Windows（自绘 `PlumeTitleBar` 的「文件/编辑/视图/帮助」；快捷键总表见 [windows-desktop-shell.md](windows-desktop-shell.md) §3.3） | — |
 | 系统托盘 | — | — | ✅ Windows（AWT `SystemTray`；macOS / Linux 未适配，实现见 [windows-desktop-shell.md](windows-desktop-shell.md) §4.1） | — |
@@ -64,7 +66,7 @@
 3. Markdown 图片管理：孤儿图片清理、粘贴 / 拖拽导入、图片缩放与对齐；iOS / 鸿蒙接系统选择器。
 4. Markdown 解析补测：有序列表序号重复（解析保留前缀）、嵌套列表 / HTML / 表格对齐；`recentNetworks` 的排序分支单测。
 5. 全文搜索（SQLite FTS）、导出与备份。
-6. 云同步（冲突合并策略待定）。
+6. 云同步：已支持单账号多设备 LWW 同步（笔记 / 百科页面 / 来源资料 / 知识网络）；后续可做编辑历史、按字段合并与附件同步。
 
 ## 文档约定
 

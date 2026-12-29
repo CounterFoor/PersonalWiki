@@ -2,6 +2,8 @@ package com.asd.plume.data
 
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import com.asd.plume.cloud.FileCloudStateStore
+import com.asd.plume.cloud.createPlatformCloudTransport
 import com.asd.plume.db.PlumeDb
 import com.asd.plume.di.AppContainer
 import com.asd.plume.di.DefaultAppContainer
@@ -51,7 +53,12 @@ fun createDesktopShellContainer(
         topicRepository = SqlDelightTopicRepository(driver),
         settings = AppSettings(),
         // Windows / macOS / Linux 的「分享」= 复制到系统剪贴板
-        shareService = DesktopShareService()
+        shareService = DesktopShareService(),
+        cloudTransport = createPlatformCloudTransport(),
+        // 同步状态与库文件放在同一目录：<dataDir>/cloud-sync.json
+        cloudStateStore = FileCloudStateStore(
+            File(databaseFile.parentFile ?: DesktopPaths.dataDir(), "cloud-sync.json")
+        )
     )
     return DesktopShellContainer(delegate, driver)
 }

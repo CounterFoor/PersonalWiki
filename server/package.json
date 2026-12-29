@@ -1,0 +1,13 @@
+{
+  "type": "module",
+  "name": "plume-cloud",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node src/main.mjs",
+    "test": "node --test test/"
+  },
+  "engines": {
+    "node": ">=22.5"
+  }
+}
