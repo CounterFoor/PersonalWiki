@@ -1,8 +1,6 @@
 package com.asd.plume.platform
 
-import platform.Foundation.NSDate
-import platform.Foundation.NSLocale
-import platform.Foundation.timeIntervalSince1970
+import platform.Foundation.*
 import platform.UIKit.UIDevice
 
 actual val platformName: String
