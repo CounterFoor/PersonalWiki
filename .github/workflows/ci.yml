@@ -13,7 +13,7 @@ concurrency:
 jobs:
   macos:
     name: macOS desktop + iOS
-    runs-on: macos-14
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
