@@ -66,8 +66,8 @@ jobs:
         with:
           node-version: '22'
       - name: Server tests
-        run: node --test test/
+        run: node --test test/*.test.mjs
         working-directory: server
       - name: Web tests
-        run: node --test test/
+        run: node --test test/*.test.mjs
         working-directory: web
